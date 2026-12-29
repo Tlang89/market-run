@@ -34,6 +34,24 @@
 
   let lastEventDay = -99;
   let lastEventRollDay = -99;
+  let comicUnlocked = 0;
+  let comicLastUnlockDay = -99;
+  // Optional collection fields extend the same v3 save; older saves start at the cover.
+  window.marketComicProgress = {
+    getUnlocked: () => comicUnlocked,
+    unlockEncounter: (lastPublishedPage) => {
+      const screen = document.getElementById('startScreen');
+      const lastPage = Math.max(0, Math.floor(Number(lastPublishedPage) || 0));
+      if (gameEnded || !screen || screen.style.display !== 'none' || comicLastUnlockDay === day || comicUnlocked >= lastPage) return null;
+      comicLastUnlockDay = day;
+      comicUnlocked += 1;
+      log('Street comic: Page ' + comicUnlocked + ' unlocked.', 'good');
+      saveGame(false);
+      return comicUnlocked;
+    }
+  };
+  const clearRunWithComic = clearSavedGame;
+  clearSavedGame = function () { comicUnlocked = 0; comicLastUnlockDay = -99; return clearRunWithComic(); };
 
   const MARKET_MAN_ASSET = "market_man.png";
   let lastMarketManDay = -99;
@@ -1034,24 +1052,33 @@
     }
 
     if (maybeMarketManEvent()) return;
-    if (day - lastEventDay < 3 || now - lastEvent < 12000) return;
-
-    const heatBonus = heat >= 95 ? 0.04 : heat >= 70 ? 0.02 : 0;
-    const protection = Math.min(0.035, blocksOwned * 0.007);
-    const finalChance = clampValue(Number(chance || 0.12) + heatBonus - protection, 0.06, 0.23);
-    if (Math.random() > finalChance) return;
-
-    lastEvent = now;
-    lastEventDay = day;
-    const roll = Math.random();
-
-    if (roll < 0.21) showTonie();
-    else if (roll < 0.44) policeEvent();
-    else if (roll < 0.6) robberyEvent();
-    else if (roll < 0.71) showRico();
-    else if (roll < 0.81) showEddy();
-    else if (roll < 0.92) showCake();
-    else showPerrkey();
+    // The previous random encounters retain their original odds and cooldown.
+    if (day - lastEventDay >= 3 && now - lastEvent >= 12000) {
+      const heatBonus = heat >= 95 ? 0.04 : heat >= 70 ? 0.02 : 0;
+      const protection = Math.min(0.035, blocksOwned * 0.007);
+      const finalChance = clampValue(Number(chance || 0.12) + heatBonus - protection, 0.06, 0.23);
+      if (Math.random() <= finalChance) {
+        lastEvent = now;
+        lastEventDay = day;
+        const roll = Math.random();
+        if (roll < 0.21) showTonie();
+        else if (roll < 0.44) policeEvent();
+        else if (roll < 0.6) robberyEvent();
+        else if (roll < 0.71) showRico();
+        else if (roll < 0.81) showEddy();
+        else if (roll < 0.92) showCake();
+        else showPerrkey();
+        return;
+      }
+    }
+    // Heat adds optional character spar invitations on otherwise quiet days.
+    // The same saved event-day cooldown prevents duplicate encounters or refresh farming.
+    const pressureChance = heat >= 95 ? 0.30 : heat >= 70 ? 0.20 : heat >= 50 ? 0.13 : heat >= 30 ? 0.07 : 0;
+    if (pressureChance > 0 && day - lastEventDay >= 2 && typeof window.openStreetPressureEncounter === 'function' && Math.random() < pressureChance) {
+      if (window.openStreetPressureEncounter({heat, day, city})) {
+        lastEvent = now; lastEventDay = day;
+      }
+    }
   };
 
   saveGame = function rebuiltSaveGame(manual = false) {
@@ -1079,6 +1106,8 @@
       lastHeatSaveDay,
       lastEventDay,
       lastEventRollDay,
+      comicUnlocked,
+      comicLastUnlockDay,
       lastMarketManDay,
       nextMarketManDay,
       marketManPendingTip,
@@ -1114,6 +1143,8 @@
       lastHeatSaveDay = Number(save.lastHeatSaveDay ?? -99);
       lastEventDay = Number(save.lastEventDay ?? -99);
       lastEventRollDay = Number(save.lastEventRollDay ?? -99);
+      comicUnlocked = Number.isSafeInteger(save.comicUnlocked) && save.comicUnlocked >= 0 ? save.comicUnlocked : 0;
+      comicLastUnlockDay = Number.isSafeInteger(save.comicLastUnlockDay) ? save.comicLastUnlockDay : -99;
       lastMarketManDay = Number(save.lastMarketManDay ?? -99);
       nextMarketManDay = Number(save.nextMarketManDay ?? day + rand(6, 10));
       marketManPendingTip = save.marketManPendingTip || null;
@@ -1203,7 +1234,7 @@
   function updateHandbook() {
     const version = document.getElementById("ver");
     const cloud = document.getElementById("cloud");
-    if (version) version.textContent = "v2.2 COMEDIAN EVERY 5 DAYS";
+    if (version) version.textContent = "v2.3 STREET COMIC · PRESSURE";
     if (cloud) cloud.textContent = "● DEVICE SAVE READY";
 
     document.querySelectorAll(".graffitiRule").forEach((rule) => {
@@ -1215,7 +1246,7 @@
       } else if (text.includes("HEALTH / HOSPITAL")) {
         rule.innerHTML = `<b>CONDITION / RECOVERY</b><br>Condition drops only when something actually hurts you—fights, robberies, chases, and bad encounters. Low condition reduces carrying capacity. Lay low for free, use a clinic, or pay for a full hospital recovery.`;
       } else if (text.includes("THE STREETS")) {
-        rule.innerHTML = `<b>THE STREETS</b><br>Street events roll only when a day passes, never on every buy or sell. Normal events have at least a three-day gap, while <b>THE COMEDIAN</b> is guaranteed on every fifth in-game day: Day 5, 10, 15, 20, and so on. He no longer appears randomly between those days. High heat still raises danger.<br><br><b>MARKET MAN</b> remains a rare helpful wild card who returns about every 6–10 day advances. His Hot Tip is usually right, his Backroom Deal is discounted, and his Safe Play protects a route for two moves—but chaos is always possible.`;
+        rule.innerHTML = `<b>THE STREETS</b><br>Street events roll only when a day passes, never on every buy or sell. Normal events have at least a three-day gap, while <b>THE COMEDIAN</b> is guaranteed on every fifth in-game day: Day 5, 10, 15, 20, and so on. His card-game interrupt stays on that schedule; optional spar invitations can feature any character. High heat still raises danger. From 30 heat upward, pressure can also invite any of the eight characters to an optional spar, at least two game days apart. Discover comic pages by meeting characters; a new page unlocks at most once per in-game day. Open STREET COMIC to read your collection.<br><br><b>MARKET MAN</b> remains a rare helpful wild card who returns about every 6–10 day advances. His Hot Tip is usually right, his Backroom Deal is discounted, and his Safe Play protects a route for two moves—but chaos is always possible.`;
       }
     });
   }
@@ -1271,7 +1302,7 @@
     const finite = value => typeof value === "number" && Number.isFinite(value);
     const count = value => Number.isSafeInteger(value) && value >= 0;
     const numberFields = ["cash","bank","day","health","heat","blocksOwned","carryLimit"];
-    const extraNumbers = ["brokeTravelCount","lastDonnieWeek","donnieRespect","lastHeatSaveDay","lastEventDay","lastEventRollDay","lastMarketManDay","nextMarketManDay"];
+    const extraNumbers = ["brokeTravelCount","lastDonnieWeek","donnieRespect","lastHeatSaveDay","lastEventDay","lastEventRollDay","lastMarketManDay","nextMarketManDay","comicUnlocked","comicLastUnlockDay"];
     const goods = value => record(value) && Object.entries(value).every(([name, quantity]) => names.has(name) && count(quantity));
     function validSave(save) {
       if (!record(save) || !numberFields.every(k => finite(save[k])) ||
@@ -1282,6 +1313,8 @@
           !Object.entries(save.storage).every(([place, value]) => cities.includes(place) && goods(value)) ||
           !extraNumbers.every(k => save[k] === undefined || finite(save[k]))) return false;
       if (save.rebuildVersion !== undefined && save.rebuildVersion !== 3) return false;
+      if (save.comicUnlocked !== undefined && !count(save.comicUnlocked)) return false;
+      if (save.comicLastUnlockDay !== undefined && !Number.isSafeInteger(save.comicLastUnlockDay)) return false;
       if (save.marketLedger !== undefined) {
         if (!record(save.marketLedger) || !cities.every(place =>
           record(save.marketLedger[place]) && catalog.every(({name}) => {

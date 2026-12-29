@@ -216,15 +216,67 @@
  const loss=Math.round((100-m.p.hp)*.12)+(win?0:result==='retreat'?3:6),heatGain=win?4:result==='retreat'?5:10;let cashLoss=win?0:Math.min(cash,result==='retreat'?150:350);
  if(!friendly){health=Math.max(0,health-loss);heat+=heatGain;cash-=cashLoss;applied=true;impactText='Condition −'+loss+' · Heat +'+heatGain+' · Cash −'+money(cashLoss);log('Street fight vs '+selectedOpponent.name+': '+result+'. '+impactText,win?'good':'bad');saveGame(false);}
  screen('<div class="sf-res"><div class="sf-kicker">'+(c.lab?'Encounter test':c.friendly?'Sparring complete':'Street encounter complete')+'</div><h2>'+({win:'Victory',loss:'Defeat',draw:'Draw',retreat:'Retreated'}[result])+'</h2><p>'+m.p.f.name+' '+Math.round(m.p.hp)+'% · '+m.e.f.name+' '+Math.round(m.e.hp)+'%</p><p>'+impactText+'</p><button class="sf-primary" data-return>'+(c.lab?'Back to encounter lab':'Return to Market Run')+'</button></div>');
- $('[data-return]').onclick=()=>{dismiss();if(c.lab){chooseOpponent()}else if(applied){closePanel();brokeCheck('street fight');renderAll()}};
+ $('[data-return]').onclick=()=>{dismiss();if(c.lab){chooseOpponent()}else if(applied){closePanel();brokeCheck('street fight');renderAll()}else if(c.pressure){closePanel();renderAll()}};
  }
+ // Public teaser only. Additional comic artwork is retained privately.
+ const comicPages=[
+   {page:0,label:'Cover',file:'market-comic-00.webp'},
+   {page:1,label:'Page 1',file:'market-comic-01.webp'}
+ ];
+ const comicMax=()=>Math.max(...comicPages.map(p=>p.page));
+ const comicUnlocked=()=>Math.min(comicMax(),Math.max(0,window.marketComicProgress?.getUnlocked()||0));
+ let comicLastViewed=0;
+ function openComicReader(requestedPage){
+   const unlocked=comicUnlocked(), available=comicPages.filter(p=>p.page<=unlocked);
+   const requested=typeof requestedPage==='number'?available.findIndex(p=>p.page===requestedPage):-1;
+   let index=requested>=0?requested:Math.min(comicLastViewed,available.length-1),zoomed=false;
+   screen('<div class="sf-reader-top"><div><div class="sf-kicker">The PU$HER · Street comic</div><div class="sf-reader-title">STORY ARCHIVE</div></div><button data-close>Close</button></div><div class="sf-reader-status"><span id="sf-reader-unlocked"></span><button id="sf-reader-zoom" aria-pressed="false">Zoom</button></div><div class="sf-reader-stage" id="sf-reader-stage"><img id="sf-reader-image" alt="Comic page"></div><div class="sf-reader-controls"><button id="sf-reader-prev">◀ Previous</button><select id="sf-reader-select" aria-label="Choose an unlocked comic page"></select><button id="sf-reader-next">Next ▶</button></div><p class="sf-reader-hint" id="sf-reader-hint"></p>','sf-reader');
+   const stage=document.querySelector('#sf-reader-stage'),img=document.querySelector('#sf-reader-image'),select=document.querySelector('#sf-reader-select');
+   available.forEach((entry,i)=>{const opt=document.createElement('option');opt.value=String(i);opt.textContent=entry.label;select.append(opt)});
+   function frame(){const entry=available[index];comicLastViewed=index;img.src=entry.file;img.alt='The PU$HER — '+entry.label;select.value=String(index);document.querySelector('#sf-reader-prev').disabled=index===0;document.querySelector('#sf-reader-next').disabled=index===available.length-1;document.querySelector('#sf-reader-unlocked').textContent=entry.label+' · '+unlocked+' / '+comicMax()+' pages unlocked';document.querySelector('#sf-reader-hint').textContent=unlocked<comicMax()?'Meet characters during your run to unlock the next story page.':'Teaser complete. More story chapters are planned for the full game.';stage.scrollTop=0;stage.scrollLeft=0;}
+   document.querySelector('#sf-reader-prev').onclick=()=>{if(index>0){index--;frame()}};
+   document.querySelector('#sf-reader-next').onclick=()=>{if(index+1<available.length){index++;frame()}};
+   select.onchange=()=>{index=Number(select.value);frame()};
+   document.querySelector('#sf-reader-zoom').onclick=()=>{zoomed=!zoomed;stage.classList.toggle('sf-reader-zoomed',zoomed);const b=document.querySelector('#sf-reader-zoom');b.textContent=zoomed?'Fit':'Zoom';b.setAttribute('aria-pressed',String(zoomed));stage.scrollLeft=0;stage.scrollTop=0};
+   document.querySelector('[data-close]').onclick=dismiss;
+   frame();
+ }
+ function addComicUnlock(comic){
+   if(!comic)return;
+   const page=window.marketComicProgress?.unlockEncounter(comicMax());
+   if(page===null||page===undefined)return;
+   const b=document.createElement('button');b.type='button';b.className='btnGold sf-story-unlocked';b.textContent='Story unlocked · Page '+page;b.onclick=()=>openComicReader(page);comic.append(b);
+ }
+ const pressureDialogue={donnie:'Word travels fast. Want to sharpen your moves?',perrkey:'The block is hot. Show me your footwork.',cake:'Time to see who can stand their ground.',comedian:'The street is loud. Care for a different kind of hand?',connor:'Markets are moving. Keep your footing.',tommy:'Things are getting tense out here.',rico:'You holding your own on this block?',eddy:'No speech. Just a nod.'};
+ let pressureBag=[];
+ function nextPressureCharacter(){
+  if(!pressureBag.length){pressureBag=roster.slice();for(let i=pressureBag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pressureBag[i],pressureBag[j]]=[pressureBag[j],pressureBag[i]]}}
+  return pressureBag.pop();
+ }
+ window.openStreetPressureEncounter=function(info){
+  if(gameEnded||root||document.querySelector('.overlay'))return false;
+  const f=nextPressureCharacter(),pressure=Math.max(0,Math.floor(Number(info?.heat)||0));
+  oldShow(f.name.toUpperCase(),f.image,'Street pressure: '+pressure+'.<br><br>“'+pressureDialogue[f.id]+'”<br><br>Friendly sparring is optional and won’t change your cash, condition or heat.','<button class="btnGold" data-pressure-spar>Friendly spar</button><button onclick="closePanel();renderAll()">Keep moving</button>','Street Pressure');
+  const comic=document.querySelector('.overlay .comic'),spar=comic?.querySelector('[data-pressure-spar]');
+  if(!comic||!spar)return false;
+  spar.onclick=()=>selectPlayer(f.id,{friendly:true,pressure:true});
+  addComicUnlock(comic);
+  log(f.name+' appeared under street pressure.', 'info');
+  return true;
+ };
+ const comicDeck=document.querySelector('.bottom');
+ if(comicDeck){const b=document.createElement('button');b.type='button';b.className='action';b.id='streetComicBtn';b.textContent='STREET COMIC';b.onclick=()=>openComicReader();comicDeck.appendChild(b)}
  // Existing hostile encounter buttons now launch actual interactive matches.
  const oldShow=showPanel;
  tonieFight=()=>selectPlayer('tommy',{friendly:false});ricoFight=()=>selectPlayer('rico',{friendly:false});eddyFight=()=>selectPlayer('eddy',{friendly:false});
  // Friendly encounters keep their original choices. The sparring option doesn't replace their story.
  showPanel=function(title,img,body,buttons,tag){const r=oldShow(title,img,body,buttons,tag);
- const t=String(title).toLowerCase();let id=t.includes('donnie')&&!/remembers|word/.test(t)?'donnie':t==='the comedian'?'comedian':t.includes('cake jaw')?'cake':t.includes('perrkey')?'perrkey':t==='market man'||t==='connor market man'?'connor':null;
- if(id){const comic=document.querySelector('.overlay .comic');if(comic){const btn=document.createElement('button');btn.type='button';btn.textContent='Friendly spar';btn.className='btnGold';btn.onclick=()=>selectPlayer(id,{friendly:true});comic.append(btn)}}
+ const t=String(title).toLowerCase();
+ let id=t.includes('donnie')&&!/remembers|word/.test(t)?'donnie':t==='the comedian'?'comedian':t.includes('cake jaw')?'cake':t.includes('perrkey')?'perrkey':t==='market man'||t==='connor market man'?'connor':t.includes('tommy two')?'tommy':t.includes('rico')?'rico':t.includes('eddy')?'eddy':null;
+ if(id){const comic=document.querySelector('.overlay .comic');if(comic){
+  if(['donnie','comedian','cake','perrkey','connor'].includes(id)){const btn=document.createElement('button');btn.type='button';btn.textContent='Friendly spar';btn.className='btnGold';btn.onclick=()=>selectPlayer(id,{friendly:true});comic.append(btn)}
+  addComicUnlock(comic);
+ }}
  return r};
  const add=(host,text)=>{if(!host)return;const d=document.createElement('button');d.type='button';d.className=host.id==='startMenu'?'startBtn':'action';d.textContent=text;d.onclick=chooseOpponent;host.appendChild(d)};
  if(cfg.lab){add(document.getElementById('startMenu'),'TEST STREET ENCOUNTER');add(document.querySelector('.bottom'),'TEST ENCOUNTER');}

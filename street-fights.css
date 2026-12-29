@@ -184,3 +184,21 @@
 .sf-stick-area.sf-detent-click .sf-stick-ball{filter:brightness(1.10)}
 
 .sf-role{font-size:10px;font-weight:800;letter-spacing:.09em;color:#ffce75;margin-bottom:2px}.sf-right .sf-role{color:#e7bea8}
+/* Original comic art is shown whole, not cropped or regenerated. */
+.sf-shell.sf-reader{width:min(100%,800px);margin:0 auto;gap:10px}
+.sf-reader-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.sf-reader-title{color:#f2c570;font:1000 clamp(20px,5vw,36px)/1.1 system-ui,sans-serif;letter-spacing:-.04em;margin-top:3px}
+.sf-reader-top button{flex-shrink:0;min-height:44px}
+.sf-reader-status{display:flex;justify-content:space-between;gap:8px;align-items:center;color:#e2bd80;font-size:14px;font-weight:800}
+.sf-reader-status button{min-height:42px}
+.sf-reader-stage{width:100%;max-height:68dvh;overflow:auto;border:1px solid #ad8050;border-radius:3px;background:#08080b;touch-action:pan-x pan-y;overscroll-behavior:contain}
+.sf-reader-stage img{display:block;width:auto;max-width:100%;height:auto;max-height:68dvh;object-fit:contain;margin:auto}
+.sf-reader-stage.sf-reader-zoomed img{width:max(100%,940px);max-width:none;max-height:none;margin:0;height:auto}
+.sf-reader-zoomed{max-height:68dvh}
+.sf-reader-controls{display:grid;grid-template-columns:minmax(90px,1fr) minmax(80px,1.1fr) minmax(80px,1fr);gap:6px;align-items:center}
+.sf-reader-controls button{min-height:48px;font-size:13px;padding:7px}
+.sf-reader-controls button:disabled{opacity:.38;cursor:default}
+.sf-reader-controls select{min-width:0;max-width:100%;height:48px;border:1px solid #966f3e;border-radius:5px;background:#201b1e;color:#eed4a4;font:700 13px system-ui;padding:5px}
+.sf-reader-hint{margin:0;color:#c3aa87;font-size:13px;line-height:1.35;text-align:center}
+.sf-story-unlocked{border:1px solid #e4b86a!important;background:#2a2018!important;color:#ffd990!important}
+@media(max-width:550px){.sf-reader-stage,.sf-reader-stage img{max-height:60dvh}.sf-reader-stage.sf-reader-zoomed img{max-height:none}.sf-reader-top button{min-height:40px;font-size:12px}.sf-reader-controls button{font-size:11px}.sf-reader-status{font-size:12px}}
