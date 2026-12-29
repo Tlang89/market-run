@@ -1260,6 +1260,206 @@
     } catch {}
   }
 
+
+  // Save portability is deliberately separate from gameplay and the original save key.
+  function installSaveTransfer() {
+    const prefix = "PUSHER-SAVE-1\n";
+    const backupKey = SAVE_KEY + "_transfer_backup";
+    const start = document.getElementById("startScreen");
+    const names = new Set(catalog.map(entry => entry.name));
+    const record = value => value !== null && typeof value === "object" && !Array.isArray(value);
+    const finite = value => typeof value === "number" && Number.isFinite(value);
+    const count = value => Number.isSafeInteger(value) && value >= 0;
+    const numberFields = ["cash","bank","day","health","heat","blocksOwned","carryLimit"];
+    const extraNumbers = ["brokeTravelCount","lastDonnieWeek","donnieRespect","lastHeatSaveDay","lastEventDay","lastEventRollDay","lastMarketManDay","nextMarketManDay"];
+    const goods = value => record(value) && Object.entries(value).every(([name, quantity]) => names.has(name) && count(quantity));
+    function validSave(save) {
+      if (!record(save) || !numberFields.every(k => finite(save[k])) ||
+          !Number.isSafeInteger(save.day) || save.day < 1 ||
+          save.health <= 0 || save.health > 100 || save.heat < 0 ||
+          !count(save.blocksOwned) || !count(save.carryLimit) ||
+          !cities.includes(save.city) || !goods(save.inventory) || !record(save.storage) ||
+          !Object.entries(save.storage).every(([place, value]) => cities.includes(place) && goods(value)) ||
+          !extraNumbers.every(k => save[k] === undefined || finite(save[k]))) return false;
+      if (save.rebuildVersion !== undefined && save.rebuildVersion !== 3) return false;
+      if (save.marketLedger !== undefined) {
+        if (!record(save.marketLedger) || !cities.every(place =>
+          record(save.marketLedger[place]) && catalog.every(({name}) => {
+            const e = save.marketLedger[place][name];
+            return record(e) && finite(e.price) && e.price >= 25 && finite(e.last) &&
+              finite(e.momentum) && Array.isArray(e.history) && e.history.length >= 4 &&
+              e.history.length <= 10 && e.history.every(n => finite(n) && n >= 25);
+          }))) return false;
+      } else if (!Array.isArray(save.items) || !save.items.every(e => record(e) &&
+        names.has(e.name) && finite(e.price) && finite(e.last) &&
+        (e.trend === undefined || finite(e.trend)) &&
+        Array.isArray(e.history) && e.history.every(finite))) return false;
+      const tip = save.marketManPendingTip;
+      if (tip != null && (!record(tip) || !names.has(tip.itemName) || !cities.includes(tip.city) ||
+        !finite(tip.triggerDay) || !finite(tip.percent) || ![null,"hit","flat","miss"].includes(tip.outcome))) return false;
+      const lock = save.marketManRouteLock;
+      if (lock != null && (!record(lock) || !names.has(lock.itemName) || !cities.includes(lock.buyCity) ||
+        !cities.includes(lock.sellCity) || !finite(lock.buyCeiling) || !finite(lock.sellFloor) || !count(lock.movesRemaining))) return false;
+      return true;
+    }
+    function parseSave(value) {
+      let raw = String(value).trim();
+      if (raw.startsWith(prefix)) raw = raw.slice(prefix.length);
+      if (raw.length > 250000) throw new Error("Save is too large.");
+      const save = JSON.parse(raw, (key, value) => {
+        if (["__proto__","constructor","prototype"].includes(key)) throw new Error("Invalid save.");
+        return value;
+      });
+      if (!validSave(save)) throw new Error("This is not a compatible Market Run save.");
+      return {raw, save};
+    }
+    const summary = save => `Day ${save.day.toLocaleString()} · ${save.city} · Bank ${save.bank.toLocaleString("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0})} · Cash ${save.cash.toLocaleString("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0})}`;
+    function openTransfer() {
+      if (document.getElementById("saveTransferDialog")) return;
+      const fromMenu = start.style.display !== "none";
+      const dialog = document.createElement("div");
+      dialog.id = "saveTransferDialog";
+      dialog.setAttribute("role","dialog");
+      dialog.setAttribute("aria-modal","true");
+      dialog.setAttribute("aria-label","Save transfer");
+      dialog.style.cssText = "position:fixed;inset:0;z-index:2147483646;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;padding:12px;overflow:auto";
+      dialog.innerHTML = `<div style="box-sizing:border-box;width:min(100%,520px);max-height:85dvh;overflow:auto;border:2px solid #d4af37;background:#090909;color:#f4e6a0;border-radius:10px;padding:16px;font:16px/1.4 system-ui;box-shadow:0 0 32px #000">
+        <h2 style="font-size:22px;margin:0 0 8px;color:#f4e6a0">SAVE TRANSFER</h2>
+        <p style="margin:0 0 12px;color:#ddd">Copy this save code to Notes, or download a backup. Open Save Transfer on the other device or Home Screen app to restore it.</p>
+        <div id="transferStatus" role="status" style="font-size:14px;min-height:24px;margin:8px 0;color:#f4e6a0"></div>
+        <textarea id="transferCode" aria-label="Save code" spellcheck="false" autocapitalize="off" autocomplete="off" style="width:100%;box-sizing:border-box;min-height:110px;padding:10px;background:#161616;color:#fff;border:1px solid #a78b35;border-radius:5px;font:16px monospace;resize:vertical" placeholder="Paste a copied save code here"></textarea>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
+          <button data-transfer="copy" type="button">Copy save</button><button data-transfer="download" type="button">Download backup</button>
+          ${fromMenu ? '<button data-transfer="restore" type="button">Restore save</button><button data-transfer="file" type="button">Open backup</button>' : ''}
+          <button data-transfer="close" type="button">Close</button>
+        </div>
+        <input id="transferFile" type="file" accept=".json,.txt,.pusher,application/json,text/plain" style="display:none">
+        <p style="font-size:12px;color:#aaa;margin-bottom:0">Your code stays on your device. Importing only replaces your saved run after confirmation; the previous save is backed up.</p>
+        ${fromMenu ? '<button data-transfer="previous" type="button" style="margin-top:8px;display:none">Copy previous save</button>' : ''}
+      </div>`;
+      document.body.appendChild(dialog);
+      const area = dialog.querySelector("#transferCode");
+      const status = dialog.querySelector("#transferStatus");
+      const setStatus = msg => {status.textContent = msg;};
+      for (const b of dialog.querySelectorAll("button")) b.style.cssText += ";min-height:44px;padding:10px 12px;border:1px solid #d4af37;border-radius:5px;background:#191919;color:#f4e6a0;font:700 14px system-ui;cursor:pointer";
+      let raw = null;
+      try {
+        if (!fromMenu && !gameEnded) saveGame(true);
+        raw = localStorage.getItem(SAVE_KEY);
+        if (raw) {
+          const loaded = parseSave(raw);
+          area.value = prefix + loaded.raw;
+          setStatus(summary(loaded.save));
+        } else setStatus("No saved run here yet. Paste a code from your other device.");
+        if (fromMenu && localStorage.getItem(backupKey)) dialog.querySelector('[data-transfer="previous"]').style.display = "inline-block";
+      } catch { setStatus("Unable to read this saved run. Your existing save has not been changed."); }
+      async function copy(value) {
+        area.value = value;
+        area.focus(); area.select(); area.setSelectionRange(0, area.value.length);
+        try {
+          if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+          await navigator.clipboard.writeText(value);
+          setStatus("Copied. Paste into Notes or Save Transfer in the other browser.");
+        } catch {
+          setStatus("Save code selected. Tap Copy in your phone's text menu.");
+        }
+      }
+      dialog.addEventListener("click", async event => {
+        const action = event.target.closest("[data-transfer]")?.dataset.transfer;
+        if (!action) return;
+        try {
+          if (action === "close") { dialog.remove(); return; }
+          if (action === "file") { dialog.querySelector("#transferFile").click(); return; }
+          if (action === "copy" || action === "download" || action === "previous") {
+            const stored = localStorage.getItem(action === "previous" ? backupKey : SAVE_KEY);
+            if (!stored) throw new Error("No saved run to export.");
+            const parsed = parseSave(stored);
+            const code = prefix + parsed.raw;
+            if (action === "download") {
+              const url = URL.createObjectURL(new Blob([code],{type:"text/plain"}));
+              const link = document.createElement("a");
+              link.href = url; link.download = "Market-Run-Day-" + parsed.save.day + ".pusher.txt";
+              document.body.appendChild(link); link.click(); link.remove();
+              setTimeout(() => URL.revokeObjectURL(url),10000);
+              setStatus("Backup created. Keep the file somewhere safe.");
+            } else await copy(code);
+            return;
+          }
+          if (action === "restore" && fromMenu) {
+            const imported = parseSave(area.value);
+            const existing = localStorage.getItem(SAVE_KEY);
+            if (!window.confirm("Restore " + summary(imported.save) + "? " +
+              (existing ? "Your current saved run will be backed up before replacement." : "This will create a saved run on this device."))) return;
+            if (existing && existing !== imported.raw) localStorage.setItem(backupKey, existing);
+            localStorage.setItem(SAVE_KEY, imported.raw);
+            setStatus("Restored! " + summary(imported.save) + ". Close, then tap Continue Saved Run.");
+            if (existing && existing !== imported.raw) dialog.querySelector('[data-transfer="previous"]').style.display = "inline-block";
+            raw = imported.raw;
+          }
+        } catch (err) {setStatus(err.message || "Transfer failed. Your previous save was not changed.");}
+      });
+      dialog.querySelector("#transferFile").addEventListener("change", async event => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        try {
+          if (file.size > 250000) throw new Error("Save file is too large.");
+          const imported = parseSave(await file.text());
+          area.value = prefix + imported.raw;
+          setStatus(summary(imported.save) + ". Tap Restore save to confirm.");
+        } catch (err) {setStatus(err.message || "Could not read this file.");}
+      });
+    }
+    const menuButton = document.createElement("button");
+    menuButton.type = "button";
+    menuButton.className = "startBtn";
+    menuButton.textContent = "SAVE TRANSFER";
+    menuButton.style.cssText = "font-size:13px;padding:10px;min-height:44px";
+    menuButton.addEventListener("click",openTransfer);
+    const continueButton = document.getElementById("continueBtn");
+    const shortcuts = document.createElement("div");
+    shortcuts.style.cssText = "display:flex;gap:8px;align-items:stretch";
+    menuButton.style.flex = "1";
+    shortcuts.appendChild(menuButton);
+    const installButton = document.createElement("button");
+    installButton.type = "button";
+    installButton.className = "startBtn";
+    installButton.textContent = "INSTALL APP";
+    installButton.style.cssText = "font-size:13px;padding:10px;min-height:44px;flex:1";
+    let installPrompt;
+    const installed = () => window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
+    if (installed()) installButton.style.display = "none";
+    window.addEventListener("beforeinstallprompt", event => {
+      event.preventDefault();
+      installPrompt = event;
+    });
+    window.addEventListener("appinstalled", () => {
+      installPrompt = undefined;
+      installButton.style.display = "none";
+    });
+    installButton.addEventListener("click", async () => {
+      if (installPrompt) {
+        const prompt = installPrompt;
+        installPrompt = undefined;
+        try { await prompt.prompt(); return; } catch {}
+      }
+      // Installation is the browser's decision. No save is changed or moved here.
+      alert("Save your run via SAVE TRANSFER first if you plan to switch browsers.\n\n" +
+        "iPhone/iPad: open this game in Safari, tap Share, then Add to Home Screen (Open as Web App).\n" +
+        "Android: Chrome menu → Install app or Add to Home screen.\n" +
+        "PC: Chrome or Edge → menu → Install app.\n\nOpen SAVE TRANSFER in the installed app to restore your code if needed.");
+    });
+    shortcuts.appendChild(installButton);
+    continueButton.after(shortcuts);
+    const deck = document.querySelector(".bottom");
+    if (deck) {
+      const transfer = document.createElement("button");
+      transfer.type = "button"; transfer.className = "action";
+      transfer.textContent = "SAVE TRANSFER";
+      transfer.addEventListener("click",openTransfer);
+      deck.appendChild(transfer);
+    }
+  }
+
   function installKeyboardSupport() {
     document.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" && event.key !== " ") return;
@@ -1292,4 +1492,5 @@
   installComedianTestMode();
   installMarketManTestMode();
   installKeyboardSupport();
+  installSaveTransfer();
 })();
