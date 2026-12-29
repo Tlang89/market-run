@@ -202,3 +202,13 @@
 .sf-reader-hint{margin:0;color:#c3aa87;font-size:13px;line-height:1.35;text-align:center}
 .sf-story-unlocked{border:1px solid #e4b86a!important;background:#2a2018!important;color:#ffd990!important}
 @media(max-width:550px){.sf-reader-stage,.sf-reader-stage img{max-height:60dvh}.sf-reader-stage.sf-reader-zoomed img{max-height:none}.sf-reader-top button{min-height:40px;font-size:12px}.sf-reader-controls button{font-size:11px}.sf-reader-status{font-size:12px}}
+
+/* Two readable dice faces in the existing retro overlay. */
+.sf-dice{max-width:520px;margin:auto;width:100%;box-sizing:border-box}
+.sf-dice-pair{display:flex;justify-content:center;gap:14px;margin:10px 0}
+.sf-die{display:grid;place-items:center;background:#f4e6bf;color:#25170d;border:2px solid #c49650;border-radius:14px;width:clamp(72px,22vw,105px);height:clamp(72px,22vw,105px);font:900 clamp(48px,15vw,80px)/1 system-ui;box-shadow:0 5px 0 #73502d}
+.sf-dice button:disabled{opacity:.65;cursor:default}
+
+.sf-dice-shell{max-width:550px}
+.sf-dice [data-outcome="win"]{color:#95eba4;font-weight:900}
+.sf-dice [data-outcome="loss"]{color:#ff9684;font-weight:900}

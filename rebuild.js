@@ -34,6 +34,39 @@
 
   let lastEventDay = -99;
   let lastEventRollDay = -99;
+  // Optional 7–11 street dice. Only fictional Market Run cash is involved.
+  let lastDiceWeek = 0;
+  let dicePoint = 0;
+  const diceStake = 100;
+  const diceWeek = () => Math.floor((day-1)/7)+1;
+  window.donnieStreetDice = {
+    point: () => dicePoint,
+    stake: diceStake,
+    available: () => !gameEnded && document.getElementById('startScreen')?.style.display === 'none' && (dicePoint>0 || (diceWeek()>lastDiceWeek && cash>=diceStake)),
+    unavailableReason: () => diceWeek()<=lastDiceWeek ? 'Dice played this week' : 'Need $100 game cash',
+    roll: () => {
+      if (!window.donnieStreetDice.available()) return null;
+      const priorPoint = dicePoint;
+      if (!priorPoint) { cash -= diceStake; lastDiceWeek = diceWeek(); }
+      const a = rand(1,6), b = rand(1,6), total = a+b;
+      let outcome='point', result='';
+      if (!priorPoint) {
+        if (total===7 || total===11) outcome='win';
+        else if ([2,3,12].includes(total)) outcome='loss';
+        else { dicePoint=total; result='Point '+total+'. Roll it again before a 7.'; }
+      } else if (total===priorPoint) outcome='win';
+      else if (total===7) outcome='loss';
+      else result='Point '+priorPoint+' still stands. Roll again.';
+      if (outcome!=='point') {
+        dicePoint=0; lastDiceWeek=diceWeek();
+        if(outcome==='win'){cash+=diceStake*2;result='YOU WIN! +'+money(diceStake)+' profit.';}
+        else result='YOU LOSE. −'+money(diceStake)+' game cash.';
+      }
+      log('Donnie 7–11: '+a+' + '+b+' = '+total+'. '+result, outcome==='win'?'good':outcome==='loss'?'bad':'info');
+      saveGame(false);
+      return {a,b,total,outcome,result,point:dicePoint};
+    }
+  };
   let comicUnlocked = 0;
   let comicLastUnlockDay = -99;
   // Optional collection fields extend the same v3 save; older saves start at the cover.
@@ -51,7 +84,7 @@
     }
   };
   const clearRunWithComic = clearSavedGame;
-  clearSavedGame = function () { comicUnlocked = 0; comicLastUnlockDay = -99; return clearRunWithComic(); };
+  clearSavedGame = function () { lastDiceWeek = 0; dicePoint = 0; comicUnlocked = 0; comicLastUnlockDay = -99; return clearRunWithComic(); };
 
   const MARKET_MAN_ASSET = "market_man.png";
   let lastMarketManDay = -99;
@@ -1071,7 +1104,7 @@
         return;
       }
     }
-    // Heat adds optional character spar invitations on otherwise quiet days.
+    // Heat adds character encounters, including hostile conflict at high heat.
     // The same saved event-day cooldown prevents duplicate encounters or refresh farming.
     const pressureChance = heat >= 95 ? 0.30 : heat >= 70 ? 0.20 : heat >= 50 ? 0.13 : heat >= 30 ? 0.07 : 0;
     if (pressureChance > 0 && day - lastEventDay >= 2 && typeof window.openStreetPressureEncounter === 'function' && Math.random() < pressureChance) {
@@ -1106,6 +1139,8 @@
       lastHeatSaveDay,
       lastEventDay,
       lastEventRollDay,
+      lastDiceWeek,
+      dicePoint,
       comicUnlocked,
       comicLastUnlockDay,
       lastMarketManDay,
@@ -1143,6 +1178,8 @@
       lastHeatSaveDay = Number(save.lastHeatSaveDay ?? -99);
       lastEventDay = Number(save.lastEventDay ?? -99);
       lastEventRollDay = Number(save.lastEventRollDay ?? -99);
+      lastDiceWeek = Number.isSafeInteger(save.lastDiceWeek) && save.lastDiceWeek >= 0 ? save.lastDiceWeek : 0;
+      dicePoint = [4,5,6,8,9,10].includes(save.dicePoint) ? save.dicePoint : 0;
       comicUnlocked = Number.isSafeInteger(save.comicUnlocked) && save.comicUnlocked >= 0 ? save.comicUnlocked : 0;
       comicLastUnlockDay = Number.isSafeInteger(save.comicLastUnlockDay) ? save.comicLastUnlockDay : -99;
       lastMarketManDay = Number(save.lastMarketManDay ?? -99);
@@ -1234,7 +1271,7 @@
   function updateHandbook() {
     const version = document.getElementById("ver");
     const cloud = document.getElementById("cloud");
-    if (version) version.textContent = "v2.3 STREET COMIC · PRESSURE";
+    if (version) version.textContent = "v2.4 STREET CONFLICT · 7–11";
     if (cloud) cloud.textContent = "● DEVICE SAVE READY";
 
     document.querySelectorAll(".graffitiRule").forEach((rule) => {
@@ -1302,7 +1339,7 @@
     const finite = value => typeof value === "number" && Number.isFinite(value);
     const count = value => Number.isSafeInteger(value) && value >= 0;
     const numberFields = ["cash","bank","day","health","heat","blocksOwned","carryLimit"];
-    const extraNumbers = ["brokeTravelCount","lastDonnieWeek","donnieRespect","lastHeatSaveDay","lastEventDay","lastEventRollDay","lastMarketManDay","nextMarketManDay","comicUnlocked","comicLastUnlockDay"];
+    const extraNumbers = ["brokeTravelCount","lastDonnieWeek","donnieRespect","lastHeatSaveDay","lastEventDay","lastEventRollDay","lastMarketManDay","nextMarketManDay","comicUnlocked","comicLastUnlockDay","lastDiceWeek","dicePoint"];
     const goods = value => record(value) && Object.entries(value).every(([name, quantity]) => names.has(name) && count(quantity));
     function validSave(save) {
       if (!record(save) || !numberFields.every(k => finite(save[k])) ||
@@ -1313,6 +1350,8 @@
           !Object.entries(save.storage).every(([place, value]) => cities.includes(place) && goods(value)) ||
           !extraNumbers.every(k => save[k] === undefined || finite(save[k]))) return false;
       if (save.rebuildVersion !== undefined && save.rebuildVersion !== 3) return false;
+      if (save.dicePoint !== undefined && ![0,4,5,6,8,9,10].includes(save.dicePoint)) return false;
+      if (save.lastDiceWeek !== undefined && !count(save.lastDiceWeek)) return false;
       if (save.comicUnlocked !== undefined && !count(save.comicUnlocked)) return false;
       if (save.comicLastUnlockDay !== undefined && !Number.isSafeInteger(save.comicLastUnlockDay)) return false;
       if (save.marketLedger !== undefined) {

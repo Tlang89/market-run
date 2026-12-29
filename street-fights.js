@@ -247,6 +247,36 @@
    if(page===null||page===undefined)return;
    const b=document.createElement('button');b.type='button';b.className='btnGold sf-story-unlocked';b.textContent='Story unlocked · Page '+page;b.onclick=()=>openComicReader(page);comic.append(b);
  }
+ // Donnie's optional 7–11 game. A pending point survives refresh and save transfer.
+ function showDonnieDice(button){
+   const dice=window.donnieStreetDice;
+   if (!dice?.available()) return;
+   const point=dice.point(),stake=money(dice.stake);
+   screen('<div class="sf-res sf-dice"><div class="sf-kicker">Donnie · Street Luck</div><h2>7–11 STREET DICE</h2><p>One round per in-game week · Stake '+stake+' game cash only.</p><div class="sf-dice-pair" aria-label="Two dice"><span class="sf-die" aria-hidden="true">?</span><span class="sf-die" aria-hidden="true">?</span></div><p id="sf-dice-outcome" role="status">'+(point?'POINT '+point+' · Roll it again before a 7.':'First throw: 7 or 11 wins; 2, 3 or 12 loses. Any other total sets your point.')+'</p><button class="sf-primary" id="sf-dice-roll">'+(point?'Roll for point '+point:'Roll · '+stake)+'</button><button id="sf-dice-back">Back to Donnie</button></div>','sf-dice-shell');
+   const roll=$('#sf-dice-roll'), outcome=$('#sf-dice-outcome'), pair=root.querySelectorAll('.sf-die');
+   roll.onclick=()=>{
+     roll.disabled=true;
+     const result=dice.roll();
+     if(!result){outcome.textContent='The round is unavailable.';return;}
+     const faces=['','⚀','⚁','⚂','⚃','⚄','⚅'];
+     pair[0].textContent=faces[result.a];pair[1].textContent=faces[result.b];
+     root.querySelector('.sf-dice-pair').setAttribute('aria-label','Rolled '+result.a+' and '+result.b);
+     outcome.textContent=result.a+' + '+result.b+' = '+result.total+' · '+result.result;
+     outcome.dataset.outcome=result.outcome;
+     if(result.outcome==='point'){
+       roll.textContent='Roll for point '+result.point;roll.disabled=false;
+       button.textContent='Continue 7–11 · Point '+result.point;
+     }else{
+       roll.textContent=result.outcome==='win'?'WIN':'LOSS';button.disabled=true;button.textContent='Dice played this week';
+     }
+   };
+   $('#sf-dice-back').onclick=()=>{dismiss();renderAll()};
+ }
+ function addDonnieDice(comic){
+   const dice=window.donnieStreetDice;
+   if(!comic||!dice||comic.querySelector('[data-donnie-dice]'))return;
+   const b=document.createElement('button');b.type='button';b.className='btnGold';b.dataset.donnieDice='';b.disabled=!dice.available();b.textContent=b.disabled?dice.unavailableReason():dice.point()?'Continue 7–11 · Point '+dice.point():'Roll 7–11';b.onclick=()=>showDonnieDice(b);comic.append(b);
+ }
  const pressureDialogue={donnie:'Word travels fast. Want to sharpen your moves?',perrkey:'The block is hot. Show me your footwork.',cake:'Time to see who can stand their ground.',comedian:'The street is loud. Care for a different kind of hand?',connor:'Markets are moving. Keep your footing.',tommy:'Things are getting tense out here.',rico:'You holding your own on this block?',eddy:'No speech. Just a nod.'};
  let pressureBag=[];
  function nextPressureCharacter(){
@@ -256,11 +286,19 @@
  window.openStreetPressureEncounter=function(info){
   if(gameEnded||root||document.querySelector('.overlay'))return false;
   const f=nextPressureCharacter(),pressure=Math.max(0,Math.floor(Number(info?.heat)||0));
+  // At high heat these existing hostile characters create actual conflict, not a friendly spar.
+  if(pressure>=70 && ['tommy','rico','eddy'].includes(f.id)){
+    ({tommy:showTonie,rico:showRico,eddy:showEddy}[f.id])();
+    if(!document.querySelector('.overlay .comic'))return false;
+    log(f.name+' confronted you under street pressure.','warn');
+    return true;
+  }
   oldShow(f.name.toUpperCase(),f.image,'Street pressure: '+pressure+'.<br><br>“'+pressureDialogue[f.id]+'”<br><br>Friendly sparring is optional and won’t change your cash, condition or heat.','<button class="btnGold" data-pressure-spar>Friendly spar</button><button onclick="closePanel();renderAll()">Keep moving</button>','Street Pressure');
   const comic=document.querySelector('.overlay .comic'),spar=comic?.querySelector('[data-pressure-spar]');
   if(!comic||!spar)return false;
   spar.onclick=()=>selectPlayer(f.id,{friendly:true,pressure:true});
   addComicUnlock(comic);
+  if(f.id==='donnie')addDonnieDice(comic);
   log(f.name+' appeared under street pressure.', 'info');
   return true;
  };
@@ -276,6 +314,7 @@
  if(id){const comic=document.querySelector('.overlay .comic');if(comic){
   if(['donnie','comedian','cake','perrkey','connor'].includes(id)){const btn=document.createElement('button');btn.type='button';btn.textContent='Friendly spar';btn.className='btnGold';btn.onclick=()=>selectPlayer(id,{friendly:true});comic.append(btn)}
   addComicUnlock(comic);
+  if(id==='donnie')addDonnieDice(comic);
  }}
  return r};
  const add=(host,text)=>{if(!host)return;const d=document.createElement('button');d.type='button';d.className=host.id==='startMenu'?'startBtn':'action';d.textContent=text;d.onclick=chooseOpponent;host.appendChild(d)};
