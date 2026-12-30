@@ -67,6 +67,7 @@
       return {a,b,total,outcome,result,point:dicePoint};
     }
   };
+  let beta = freshBeta();
   let comicUnlocked = 0;
   let comicLastUnlockDay = -99;
   // Optional collection fields extend the same v3 save; older saves start at the cover.
@@ -84,7 +85,7 @@
     }
   };
   const clearRunWithComic = clearSavedGame;
-  clearSavedGame = function () { lastDiceWeek = 0; dicePoint = 0; comicUnlocked = 0; comicLastUnlockDay = -99; return clearRunWithComic(); };
+  clearSavedGame = function () { beta = freshBeta(); lastDiceWeek = 0; dicePoint = 0; comicUnlocked = 0; comicLastUnlockDay = -99; return clearRunWithComic(); };
 
   const MARKET_MAN_ASSET = "market_man.png";
   let lastMarketManDay = -99;
@@ -350,8 +351,8 @@
     if (marketHead) {
       marketHead.innerHTML = `
         <div class="marketHeadTitle">
-          <strong>Black Market</strong>
-          <small>One model drives price, trend, risk & chart</small>
+          <strong>Market Exchange</strong>
+          <small>Live prices · local trades</small>
         </div>
         <div class="marketHeadActions">
           <span class="cityChip">${city}</span>
@@ -373,6 +374,7 @@
                 <div class="metaRow">
                   <span class="riskBadge risk-${analytics.risk}" title="Risk is calculated from recent price swings">Risk ${analytics.risk}/5 ${riskTicks(analytics.risk)}</span>
                   <span class="trendBadge ${analytics.className}">${analytics.label}</span>
+                  <span class="marketSignal">${betaSignal(item)}</span>
                 </div>
               </div>
               <div>
@@ -381,9 +383,10 @@
               </div>
             </div>
             ${spark(item)}
+            <div class="betaForecast">${forecast(item)} · Owned ${inventory[item.name]||0}</div>
             <div class="buttons">
-              <button class="btnGold" onclick="buyItem(${index})" aria-label="Buy one ${item.name}">Buy</button>
-              <button onclick="sellItem(${index})" aria-label="Sell one ${item.name}">Sell</button>
+              <button class="btnGold" onclick="buyItem(${index})" aria-label="Buy one ${item.name}">BUY</button>
+              <button class="betaSell" onclick="sellItem(${index})" aria-label="Sell one ${item.name}">SELL</button>
             </div>
           </article>`;
       })
@@ -448,6 +451,7 @@
     });
 
     if (!best) return;
+    if(Math.random()<.32) { const goods=items[rand(0,items.length-1)]; setIntel(`Street Wire: Word is ${goods.name} may ${Math.random()<.5?"spike":"drop"} tomorrow. Unconfirmed.`); return; }
     setIntel(
       `${best.entry.name}: ${best.low.city} is cheapest at ${money(best.low.price)}; ${best.high.city} pays ${money(best.high.price)} (${best.spread.toFixed(0)}% route spread).`,
     );
@@ -455,7 +459,9 @@
 
   refreshPrices = function rebuiltRefreshPrices() {
     advanceAllMarkets();
-    if (Math.random() < 0.58) generateIntel();
+    if (beta.reverseUntil>=day) betaMarketMove(true);
+    if (beta.chaosUntil>=day) betaMarketMove(false);
+    generateIntel();
   };
 
   buyItem = function rebuiltBuyItem(index) {
@@ -556,9 +562,9 @@
       )
       .join("");
     showPanel(
-      "TRAVEL DESK",
+      "STORAGE NETWORK",
       "",
-      `<div class="conditionExplainer">Travel advances one day and adds a little heat. Check the city board before moving; you can inspect every price without traveling.</div><div class="travelGrid">${choices}</div>`,
+      `<div class="conditionExplainer">Choose a storage location. A cab costs $5 unless your pass is active. Travel advances one day; compare city prices first.</div><div class="travelGrid">${choices}</div>`,
       `<button onclick="showPriceHub()">Open City Price Board</button><button onclick="closePanel()">Cancel</button>`,
       "Choose Your Route",
     );
@@ -569,6 +575,9 @@
       closePanel();
       return;
     }
+    const fare = beta.freeUntil >= day ? 0 : 5;
+    if(cash < fare){log("Not enough cash for cab fare.","bad"); return;}
+    cash -= fare;
     clickSound();
     travelSound();
     const oldCity = city;
@@ -585,8 +594,8 @@
       showPanel(
         "ARRIVED IN " + city,
         cityBg[city],
-        `Fresh local prices are live. ${strongestCityEdge(city)}.`,
-        `<button onclick="finishTravelArrival()">Step In</button><button onclick="showPriceHub()">Check Price Board</button>`,
+        `Storage district reached. ${strongestCityEdge(city)}.`,
+        `<button onclick="finishTravelArrival()">Step In</button><button onclick="showStorageNetwork()">Storage</button>`,
         "Arrival",
       );
     }, 650);
@@ -1121,6 +1130,7 @@
 
     const save = {
       rebuildVersion: 3,
+      beta,
       cash,
       bank,
       day,
@@ -1160,6 +1170,8 @@
 
     try {
       const save = JSON.parse(raw);
+      beta = {...freshBeta(), ...(save.beta || {})};
+      applyRetro();
       cash = Number(save.cash ?? cash);
       bank = Number(save.bank ?? bank);
       day = Number(save.day ?? day);
@@ -1225,6 +1237,7 @@
     overlay.setAttribute("aria-label", title);
     overlay.innerHTML = `<div class="comic"><div class="comicTag">${tag}</div>${img ? `<img src="${img}" alt="" onerror="this.classList.add('broken')">` : ""}<div class="comicTitle">${title}</div><div class="comicText">${text}</div><div>${buttons}</div></div>`;
     document.body.appendChild(overlay);
+    betaCutscene(overlay,title,tag);
     document.body.classList.add("modalOpen");
     document.body.style.animation = "shake .2s";
     setTimeout(() => {
@@ -1283,7 +1296,7 @@
       } else if (text.includes("HEALTH / HOSPITAL")) {
         rule.innerHTML = `<b>CONDITION / RECOVERY</b><br>Condition drops only when something actually hurts you—fights, robberies, chases, and bad encounters. Low condition reduces carrying capacity. Lay low for free, use a clinic, or pay for a full hospital recovery.`;
       } else if (text.includes("THE STREETS")) {
-        rule.innerHTML = `<b>THE STREETS</b><br>Street events roll only when a day passes, never on every buy or sell. Normal events have at least a three-day gap, while <b>THE COMEDIAN</b> is guaranteed on every fifth in-game day: Day 5, 10, 15, 20, and so on. His card-game interrupt stays on that schedule; optional spar invitations can feature any character. High heat still raises danger. From 30 heat upward, pressure can also invite any of the eight characters to an optional spar, at least two game days apart. Discover comic pages by meeting characters; a new page unlocks at most once per in-game day. Open STREET COMIC to read your collection.<br><br><b>MARKET MAN</b> remains a rare helpful wild card who returns about every 6–10 day advances. His Hot Tip is usually right, his Backroom Deal is discounted, and his Safe Play protects a route for two moves—but chaos is always possible.`;
+        rule.innerHTML = `<b>THE STREETS</b><br>Street events roll only when a day passes, never on every buy or sell. Normal events have at least a three-day gap, while <b>THE COMEDIAN</b> is guaranteed on every fifth in-game day: Day 5, 10, 15, 20, and so on. His card-game interrupt stays on that schedule; optional spar invitations can feature any character. High heat still raises danger. From 30 heat upward, pressure can also invite any of the eight characters to an optional spar, at least two game days apart. Discover comic pages by meeting characters; a new page unlocks at most once per in-game day. Comic cutscenes appear during encounters.<br><br><b>MARKET MAN</b> remains a rare helpful wild card who returns about every 6–10 day advances. His Hot Tip is usually right, his Backroom Deal is discounted, and his Safe Play protects a route for two moves—but chaos is always possible.`;
       }
     });
   }
@@ -1557,6 +1570,129 @@
   window.marketManSafePlay = marketManSafePlay;
   window.marketManResolveChaos = marketManResolveChaos;
 
+
+  // Isolated Market Run beta additions.
+  function freshBeta(){return {used:[],retro:false,hidden:false,doubleStorage:false,freeUntil:0,projection:false,chaosUntil:0,reverseUntil:0,allStorage:false,document:false,games:false,mode:false,sound:false,clueDay:-1};}
+  function betaSignal(item){
+    const state=currentState(item.name), hist=state.history; const mid=average(hist);
+    return item.price>mid*1.045?'HIGH':item.price<mid*.955?'LOW':'MID';
+  }
+  function forecast(item){
+    const h=item.history.slice(-4), drift=(h[h.length-1]-h[0])/Math.max(1,h.length-1);
+    const p=Math.max(25,Math.round(item.price+drift*(beta.projection?3:1)));
+    return (beta.projection?'3-day outlook ':'Tomorrow estimate ')+money(p);
+  }
+  function betaMarketMove(reverse){
+    cities.forEach(place=>catalog.forEach(({name})=>{
+      const s=marketLedger[place][name], prev=s.history[s.history.length-2]||s.last;
+      const move=reverse?-(s.price-prev)*2:s.price*(Math.random()*.44-.22);
+      s.price=Math.max(25,Math.round(s.price+move)); s.history[s.history.length-1]=s.price;
+      s.momentum=reverse?-s.momentum:(Math.random()*.15-.075);
+    }));syncCurrentMarket();
+  }
+  const codes={
+    '2589':()=>bank+=10000000,
+    '1989':()=>cash+=5000,
+    '7777':()=>beta.mode=true,
+    '0000':()=>heat=0,
+    '1999':()=>{beta.retro=true;applyRetro()},
+    '1313':()=>beta.hidden=true,
+    '4444':()=>beta.doubleStorage=true,
+    '8080':()=>{beta.sound=true;applyTape()},
+    '2222':()=>beta.freeUntil=day+6,
+    '5555':()=>beta.projection=true,
+    '6666':()=>{beta.chaosUntil=day+2;betaMarketMove(false)},
+    '9999':()=>beta.allStorage=true,
+    '1234':()=>beta.document=true,
+    '8888':()=>beta.games=true,
+    '4321':()=>{beta.reverseUntil=day+2;betaMarketMove(true)}
+  };
+  function applyRetro(){document.body.classList.toggle('betaRetro',!!beta.retro)}
+  const originalAudioMode=setAudioMode;
+  function applyTape(){if(beta.sound){const el=document.getElementById('audioBadge');if(el)el.textContent='♪ HIDDEN STREET TAPE';}}
+  setAudioMode=function(){originalAudioMode();applyTape();};
+  const originalBeat=startStreetBeat;
+  startStreetBeat=function(){originalBeat();if(beta.sound && beatTimer){clearInterval(beatTimer);beatTimer=setInterval(()=>{const s=beatStep++%16;if(s===0||s===10)kick();if(s===4||s===12)snare();if(s%2===0)hat();const bass=[49,0,58,0,65,0,55,0,49,0,58,0,65,0,55,0];if(bass[s])bassNote(bass[s]);},310)}};
+  const codeDescriptions={'2589':'$10,000,000 bank','1989':'$5,000 cash','7777':'Secret mode','0000':'Reset heat','1999':'Retro graphics','1313':'Secret hideout','4444':'Double storage','8080':'Secret soundtrack','2222':'Free travel · 7 days','5555':'Future projections','6666':'Market chaos','9999':'All storage','1234':'Mysterious document','8888':'ATM mini-games','4321':'Reverse market trends'};
+  function showATM(){
+    if(gameEnded)return;
+    showPanel('ATM','','<div class="betaATM"><div>Balance '+money(bank)+'</div><div>Cash '+money(cash)+'</div><input id="betaPin" inputmode="numeric" maxlength="4" pattern="[0-9]*" autocomplete="off" placeholder="Enter PIN" aria-label="Enter PIN" type="password"><div class="betaKeypad">'+['1','2','3','4','5','6','7','8','9','⌫','0','ENTER'].map(k=>'<button data-pin="'+k+'">'+k+'</button>').join('')+'</div><div id="betaATMStatus" role="status"></div></div>','<button onclick="deposit();showATM()">Deposit</button><button onclick="withdraw();showATM()">Withdraw</button>'+(beta.games?'<button onclick="betaMiniGame()">Games</button>':'')+(beta.document?'<button onclick="betaMystery()">Document</button>':'')+'<button onclick="closePanel()">Back</button>','Bank');
+    const input=document.getElementById('betaPin');
+    document.querySelectorAll('[data-pin]').forEach(el=>el.onclick=()=>{const k=el.dataset.pin;if(k==='ENTER')submitATM();else if(k==='⌫')input.value=input.value.slice(0,-1);else if(input.value.length<4)input.value+=k;});
+    input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submitATM();}});
+  }
+  function submitATM(){
+    const input=document.getElementById('betaPin');if(!input)return;
+    const pin=input.value;input.value='';
+    const status=document.getElementById('betaATMStatus');
+    if(!Object.hasOwn(codes,pin)||beta.used.includes(pin)){status.textContent='Transaction complete.';return;}
+    beta.used.push(pin);codes[pin]();
+    if(pin==='8080'&&beatTimer){stopStreetBeat();startStreetBeat();}
+    renderAll(); // may open the rank milestone; do not cover it
+    if(document.getElementById('betaPin')){showATM();document.getElementById('betaATMStatus').textContent='Transaction complete.';}
+  }
+  function betaMystery(){showPanel('MYSTERIOUS DOCUMENT','','A torn note. Someone has been watching the markets.','<button onclick="showATM()">Back</button>','Cutscene');}
+  function betaCutscene(overlay,title,tag){
+    if(title==='YOU BECAME THE PU$HER'){
+      const btn=document.createElement('button');btn.textContent='ONE PU$HER TO ANOTHER';btn.onclick=showCodeDocument;overlay.querySelector('.comic').append(btn);return;
+    }
+    if(!/Comic Event|Rare Street Contact|Street (Luck|Karma|Threat|Danger)|Cutscene|Street Contact|Empire Milestone/i.test(tag)||beta.clueDay===day||Math.random()>.34)return;
+    beta.clueDay=day;
+    const p=Object.keys(codes).filter(k=>!beta.used.includes(k));if(!p.length)return;
+    const clue=document.createElement('small');clue.className='betaClue';clue.textContent='Margin note: '+p[rand(0,p.length-1)];overlay.querySelector('.comicText')?.append(clue);
+  }
+  function showCodeDocument(){
+    if(!empireWinSeen)return;
+    const doc='<div class="betaPaper"><h3>One Pu$her to Another</h3>'+Object.entries(codeDescriptions).map(([pin,desc])=>'<div>'+pin+' — '+desc+'</div>').join('')+'</div>';
+    showPanel('ONE PU$HER TO ANOTHER','',doc,'<button onclick="closePanel();renderAll()">Keep Living</button>','Earned document');
+  }
+  function storageLimit(){return beta.doubleStorage?120:60;}
+  function showStorageNetwork(){
+    if(gameEnded)return;
+    const list=cities.map(place=>'<div class="betaStorageRow"><strong>'+place+'</strong><span>'+goodsCount(storage[place])+' / '+storageLimit()+'</span>'+(place===city?'<button onclick="storeGoods()">Store</button><button onclick="takeGoods()">Take</button>':(beta.allStorage?'<button onclick="remoteTake('+cities.indexOf(place)+')">Retrieve</button>':'')+'<button onclick="travel(\''+place+'\')">Cab</button>')+'</div>').join('');
+    showPanel('STORAGE NETWORK',storageBg[city],list,'<button onclick="closePanel()">Street</button><button onclick="showPriceHub()">Price Board</button>','Local storage');
+  }
+  const originalStore=storeGoods;
+  storeGoods=function(){if(goodsCount(storage[city])+goodsCount(inventory)>storageLimit()){log('Storage full. Take or sell some goods.','bad');return;}originalStore();};
+  function remoteTake(i){
+    if(!beta.allStorage)return;
+    const place=cities[i], stock=storage[place]||{};
+    let space=Math.max(0,effectiveCarryLimit()-goodsCount(inventory));
+    Object.keys(stock).forEach(k=>{const n=Math.min(space,stock[k]);stock[k]-=n;space-=n;if(n)inventory[k]=(inventory[k]||0)+n;if(!stock[k])delete stock[k];});
+    renderAll();showStorageNetwork();
+  }
+  function showHideout(){
+    if(gameEnded)return;
+    showPanel(beta.hidden?'SECRET HIDEOUT':'HIDEOUT',cityBg[city],'Lay low. Let the heat fall while the markets keep moving.','<button onclick="betaRest()">Lay Low · 1 Day</button><button onclick="betaMiniGame()">Play Cards</button>'+(beta.mode?'<button onclick="betaMiniGame(true)">Secret Mode</button>':'')+'<button onclick="closePanel()">Return to Street</button>','Safe room');
+  }
+  function betaRest(){day++;heat=Math.max(0,heat-(beta.hidden?25:15));health=Math.min(100,health+8);refreshPrices();renderAll();showHideout();}
+  let gamePickDay=-1;
+  function betaMiniGame(secret=false){
+    if(gameEnded)return;
+    const choices=[1,2,3,4,5].map(n=>'<button onclick="betaCard('+n+','+(!!secret)+')">Card '+n+'</button>').join('');
+    showPanel(secret?'SECRET MODE':'HIDEOUT CARDS','','Pick a card. One is lucky. One round per day.',choices+'<button onclick="showHideout()">Back</button>','Mini-game');
+  }
+  function betaCard(n,secret){
+    if(gamePickDay===day||beta.gamePickDay===day){showPanel('CARDS','','Come back tomorrow.','<button onclick="showHideout()">Back</button>','Mini-game');return;}
+    gamePickDay=day;beta.gamePickDay=day;const win=n===rand(1,5);if(win)cash+=secret?250:100;renderAll();
+    showPanel('CARDS','',win?'Lucky card. '+money(secret?250:100):'No luck today.','<button onclick="showHideout()">Back</button>','Mini-game');
+  }
+  function installBeta(){
+    const css=document.createElement('style');css.textContent='.betaSell{background:#247941!important;color:#fff!important;font-weight:900!important}.btnGold{font-weight:900!important}.betaForecast{font-size:12px;color:#e0d8b6;margin:4px 0}.marketSignal{font-weight:800;color:#ffe080}.betaStorageRow{display:grid;grid-template-columns:1fr auto;gap:6px;border-bottom:1px solid #544523;padding:8px 0}.betaKeypad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.betaATM input{width:100%;padding:12px;font-size:20px;text-align:center;background:#111;color:#fff;border:1px solid #d4af37;margin:8px 0}.betaClue{display:block;text-align:right;opacity:.65;font-family:monospace;font-size:12px;margin-top:8px}.betaPaper{background:#e7d9b2;color:#27211a;padding:16px;font:italic 16px/1.6 cursive;text-align:left}.betaRetro #game{image-rendering:pixelated;filter:contrast(1.13) saturate(.65)}.betaPrimary{display:flex;gap:8px;position:sticky;bottom:0;z-index:20;background:#090909;padding:8px;border-top:1px solid #d4af37}.betaPrimary button{flex:1;min-height:44px}.betaTabs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.betaTabs button{flex:1;min-height:42px}';document.head.append(css);
+    const game=document.getElementById('game'), deck=document.querySelector('.bottom');
+    document.querySelectorAll('.action,button').forEach(e=>{if(e.textContent.trim().toUpperCase()==='STREET COMIC')e.remove();});
+    if(deck){
+      const nav=document.createElement('div');nav.className='betaTabs';nav.innerHTML='<button onclick="document.getElementById(\'marketWrap\').scrollIntoView({block:\'start\'})">Market Exchange</button><button onclick="showStorageNetwork()">Storage Network</button><button onclick="showATM()">ATM</button><button onclick="showHideout()">Hideout</button><button onclick="showPriceHub()">Street Wire / Prices</button><button id="betaDocument" hidden onclick="showCodeDocument()">Document</button>';deck.before(nav);
+      const primary=document.createElement('div');primary.className='betaPrimary';primary.innerHTML='<button onclick="stay()">STAY</button><button onclick="showTravel()">TRAVEL</button>';game.append(primary);
+    }
+    const hdr=document.querySelector('.drawer .miniHead');if(hdr){const btn=document.createElement('button');btn.textContent='MARKET';btn.onclick=()=>document.getElementById('marketWrap').scrollIntoView({block:'start'});hdr.append(btn);}
+    const oldRender=renderAll;renderAll=function(){oldRender();const doc=document.getElementById('betaDocument');if(doc)doc.hidden=!empireWinSeen;};
+    const oldGuide=document.getElementById('guidePanel');
+    if(oldGuide){const p=document.createElement('p');p.style.cssText='font-size:14px;color:#e8da9f';p.textContent='Quick start: Buy low, sell high. STAY changes prices. TRAVEL takes a cab to another storage district. Use the Market Exchange, watch heat, and rest at Hideout. Street rumors may be wrong.';oldGuide.prepend(p);}
+    const intelEl=document.getElementById('intel');if(intelEl)intelEl.setAttribute('aria-label','Street Wire');
+  }
+  Object.assign(window,{showATM,showStorageNetwork,showHideout,betaRest,betaMiniGame,betaCard,remoteTake,showCodeDocument,betaMystery});
+
   syncCurrentMarket();
   addGameBar();
   updateActionDeck();
@@ -1565,4 +1701,5 @@
   installMarketManTestMode();
   installKeyboardSupport();
   installSaveTransfer();
+  installBeta();
 })();
