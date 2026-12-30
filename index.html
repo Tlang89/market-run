@@ -789,7 +789,7 @@ button:active{background:var(--gold);color:#000;transform:scale(.96)}
     <div class="startBtn" id="guideBtn" onclick="toggleGuide()">HOW TO PLAY</div>
     <div class="startBtn" id="continueBtn" onclick="continueRun()">CONTINUE SAVED RUN</div>
     <div class="startBtn" id="startRunBtn" onclick="startRun()">START NEW RUN</div>
-    <div class="startBtn" onclick="localStorage.removeItem('pusher_lifetime_save_v1');localStorage.removeItem('pusher_lifetime_save_v2_fresh');localStorage.removeItem('pusher_lifetime_save_v3_final_lifetime');alert('Old saved run cleared. Tap START NEW RUN.')" style="font-size:13px;padding:10px;">CLEAR OLD SAVE</div>
+    <div class="startBtn" onclick="clearSavedGame();alert('Beta saved run cleared. Tap START NEW RUN.')" style="font-size:13px;padding:10px;">CLEAR OLD SAVE</div>
   </div>
 
   <div id="guidePanel" style="
@@ -1213,7 +1213,7 @@ function renderInv(){
 }
 
 
-const SAVE_KEY="pusher_lifetime_save_v3_final_lifetime";
+const SAVE_KEY="pusher_lifetime_save_v3_final_lifetime_beta_20261229";
 
 function saveGame(manual=false){
   if(gameEnded)return;
@@ -2765,7 +2765,7 @@ function stopStreetBeat(){
 
 </script>
 <div id="audioBadge" class="audioBadge">♪ 90s STREET TAPE</div>
-<script src="rebuild.js?v=2.4-dice-conflict"></script>
+<script src="rebuild.js?v=beta-20261229"></script>
 <script src="street-fights-feature.js?v=2.4-dice-conflict"></script>
 </body>
 </html>
