@@ -2,10 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>The Pu$her — Market Run Rebuilt</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>The PU$HER — Market Run</title>
 <meta name="description" content="Read the market, move city to city, and build a lifetime street-trading empire." />
 <meta name="theme-color" content="#020202" />
+<meta property="og:title" content="The PU$HER — Market Run" />
+<meta property="og:description" content="Read the market. Make your run. Build your empire." />
+<meta property="og:image" content="https://tlang89.github.io/market-run/pusher-icon-512.png" />
+<meta property="og:type" content="website" />
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="apple-touch-icon" sizes="180x180" href="pusher-icon-180.png" />
 <link rel="icon" type="image/png" sizes="192x192" href="pusher-icon-192.png" />
@@ -778,7 +782,8 @@ button:active{background:var(--gold);color:#000;transform:scale(.96)}
 }
 
 </style>
-<link rel="stylesheet" href="rebuild.css" />
+<link rel="stylesheet" href="rebuild.css?v=github-release-10" />
+<link rel="stylesheet" href="market-times.css?v=github-release-10">
 </head>
 
 <body>
@@ -786,10 +791,9 @@ button:active{background:var(--gold);color:#000;transform:scale(.96)}
 <div id="startScreen">
   <img id="startBg" src="startscreen.PNG" alt="The Pu$her" onerror="this.style.display='none'">
   <div id="startMenu">
-    <div class="startBtn" id="guideBtn" onclick="toggleGuide()">HOW TO PLAY</div>
-    <div class="startBtn" id="continueBtn" onclick="continueRun()">CONTINUE SAVED RUN</div>
-    <div class="startBtn" id="startRunBtn" onclick="startRun()">START NEW RUN</div>
-    <div class="startBtn" onclick="localStorage.removeItem('pusher_lifetime_save_v1');localStorage.removeItem('pusher_lifetime_save_v2_fresh');localStorage.removeItem('pusher_lifetime_save_v3_final_lifetime');alert('Old saved run cleared. Tap START NEW RUN.')" style="font-size:13px;padding:10px;">CLEAR OLD SAVE</div>
+    <p id="game-disclosure" role="note">Fictional game for mature audiences. All characters, news, goods, prices, currency and transactions are simulated. No real-world transactions.</p>
+    <button type="button" class="startBtn" id="makeRunBtn" onclick="makeRun()">MAKE A RUN</button>
+    <button type="button" class="startBtn" id="guideBtn" onclick="toggleGuide()">HOW TO PLAY</button>
   </div>
 
   <div id="guidePanel" style="
@@ -810,9 +814,18 @@ button:active{background:var(--gold);color:#000;transform:scale(.96)}
     box-shadow:0 0 28px rgba(0,0,0,.85);
   ">
 
-    <div class="graffitiTitle">THE PU$HER STREET HANDBOOK</div>
-    <div class="graffitiTag">Read this before you hit the block</div>
-
+    <div class="game-quick-guide" id="first-trade">
+      <strong>HOW TO PLAY · 30 SECONDS</strong>
+      <p>Build your bankroll and buy up blocks. Start with one trade.</p>
+      <ol>
+        <li><b>Buy low.</b> Try Buy 1 on Pagers. Your average cost appears above the buttons.</li>
+        <li><b>Move time forward.</b> Tap Stay to advance one day here. Tap Actions → Plane to fly to another city. Prices can change each day.</li>
+        <li><b>Sell high.</b> Check your profit before selling. Sell All moves every unit of the selected item. Flying adds heat, and prices can change before you land.</li>
+      </ol>
+      <p>Travel opens local storage for free. Actions → Cab costs $5 and includes a tip. Drivers can be wrong.</p>
+    </div>
+    <button type="button" class="startBtn" onclick="toggleGuide()">Back to menu</button>
+    <details id="street-book"><summary>Full street handbook</summary>
     <div style="font-size:14px;line-height:1.45;text-align:left;">
 
       <div class="graffitiQuote">Ain’t nobody holding your hand out here.</div>
@@ -824,7 +837,7 @@ button:active{background:var(--gold);color:#000;transform:scale(.96)}
 
       <div class="graffitiRule">
         <b>FIRST MOVE</b><br>
-        Look at the Black Market. Buy something you can afford. Don’t overthink it. Stay or travel, watch prices move, then sell when the price jumps.
+        Look at the Black Market. Buy something you can afford. Don’t overthink it. Choose Stay or Actions → Plane, watch prices move, then sell when the price jumps.
       </div>
 
       <div class="graffitiRule">
@@ -838,8 +851,8 @@ button:active{background:var(--gold);color:#000;transform:scale(.96)}
       <div class="graffitiRule">
         <b>STAY / TRAVEL</b><br>
         STAY = one day passes where you are.<br>
-        TRAVEL = move cities and one day passes.<br>
-        Every move burns time. This is a lifetime hustle.
+        TRAVEL = store or retrieve items in this city for free.<br>
+        ACTIONS → PLANE = fly for one day. ACTIONS → CAB = local ride for $5. ATM is under Money & inventory. Your progress saves automatically.
       </div>
 
       <div class="graffitiRule">
@@ -911,7 +924,7 @@ button:active{background:var(--gold);color:#000;transform:scale(.96)}
 
     </div>
 
-    <div class="startBtn" onclick="toggleGuide()" style="margin-top:14px;">CLOSE HANDBOOK</div>
+    </details>
   </div>
   <div class="corner left" id="cloud">☁ CLOUD SAVED</div>
   <div class="corner right" id="ver">v1.0.7 FINAL MIXTAPE</div>
@@ -928,10 +941,11 @@ button:active{background:var(--gold);color:#000;transform:scale(.96)}
   <div class="intel" id="intel">No fresh intel yet. Watch the market.</div>
 
   <div class="bottom">
+    <button type="button" class="action" id="cab-action" onclick="hailCab()">CAB · $5</button>
+    <button type="button" class="action" id="plane-action" onclick="showTravel()">PLANE</button>
     <div class="action" onclick="stay()">STAY</div>
     <div class="action" onclick="deposit()">DEPOSIT</div>
     <div class="action" onclick="withdraw()">WITHDRAW</div>
-    <div class="action" onclick="showTravel()">TRAVEL</div>
     <div class="action" onclick="hospital()">HOSPITAL</div>
     <div class="action" onclick="buyBlock()">BUY BLOCK</div>
     <div class="action" onclick="storeGoods()">STORE</div>
@@ -1031,7 +1045,7 @@ const storageBg={
 };
 
 const sceneBg={
-  travel:"plane_depart.png",
+  travel:"plane_depart.webp",
   police:"police_scene.png",
   hospital:"hospital_scene.png"
 };
@@ -1050,6 +1064,10 @@ const items=[
   {name:"Bootleg Tapes",base:95,risk:2,trend:0,last:95,price:95,history:[95,95,95,95]},
   {name:"Luxury Watches",base:900,risk:3,trend:0,last:900,price:900,history:[900,900,900,900]},
   {name:"Hot Merchandise",base:1300,risk:4,trend:0,last:1300,price:1300,history:[1300,1300,1300,1300]},
+  // Abstract fictional inventory tokens, never actual substances, weights or real prices.
+  ...["Cannabis","Cocaine","Percs","Molly","Lean","Pressed Pills","Meth","Crack","Special K","Heroin","LSD"].map(name=>({name,fictionalContraband:true,base:160,risk:2,trend:0,last:160,price:160,history:[160,160,160,160]})),
+  ...[["Vintage Tees",140],["Cell Phones",180],["Car Rims",240],["Kitchen Equipment",200],["Mixtapes",110]].map(([name,base])=>({name,addedCatalogItem:true,base,risk:1,trend:0,last:base,price:base,history:[base,base,base,base]})),
+  {name:"Firearm Tokens",fictionalContraband:true,base:160,risk:2,trend:0,last:160,price:160,history:[160,160,160,160]},
   {name:"Million Dollar Mixtape",base:5000,risk:5,trend:0,last:5000,price:5000,history:[5000,5000,5000,5000]}
 ];
 
@@ -1196,14 +1214,9 @@ function renderInv(){
   let html = "";
 
   if(keys.length){
-    html += keys.map(k=>`
-      <div class="line">
-        <span>${k} x${inventory[k]}</span>
-        <span>${money(itemPrice(k) * inventory[k])}</span>
-      </div>
-    `).join("");
+    html += keys.map(k=>window.inventoryTradeRow(k)).join("");
   }else{
-    html += `<div class="meta">Nothing carried.</div>`;
+    html += `<div class="meta">Nothing carried. Choose an item below.</div>`;
   }
 
   html += `<div class="line warn"><span>${city} Storage</span><span>${money(storeWorth)}</span></div>`;
@@ -1872,21 +1885,14 @@ function donnieAsk(){
   scratchSound();
   const ask = 200;
   showPanel(
-    "DONNIE PASSED THROUGH",
+    "Donnie",
     "",
-    `
-    <div class="donnieHoldPanel">
-      <div class="donnieHoldName">DONNIE</div>
-      <div class="donnieHoldQuote">
-        "Can you let me hold ${money(ask)} real quick?"
-      </div>
-      <div class="donnieHoldSub">
-        Donnie is not selling you a scratch ticket this time.<br>
-        This is street karma. Help him out, and he might remember when luck gets ugly.
-      </div>
-    </div>
-    `,
-    `<button onclick="donnieGive()">Let Him Hold ${money(ask)}</button><button onclick="donnieDecline()">Not Today</button>`,
+    `<div class="favor-scene">
+       <img src="donnie-favor.webp" alt="Donnie extends his hand on a street corner at dusk.">
+       <blockquote>“Can you let me hold ${money(ask)} real quick?”</blockquote>
+       <p>${cash<ask?'You’re short '+money(ask-cash)+'.':'He might return the favor.'} <b>Cash ${money(cash)}</b></p>
+     </div>`,
+    `<button class="btnGold" ${cash<ask?'disabled':''} onclick="donnieGive()">Give ${money(ask)}</button><button onclick="donnieDecline()">Not today</button>`,
     "Street Karma"
   );
 }
@@ -2360,6 +2366,7 @@ function comedianLesson(){
   loss=Math.min(cash,loss);
 
   cash-=loss;
+  if(loss>0)window.marketStreetStory?.grantRedemption("comedian",loss,"cards");
   heat+=rand(15,35);
 
   let itemHit="";
@@ -2381,6 +2388,7 @@ function comedianLesson(){
     "Card Played", COMEDIAN_CARDS.lesson
   );
 
+  window.offerRedemptionFor?.("comedian");
   log("The Comedian played THE LESSON: lost "+money(loss)+".","bad");
   renderAll();
 }
@@ -2551,6 +2559,9 @@ function checkEndgame(){
     );
   }
 }
+function makeRun(){
+  if(hasSavedRun()) { continueRun(); } else { startRun(); }
+}
 function startRun(){
   try{
     clearSavedGame();
@@ -2616,6 +2627,8 @@ function toggleGuide(){
     g.style.display = "none";
   }else{
     g.style.display = "block";
+    document.getElementById("street-book").open=false;
+    g.scrollTop=0;
   }
 }
 
@@ -2765,7 +2778,9 @@ function stopStreetBeat(){
 
 </script>
 <div id="audioBadge" class="audioBadge">♪ 90s STREET TAPE</div>
-<script src="rebuild.js?v=2.4-dice-conflict"></script>
-<script src="street-fights-feature.js?v=2.4-dice-conflict"></script>
+<script src="market-times.js?v=github-release-10"></script>
+<script src="rebuild.js?v=github-release-10"></script>
+<script src="street-fights-feature.js?v=github-release-10"></script>
+
 </body>
 </html>

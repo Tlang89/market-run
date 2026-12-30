@@ -837,3 +837,280 @@ button:focus-visible,
   .marketManQuote{font-size:20px}
   .marketManIntro{font-size:14px}
 }
+.travel-story-caption{font-weight:800;letter-spacing:.09em;font-size:14px;color:#f3ce76;text-transform:uppercase;margin:8px auto}
+.travel-boarding{display:flex;justify-content:space-around;align-items:center;gap:8px;flex-wrap:wrap;padding:12px;margin:14px auto;max-width:560px;background:#19160e;color:#f4e5bc;border:2px dashed #a78f53;border-radius:3px;font-weight:800}
+.travel-boarding strong{font-size:14px;color:#d2ad5d}.travel-boarding.airborne strong{font-size:28px}
+.empire-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.empire-stats div{border:1px solid #9f8647;border-radius:6px;background:#1c170e;padding:10px 3px;text-align:center;display:grid;gap:6px}.empire-stats strong{font-size:clamp(15px,4vw,21px);color:#f4dc8f}.empire-stats span{color:#d5c598;font-size:12px;line-height:1.3}.empire-city,.empire-stock-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;justify-content:space-between;text-align:left;border:1px solid #594b2d;border-radius:5px;background:#17140f;margin:6px 0;padding:9px}.empire-city strong,.empire-stock-row strong{font-size:15px;color:#f4df9a}.empire-city small{color:#ccc0a2;font-size:13px}.empire-city button,.empire-stock-row button{font-size:13px!important;min-height:44px}.empire-stock-row strong{width:100%}#empire-legacy{padding:8px;color:#e8c76b;font-size:14px;text-align:left}#empire-crew h3{color:#ebcf84;text-align:left}
+.world-market-alert{grid-column:1/-1;width:100%;font-size:13px!important;line-height:1.4;background:#342519!important;color:#f3cc6b!important;border:1px solid #b8933d!important;white-space:normal!important;text-align:left!important;padding:10px!important;margin:8px 0 0}
+#world-news-current,#world-news-history{border:1px solid #66502e;padding:10px;margin:9px 0;text-align:left;background:#17130e;color:#e6d7b5;border-radius:5px}#world-news-current h3,#world-news-history h3{font-size:17px;color:#f3ce78;margin:0 0 8px}#world-news-current p,#world-news-history p{font-size:14px;line-height:1.4;margin:8px 0}
+.fictional-item-label{display:block;font-size:11px;line-height:1.35;color:#e0c68c;margin-top:3px}
+
+/* Quick start: a short guide plus accessible shortcuts, independent of game state. */
+.game-quick-guide{background:#15130df2;border:1px solid #a6893d;border-radius:7px;padding:10px 13px;color:#e8d7a5;scroll-margin-top:8px}
+.game-quick-guide summary{cursor:pointer;font-weight:900;font-size:13px;color:#ffdf83;letter-spacing:.06em;padding:2px 0}
+.game-quick-guide ol{padding-left:24px;margin:8px 0;font-size:14px;line-height:1.45}
+.game-quick-guide li{margin:5px 0}
+.game-quick-guide p{margin:6px 0;font-size:12px;color:#d4c38e}
+.game-quick-guide button{min-height:40px;padding:6px 18px;background:#d4af37;color:#161008;font-weight:900}
+.game-jump-nav{position:sticky;top:max(0px,env(safe-area-inset-top));z-index:40;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;background:#0b0b0af5;border:1px solid #8a7135;padding:5px;border-radius:7px;box-shadow:0 5px 12px #0008}
+.game-jump-nav button{min-height:44px;padding:6px 2px;font-size:12px;letter-spacing:.02em}
+#marketWrap,#game-actions,#game-inventory{scroll-margin-top:calc(65px + env(safe-area-inset-top))}
+.marketHead{flex-wrap:wrap}
+.market-empty{grid-column:1/-1;color:#e4cf94;padding:12px;margin:0}
+.marketHead .market-tools,.marketHead .market-guide{flex:1 0 100%;min-width:0}
+.market-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px}
+.market-tools label{font-weight:800;font-size:12px;color:#f4dc9a}
+.market-tools select{min-width:0;flex:1 1 115px;background:#111;color:#f3de99;border:1px solid #b69b48;border-radius:5px;min-height:42px;padding:6px;font:700 13px system-ui}
+.market-tools button{min-height:42px;padding:5px 10px;font-size:12px}
+.market-guide{font-size:12px;color:#d7c893;text-align:left;line-height:1.45}
+.market-guide summary{font-weight:800;cursor:pointer;color:#f2d180}
+.market-guide p{margin:5px 0 0}
+.market-owned{display:block;font-size:12px;color:#ddcf9b;margin-top:3px;text-align:right}
+.bottom.grouped-actions{display:flex;flex-direction:column;gap:9px}
+.action-deck-heading{display:flex;align-items:center;justify-content:space-between;gap:7px;color:#e9ce78;font-size:12px;letter-spacing:.02em}
+.action-deck-heading button{min-height:40px;padding:6px;font-size:11px}
+.action-group{padding:9px;border:1px solid #6d5831;border-radius:7px;background:#080908d9}
+.action-group[hidden]{display:none!important}
+.action-group h3{margin:0 0 7px;color:#e7c36a;font-size:12px;font-weight:900;letter-spacing:.08em;text-transform:uppercase}
+.action-group-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.grouped-actions .action{display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;line-height:1.2;text-align:center;min-height:63px;font-size:12px;padding:8px 5px;letter-spacing:.03em}
+.grouped-actions .action[data-caption]::after{content:attr(data-caption);display:block;font:500 11px/1.2 system-ui;color:#dacb99;letter-spacing:0;text-transform:none}
+.grouped-actions .action:focus-visible,.game-jump-nav button:focus-visible{outline:2px solid #f7d477;outline-offset:2px}
+@media(max-width:620px){.action-group-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.game-quick-guide ol{font-size:13px}.grouped-actions .action{min-height:60px}.marketHead{flex-wrap:wrap}.market-tools{gap:5px}}
+
+/* Tap between real screens rather than scrolling through a single long dashboard. */
+#marketWrap[hidden],#game-actions[hidden],#game-inventory[hidden],#intel[hidden],.itemCard[hidden],.action-category-tabs button[hidden]{display:none!important}
+.game-jump-nav button[aria-pressed=true],.action-category-tabs button[aria-pressed=true]{background:#d4af37;color:#140d00;border-color:#f7dc89;font-weight:900}
+.market-page-tools{flex:1 0 100%;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px;row-gap:6px;align-items:center}
+.market-page-tools label{font-size:12px;font-weight:800;color:#f4dc9a}
+.market-page-tools select{min-height:42px;min-width:0;background:#111;color:#f3de99;border:1px solid #b69b48;border-radius:5px;padding:6px;font:700 13px system-ui}
+.market-pager{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;grid-column:1/-1}
+.market-pager button{min-height:44px;font-size:12px;min-width:0;padding:4px}
+.market-page-info{font-size:12px;font-weight:900;color:#ead28c;white-space:nowrap;text-align:center}
+.market-pager button:disabled{opacity:.4;cursor:default}
+.market-pager-bottom{padding:6px 10px 10px}
+.individual-chart summary{font-size:12px;font-weight:800;cursor:pointer;color:#e9ce78;min-height:32px;padding:7px 0}
+.action-category-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:2px 0}
+.action-category-tabs button{min-height:44px;font-size:12px;padding:6px 3px}
+@media(max-width:520px){.action-category-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.game-jump-nav{position:sticky}}
+
+#game-disclosure{font:600 12px/1.4 system-ui,sans-serif;max-width:420px;margin:0 auto;padding:7px 11px;text-align:center;color:#eddbad;background:#151008e8;border:1px solid #80652f;border-radius:4px}
+#world-news-history details{color:#dfc88d;font-size:13px;text-align:left;margin:9px 0}
+#world-news-history details summary{cursor:pointer;font-weight:800}
+
+#first-trade,.game-quick-guide{text-align:left;line-height:1.4}
+.game-quick-guide b,#first-trade strong,#street-book summary{color:#ffdf83}
+#street-book summary{cursor:pointer;padding:12px 0}
+#run-stats{display:flex;align-items:center;justify-content:space-between;gap:5px;min-height:44px;flex-wrap:wrap;color:#f4e9c2;font-size:13px;padding:6px 10px}
+#run-stats b{color:#8be9a8;font-size:16px}
+#run-stats span:last-child{color:#ffdc71}
+#run-stats[aria-expanded=false]+#hud,.quick-mode #market-pager-bottom{display:none!important}
+.trade-art{display:inline-block;flex:none;width:46px;height:46px;background:black url('trade-art.webp') no-repeat;background-size:500% 500%;border-radius:6px;vertical-align:middle}
+.itemName .trade-art{margin-right:6px}
+.quick-mode .marketHead{padding:4px 10px;min-height:0;align-items:center;justify-content:space-between;color:var(--bright);font-size:18px}
+.quick-mode .marketHead button{font-size:13px;min-height:44px;padding:4px 10px}
+.quick-mode .market{grid-template-columns:minmax(0,1fr);width:100%;max-width:740px;margin:auto;gap:6px}
+.trade-groups,.trade-grid,.trade-pair{display:grid;gap:5px;grid-template-columns:repeat(5,minmax(0,1fr))}
+.trade-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.trade-groups button,.trade-grid button{padding:3px 1px;font:700 12px/1.15 system-ui;min-height:44px;min-width:0;color:#f7ebc5;overflow-wrap:anywhere}
+.trade-grid button{display:flex;align-items:center;flex-direction:column;justify-content:space-between;background:#0c0c0b;gap:2px;border:1px solid #64502b}
+.trade-grid b{font-size:13px;color:#ffdc79}
+.trade-groups [aria-pressed=true]{background:#e3bf4c;color:#151009}
+.trade-grid [aria-pressed=true]{border-color:#ffd451;box-shadow:inset 0 0 0 1px #ffd451;background:#32250c}
+.trade-ticket{padding:8px 10px 0;border:1px solid #997637;background:#15120d;border-radius:7px}
+.trade-line{display:flex;align-items:center;gap:7px;color:#ffeda7;font-size:17px;line-height:1.25}
+.trade-line div:last-child{margin-left:auto;text-align:right;flex-shrink:0}
+.trade-line small{display:block;color:#ece1c1;font-size:12px}
+.trade-pair{grid-template-columns:1fr 1fr;margin-top:7px}
+.trade-pair button{font-size:17px;min-height:48px}
+.trade-pair button:disabled{background:#292928;color:#bab7ac;border-color:#504b40;opacity:1}
+.trade-hint{font-size:13px;text-align:center;color:#f3d592;margin-top:5px}
+.trade-ticket summary{padding:12px 0;font:700 14px system-ui;cursor:pointer;color:#e7ca76}
+#game button:focus-visible,#game summary:focus-visible{outline:3px solid #8de9ff;outline-offset:1px}
+@media(max-width:800px){
+ #game{gap:5px;padding:5px 6px 64px}
+ .gameBar{padding:3px 9px}
+ .gameBar button{min-height:44px}
+ #run-stats{font-size:12px;padding:4px 6px}
+ #intel{font:600 13px/1.3 system-ui;padding:6px 9px;min-height:0}
+ .trade-grid .trade-art{width:39px;height:39px}
+ .quick-mode .market{padding:5px}
+ .trade-groups,.trade-grid{gap:4px}
+ .trade-line .trade-art{display:none}
+}
+@media(max-width:360px){.trade-groups button{font-size:11px}.trade-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+#inspect-item{position:relative;min-width:0;flex:none;padding:0;display:flex;border-color:#8c7339}
+#inspect-item:after{content:'+';position:absolute;bottom:0;right:0;color:#ffe180;background:#161309;border-radius:4px;font-size:16px;line-height:1;width:16px}
+#inspect-item .trade-art{display:block;width:52px;height:52px}
+.product-view{margin:auto;padding:14px;background:#100e09;border:1px solid #b99439;border-radius:12px;color:#ffe699;text-align:center;font:700 19px system-ui}
+.product-view::backdrop{background:#000c}
+.product-view .trade-art{display:block;width:min(72vw,300px);height:min(72vw,300px);margin:12px auto}
+.product-view button{width:100%}
+.trade-grid .trade-art{width:clamp(44px,13vw,68px);height:clamp(44px,13vw,68px)}
+.game-jump-nav button{min-width:0;white-space:normal;overflow-wrap:anywhere}
+/* Cab scene and live driver dialogue */
+.cab-tip{scroll-margin-top:calc(66px + env(safe-area-inset-top));padding:4px;background:#f3dfb4;border:2px solid #0a0908;box-shadow:0 0 0 1px #af9055;color:#13100b}
+.cab-frame{position:relative;margin:0;border:2px solid #090807;background:#102128;overflow:hidden}
+.cab-frame img{display:block;width:100%;aspect-ratio:16/9;max-height:35dvh;object-fit:cover;object-position:50% 32%}
+.cab-frame figcaption,.cab-frame span{position:absolute;background:#ffcf50;color:#110e09;font:italic 950 13px/1.2 system-ui;text-transform:uppercase;padding:4px 9px;border:2px solid #100e0b;box-shadow:2px 2px #100e0b}
+.cab-frame figcaption{top:0;right:0}
+.cab-frame span{bottom:6px;right:7px;background:#ad231c;color:#fff3d6;transform:rotate(-3deg)}
+.cab-tip blockquote{background:#fff9e8;color:#13100b;position:relative;border:2px solid #14100a;border-radius:15px;margin:5px 3px 7px;padding:8px 11px;font:italic 700 15px/1.3 system-ui;box-shadow:2px 2px #17130f}
+.cab-tip blockquote:before{content:"";position:absolute;left:15%;top:-15px;width:14px;height:22px;background:#fff9e8;border-left:2px solid;border-top:2px solid;transform:skew(34deg) rotate(14deg)}
+.cab-tip blockquote b{color:#95261b;font-weight:950;text-transform:uppercase;margin-right:4px}
+.cab-tip>div:last-child{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:4px}
+.cab-tip button{min-width:0;min-height:44px;padding:4px;font:800 13px/1.2 system-ui;color:#ffda74;background:#171510;border:2px solid #090907}
+.cab-tip button:focus-visible{outline-offset:-4px!important}
+.cab-tip~.trade-ticket{grid-row:2}
+#cab-action{color:#ffe59a;border-color:#d4af37}
+.action-group[data-group="day"] .action-group-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.grouped-actions #cab-action,.grouped-actions #plane-action{font-size:15px;font-weight:900;color:#ffe59a;border:1px solid #d4af37;background:#211a0b}
+.grouped-actions #plane-action{background:#0e222c;border-color:#7caabd;color:#d6f4ff}
+.grouped-actions #plane-action:after{color:#c1dce6}
+.cab-market-label{display:flex;gap:8px;align-items:center;font:800 14px system-ui;color:#ffd65d;margin-bottom:8px}
+#cab-market{flex:1;min-width:0;min-height:44px;padding:5px;color:#ffefb7;background:#100f0b;border:1px solid #b89846;border-radius:5px;font:700 14px system-ui}
+.overlay:has(.favor-card){padding:10px 12px calc(18px + env(safe-area-inset-bottom));background:#030303e8}
+.comic.favor-card{display:grid;grid-template-columns:auto 1fr;align-items:center;width:min(100%,460px);border:1px solid #ae8c44;border-radius:9px;padding:12px;gap:10px;background:#100f0b;box-shadow:0 10px 40px #0009}
+.favor-card .comicTitle{grid-area:1/1;margin:0;color:#ffda71;text-transform:uppercase;font:italic 950 23px/1 system-ui;letter-spacing:-.04em}
+.favor-card .comicTag{grid-area:1/2;margin:0;color:#e1ce9f;text-align:right;font:700 12px/1.2 system-ui;letter-spacing:0;text-transform:none}
+.favor-card .comicText,.favor-actions,.favor-footer{grid-column:1/-1;margin:0}
+.favor-scene img{display:block;border:0;border-radius:4px;margin:0;width:100%;height:clamp(100px,29dvh,224px);object-fit:cover;object-position:50% 36%}
+.favor-scene blockquote{position:relative;margin:-8px 8px 0;background:#fff3d6;border:2px solid #130e07;border-radius:14px;padding:10px 12px;color:#19120c;font:italic 800 clamp(17px,4.6vw,20px)/1.25 system-ui;text-align:left}
+.favor-scene blockquote:before{content:"";position:absolute;right:34%;top:-14px;width:12px;height:18px;transform:skew(-26deg) rotate(-16deg);border-top:2px solid #130e07;border-left:2px solid #130e07;background:#fff3d6}
+.favor-scene p{display:flex;justify-content:space-between;gap:8px;margin:10px 2px 0;font:500 13px/1.4 system-ui;color:#e8d8b7;text-align:left}
+.favor-scene b{color:#ffe092;white-space:nowrap}
+.favor-actions,.favor-footer{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.favor-actions button{margin:0;font:800 16px system-ui;min-height:50px}
+.favor-actions button:disabled{background:#38332c;color:#c1b599}
+.favor-footer{grid-template-columns:1fr;border-top:1px solid #534326;align-items:start}
+.favor-footer summary{display:grid;place-items:center;min-height:44px;cursor:pointer;font:700 13px system-ui;background:transparent;border:none;color:#f2d58e;padding:4px;margin:0}
+.favor-footer summary:after{content:' +';display:inline}
+.favor-footer summary{display:flex;justify-content:center;gap:6px}
+.favor-footer details[open] summary:after{content:' −'}
+.favor-footer details button{min-width:0;width:100%;margin:2px 0;white-space:normal}
+@media(max-height:510px){.favor-scene img{height:80px}.comic.favor-card{gap:6px;padding:8px}.favor-scene blockquote{font-size:16px;padding:6px 8px}}
+.live-encounter .sf-story-panel{margin:5px auto 10px;padding:0;background:none;border:0;box-shadow:none;text-align:center}
+.live-encounter .sf-story-kicker{font-size:11px;letter-spacing:.04em}
+.live-encounter .sf-story-narration{font-size:16px;padding:6px 0}
+.live-encounter .sf-story-history{display:none}
+.live-encounter:not(.favor-card)>.comicTitle{font-size:clamp(19px,5vw,26px)}
+@keyframes streetInk{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:no-preference){
+ .live-encounter .sf-story-narration,.favor-scene blockquote{animation:streetInk .24s .32s backwards}
+ .favor-scene p,.favor-card .favor-actions,.favor-card .favor-footer{animation:streetInk .2s .58s backwards}
+}
+#market:has(.cab-tip){overflow-anchor:none}
+#market:has(.cab-tip) :is(button,summary,select){touch-action:manipulation;pointer-events:auto;cursor:pointer}
+#market:has(.cab-tip) button:active{transform:none;box-shadow:inset 0 0 0 2px #fff2ae}
+#market:has(.cab-tip) .trade-ticket{scroll-margin:calc(65px + env(safe-area-inset-top)) 0 calc(55px + env(safe-area-inset-bottom))}
+#market:has(.cab-tip) .trade-hint{min-height:20px}
+#market:has(.cab-tip) .trade-pair .unavailable{background:#292928;color:#ccc5b5;border-color:#625d52}
+#cab-market{font-size:16px}
+
+/* Inventory trades share the market's current local quote. */
+.holdings #inventoryBox{max-height:clamp(206px,32dvh,330px);overscroll-behavior:contain}
+.holdings .miniHead{padding:8px 10px}
+.holding{padding:3px 0 5px;border-bottom:1px solid #584a2e}
+.holding-name{display:flex;gap:10px;align-items:center;color:#fff1bc;font-size:16px}
+.holding-name small{display:block;font:600 12px/1.4 system-ui;color:#d1bf95}
+.holding-name>div:last-child{margin-left:auto;text-align:right}
+.holding-note{color:#f6d683;font:600 13px/19px system-ui;min-height:19px;text-align:center}
+.holding-note:empty{min-height:0}
+#game .trade-pair,#game .itemCard .buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#game :is(.trade-pair,.itemCard .buttons) button{
+ min-height:54px;min-width:0;padding:8px 4px;border-radius:7px;
+ font:950 19px/1.1 system-ui;letter-spacing:.045em;text-transform:uppercase;
+ color:#101008;background:#f2c542;border:1px solid #ffe187;box-shadow:inset 0 -3px #9c7118;
+ touch-action:manipulation
+}
+#game :is(.trade-pair,.itemCard .buttons) button:last-child{background:#67dfa2;border-color:#adf4d0;box-shadow:inset 0 -3px #268958;color:#071b12}
+#game :is(.trade-pair,.itemCard .buttons) button:is(:disabled,.unavailable){background:#292620;color:#f2d98f;box-shadow:none;border-color:#927748;opacity:1}
+#game :is(.trade-pair,.itemCard .buttons) button:active{transform:none;box-shadow:inset 0 0 0 3px #fff}
+.with-inventory .trade-ticket{grid-row:2}
+.with-inventory .trade-grid{grid-row:3}
+
+/* Keep day controls within thumb reach while the board scrolls. */
+:root{--route-space:calc(84px + env(safe-area-inset-bottom,0px))}
+#game{padding-bottom:var(--route-space)}
+#travel-bar{position:fixed;inset:auto 0 0;z-index:9900;display:flex;flex-direction:column-reverse;gap:7px;background:#090806fa;border-top:1px solid #a48135;box-shadow:0 -6px 20px #0009;padding:7px max(9px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(9px,env(safe-area-inset-left))}
+#travel-bar[hidden]{display:none!important}
+.route-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:min(100%,740px);margin:auto}
+.route-row button{display:grid;align-content:center;gap:2px;min-width:0;min-height:58px;padding:5px;border:1px solid #f0c34d;border-radius:7px;font:900 18px/1.1 system-ui;letter-spacing:.06em;background:#201a0f;color:#ffdf89;touch-action:manipulation}
+.route-row small{font:650 12px/1.2 system-ui;letter-spacing:0}
+#travel-anywhere{background:#f4c949;color:#151105;border-color:#ffe196;box-shadow:inset 0 -3px #ab781a}
+#travel-bar button:active{transform:none;box-shadow:inset 0 0 0 3px #fff}
+#game:has(#travel-bar:not([hidden]))~#audioBadge{bottom:var(--route-space);font-size:9px;padding:2px 4px}
+#game :is(button,select,summary){scroll-margin-bottom:var(--route-space)}
+#market:has(.cab-tip) .trade-ticket{scroll-margin-bottom:var(--route-space)}
+@media(max-height:520px){.route-row button{min-height:44px;font-size:15px}.route-row small{font-size:11px}#travel-bar{padding-top:4px}}
+
+.trade-read,.quote-check,.position-line{font:600 13px/1.35 system-ui;color:#eadbb6}
+.trade-read:not(:empty){margin-top:6px}
+.quote-check{color:#ffcf7b;margin-top:5px}
+.position-line{color:#fff0ba;font-weight:750;margin:3px 0}
+.trade-read span{display:block}
+.bulk-row{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:6px}
+.bulk-row button{min-width:0;padding:5px 2px;min-height:44px;color:#ffdd7c;border:1px solid #a58338;background:#251e10;font:800 13px/1.2 system-ui}
+.bulk-row button:last-child{color:#98efbc;border-color:#549673;background:#11221b}
+.bulk-row button:disabled{color:#b7b2a2;border-color:#574f3d;background:#1b1915}
+#intel:has(#check-rumor){display:flex;align-items:center;justify-content:space-between;gap:8px}
+#check-rumor{flex:none;font:800 13px system-ui;padding:6px 10px;color:#ffe398;border-color:#c7a653}
+.trade-ticket{scroll-margin-top:68px;scroll-margin-bottom:var(--route-space)}
+#market .trade-grid button[aria-pressed=true] b{color:#fff1b8}
+#game:has(#travel-bar:not([hidden]))~#audioBadge{display:none}
+.market-outlook{display:flex;align-items:baseline;justify-content:space-between;gap:3px 8px;flex-wrap:wrap;font:650 13px/1.35 system-ui;color:#e0cea6;border-top:1px solid #554525;padding-top:5px;margin-top:6px}
+.market-outlook b{color:#fff0b7;font-variant-numeric:tabular-nums}
+.market-outlook strong{color:#ffdb83}
+.market-outlook strong.up{color:#80e9a3}
+.market-outlook strong.down{color:#ff9890}
+.rise{color:#6aeca1}.fall{color:#ff8379}.level{color:#efc765}
+.price-tape,.mini-tape{display:block;font:700 12px/1.25 ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.price-tape{background:#090b0a;padding:5px 6px 0;margin-top:6px;border-radius:4px}
+.price-tape>div{display:flex;justify-content:space-between;gap:3px;flex-wrap:wrap}
+.price-tape>div span{color:#e1d9bf;font-size:11px}
+.tape-line{display:block;width:100%;height:clamp(40px,6dvh,60px);margin-top:3px;pointer-events:none}
+.trade-grid .mini-tape{width:95%;font-size:11px;padding-bottom:2px}
+.mini-tape .tape-line{height:22px;margin:0 0 2px}
+.price-tape+.market-outlook{border:0;margin:0;padding:4px 0}
+.trade-ticket .daily-quotes{font:600 13px/1.6 ui-monospace,monospace;padding:0 0 10px}
+
+.route-row.hot-block{grid-template-columns:repeat(3,minmax(0,1fr))}
+#hideout[hidden],#hide-result[hidden]{display:none!important}
+#hideout{background:#481c17;color:#fff4e1;border-color:#ff9175;box-shadow:inset 0 -3px #8e3628}
+#hideout small{color:#ffbd9e}
+#hide-result{position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);white-space:nowrap;color:#bcffcb;background:#101b15;border:1px solid #68b38d;border-radius:8px;padding:7px 11px;pointer-events:none;font:700 14px system-ui}
+.comic.hideout-scene{width:min(100%,510px);padding:12px}
+.hideout-scene .comicTitle{font:italic 950 26px/1.1 system-ui;color:#ffdb86}
+.hideout-scene img{height:min(23dvh,210px);object-fit:cover}
+.safe-night p{font:italic 700 17px Georgia,serif;color:#fff2cf;margin:8px 0}
+.safe-night div{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;color:#ffe2a0;padding:8px 0}
+.safe-night div span{font:700 13px system-ui;color:#9aebac}
+.safe-night small{display:block;font:500 14px/1.35 system-ui;text-align:left}
+.hideout-scene button{min-height:48px;font-size:15px}
+@media(max-width:500px){.hot-block button{font-size:15px;padding:5px 1px;letter-spacing:0}.hot-block small{font-size:11px}.hot-block{gap:5px}}
+.hideout-scene [hidden],.hideout-scene.playing img,.hideout-scene.playing .safe-night :is(p,small){display:none!important}
+.hide-row,.hide-deck{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:10px 0}
+.hide-deck{grid-template-columns:repeat(4,minmax(0,1fr))}
+.hideout-scene :is(.hide-row,.hide-deck) button{padding:6px 2px;margin:0;color:#ffe198;border:1px solid #c0984e;background:#261e12}
+.hide-games{padding:10px 0;color:#fff1cb;background:#0b211d;border:1px solid #365850;border-radius:9px;margin-bottom:8px}
+.hide-games small,.hide-games output{display:block;font:600 14px/1.5 system-ui}
+.hide-games output strong,.hide-deck button.face{color:#17140f;background:#fff2d4}
+.hide-games output strong{display:grid;place-items:center;font:900 30px Georgia;width:84px;height:100px;border-radius:8px;margin:10px auto}
+.hideout-scene .hide-deck button{font:700 26px Georgia;min-height:60px}
+.hide-deck button.red{color:#ac2323}
+.hide-deck button:disabled{opacity:.75;border:3px solid #6ef0ab}
+.hideout-scene button:focus-visible{outline:3px solid white}
+.hide-games :is(.hide-deck,.hide-row){margin-inline:8px}
+
+/* Final beta: original black and gold, concise ATM, green sell controls. */
+#streetComicBtn,#codeNote{display:none!important}
+.betaKeypad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.betaKeypad button{min-height:48px;min-width:0}
+.betaATM input{width:100%;padding:12px;font-size:20px;text-align:center;background:#111;color:#fff;border:1px solid #d4af37;margin:8px 0}
+.betaATM{max-width:420px;margin:0 auto}.betaATMStatus{min-height:1em}
+.betaPaper{background:#e7d9b2;color:#27211a;padding:16px;font:italic 16px/1.6 cursive;text-align:left}
+.betaRetro #game{image-rendering:pixelated}
+.betaStorageRow{display:grid;grid-template-columns:1fr auto;gap:6px;padding:8px;border-bottom:1px solid #544523}
+[data-bulk="sell"],[data-cab-trade="sell"],.sellBtn,.sellButton{background:#247941!important;color:#fff!important}
+
+#quick-sell:not(:disabled),[data-side='sell']:not(:disabled){background:#247941!important;color:#fff!important}

@@ -1,13 +1,5 @@
-# Market Run
+# The PU$HER — Market Run
 
-A high-risk trading game.
+Play the game at https://tlang89.github.io/market-run/.
 
-Travel city to city, read the market, and make strategic decisions trading:
-- Food
-- Sneakers
-- Electronics
-
-Goal: Build your empire to $100,000,000.
-
-Play:
-https://tlang89.github.io/market-run/
+An original fictional strategy and arcade game. Make a Run resumes your locally saved progress; How to Play opens the guide. Supports modern mobile and desktop browsers.
