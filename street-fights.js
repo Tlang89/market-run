@@ -2,6 +2,8 @@
 (() => {
  const cfg=window.PUSHER_COMBAT_CONFIG;
  if(!cfg||cfg.enabled!==true)return;
+ const assetBase=new URL(cfg.assetRoot||'./',document.currentScript.src);
+ const assetURL=name=>{const url=new URL(name,assetBase);url.searchParams.set('v','beta-combat-repair-20261229');return url.href;};
  const roster=[
  {id:'donnie',name:'Donnie',image:'donnie-combat-portrait.jpg',style:'Street smarts',special:'Street Luck',speed:150,power:8,heavy:15,range:79,defense:.70,recovery:.27,super:24,desc:'Fast counters and quick recovery.'},
  {id:'perrkey',name:'Perrkey Two Bricks',image:'perrkey_two_bricks.PNG',style:'Kickboxing',special:'Two Bricks Combo',speed:161,power:9,heavy:17,range:112,defense:.82,recovery:.35,super:29,desc:'Long reach and fast combos.'},
@@ -12,10 +14,12 @@
  {id:'rico',name:'Rico the Bat',image:'Rico.png',style:'Reach & pressure',special:'Bat Breaker',speed:109,power:10,heavy:23,range:128,defense:.76,recovery:.62,super:35,desc:'Longest reach, heavy windup.'},
  {id:'eddy',name:'Eddy Silent',image:'eddy_silent.png',style:'Pressure fighter',special:'Silent Strike',speed:130,power:11,heavy:21,range:86,defense:.6,recovery:.45,super:33,desc:'Quick burst and tough defense.'}
  ];
+ roster.forEach(f=>{f.image=assetURL(f.image)});
  const $=s=>document.querySelector(s),cap=(v,min,max)=>Math.max(min,Math.min(max,v));
  let root=null,match=null,frame=0,keys=new Set(),queued=new Set(),stickKeys=new Set(),stickAmount=0,stickPointer=null,last=0,selectedOpponent=null,activeContext=null;
- let atlas=new Image();atlas.src='combat-atlas.png';let cells=null;
+ let atlas=new Image();let cells=null;
  atlas.onload=()=>{cells=[{"x": 21, "y": 13, "w": 386, "h": 429}, {"x": 474, "y": 12, "w": 379, "h": 430}, {"x": 931, "y": 11, "w": 366, "h": 431}, {"x": 1364, "y": 11, "w": 392, "h": 430}, {"x": 23, "y": 449, "w": 366, "h": 435}, {"x": 466, "y": 458, "w": 362, "h": 428}, {"x": 902, "y": 450, "w": 398, "h": 435}, {"x": 1353, "y": 449, "w": 397, "h": 435}]};
+ atlas.src=assetURL('combat-atlas.png');
  const portraits=Object.fromEntries(roster.map(f=>{let i=new Image();i.src=f.image;return [f.id,i]}));
  let bg=new Image();
  const HAND_KEY='pusher_street_fights_handedness_v1';
@@ -30,7 +34,7 @@
  }
  // Each character's action atlas is drawn as genuinely different full-body poses.
  const poseManifest=window.PUSHER_COMBAT_POSES||{};
- const poseSheets=(poseManifest.sheets||[]).map(src=>{const im=new Image();im.src=src;return im});
+ const poseSheets=(poseManifest.sheets||[]).map(src=>{const im=new Image();im.src=assetURL(src);return im});
  const moveLabels={
  donnie:['Jab','Uppercut'],perrkey:['Front kick','Roundhouse'],cake:['Straight punch','Heavy hook'],
  comedian:['Quick strike','Wild sweep'],connor:['Jab','Counter hook'],tommy:['Quick jab','Power strike'],
@@ -80,21 +84,23 @@
  root.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>startFight(b.dataset.id,opponent,context));$('[data-close]').onclick=()=>{context.lab?chooseOpponent():dismiss()};}
  function hud(f,side){return '<div class="sf-fighter '+(side?'sf-right':'')+'">'+portrait(f,'sf-face')+'<div><div class="sf-role">'+(side?'OPPONENT':'YOU')+'</div><div class="sf-name">'+f.name+'</div><div class="sf-style">'+f.style+'</div><div class="sf-health"><i id="sf-h'+side+'"></i></div><div class="sf-super"><i id="sf-s'+side+'" style="width:0%"></i></div></div></div>'}
  function fighter(f,x,initial=100){return {f,x,hp:initial,meter:0,cool:0,stun:0,guard:false,move:0,attack:null,flash:0,combo:0}}
+ function spriteReady(f){const p=portraits[f.id];return !!((cells&&atlas.complete&&atlas.naturalWidth)||(p&&p.complete&&p.naturalWidth));}
+ function combatReady(){return !!(match&&spriteReady(match.p.f)&&spriteReady(match.e.f));}
  function startFight(id,enemy,context){const a=find(id),b=find(enemy);activeContext=context;keys.clear();queued.clear();clearStick();
  screen('<div class="sf-top"><div class="sf-kicker">The PU$HER · Street Fights</div><div class="sf-copy">'+city+' · Day '+day+' · '+(context.lab?'Preview encounter':context.friendly?'Sparring match':'Your run is on the line')+'</div>'+handPicker()+'</div><div class="sf-hud">'+hud(a,0)+'<div class="sf-clock"><small>ROUND 1</small><span id="sf-time">45</span></div>'+hud(b,1)+'</div><div class="sf-arena"><canvas id="sf-canvas" width="800" height="450" aria-label="Fighting arena"></canvas><div class="sf-flash" id="sf-message">READY?</div><button class="sf-primary sf-startfight" id="sf-startfight">START FIGHT</button></div><div class="sf-controls sf-arcade" aria-label="Arcade fight controls"><section class="sf-control-group sf-move-pad" aria-label="Left thumb joystick"><div class="sf-pad-label">MOVE</div><div class="sf-stick-area" id="sf-joystick" tabindex="0" role="group" aria-label="Arcade joystick. Drag left or right to move, down to guard. Keyboard A and D or arrow keys."><div class="sf-stick-base"></div><span class="sf-stick-arrow sf-stick-left" aria-hidden="true">◀</span><span class="sf-stick-arrow sf-stick-right" aria-hidden="true">▶</span><span class="sf-stick-arrow sf-stick-down" aria-hidden="true">▼</span><span class="sf-stick-shaft"></span><span class="sf-stick-ball"></span></div><div class="sf-stick-caption"><span id="sf-stick-feedback">DRAG TO MOVE</span><small>↓ Guard · Click feedback <b class="sf-key-hint">· A / D / Space</b></small></div></section><section class="sf-control-group sf-attack-pad" aria-label="Right thumb attacks"><div class="sf-pad-label">FIGHT</div><div class="sf-round-grid"><div class="sf-round-slot sf-guard-slot"><button data-input="guard" aria-label="Hold guard">'+actionIcon('shield')+'<span>GUARD</span></button><small>Hold <b class="sf-key-hint">· Space</b></small></div><div class="sf-round-slot sf-super-slot"><button data-input="special" aria-label="Special: '+a.special+'">'+actionIcon('bolt')+'<span>SUPER</span></button><small>'+a.special+' <b class="sf-key-hint">· L</b></small></div><div class="sf-round-slot sf-light-slot"><button data-input="light" aria-label="Quick: '+moveLabels[a.id][0]+'">'+attackIcon(a,false)+'<span>QUICK</span></button><small>'+moveLabels[a.id][0]+' <b class="sf-key-hint">· J</b></small></div><div class="sf-round-slot sf-heavy-slot"><button data-input="heavy" aria-label="Heavy: '+moveLabels[a.id][1]+'">'+attackIcon(a,true)+'<span>HEAVY</span></button><small>'+moveLabels[a.id][1]+' <b class="sf-key-hint">· K</b></small></div></div></section></div><div class="sf-bottom"><span class="sf-badge" id="sf-tip">Drag stick · tap attacks</span><button id="sf-pause">Pause</button><button id="sf-retreat">Retreat</button></div>','sf-play');
- bg=new Image();bg.src=cityBg[city]||'chicago_street.png';
+ bg=new Image();bg.src=cityBg[city]||assetURL('chicago_street.png');
  match={p:fighter(a,260,100),e:fighter(b,540,100),context,time:45,ready:1.25,awaiting:true,enemyDelay:1.3,notice:'READY?',nt:1.25,paused:false,done:false,particles:[],result:null};
- function arm(){if(match?.awaiting){match.awaiting=false;match.ready=1.25;$('#sf-startfight')?.remove();notice('GET READY!',1.25);}}
+ function arm(){if(match?.awaiting&&!combatReady()){notice('LOADING FIGHTERS',2);return false;}if(match?.awaiting){match.awaiting=false;match.ready=1.25;$('#sf-startfight')?.remove();notice('GET READY!',1.25);}return true;}
  $('#sf-startfight').onclick=arm;installStick(arm);
  root.querySelectorAll('[data-input]').forEach(el=>{
  const code=el.dataset.input;
- el.addEventListener('pointerdown',ev=>{ev.preventDefault();arm();el.setPointerCapture?.(ev.pointerId);keys.add(code);if(['light','heavy','special'].includes(code))queued.add(code);el.classList.add('is-down')});
+ el.addEventListener('pointerdown',ev=>{ev.preventDefault();if(!arm())return;el.setPointerCapture?.(ev.pointerId);keys.add(code);if(['light','heavy','special'].includes(code))queued.add(code);el.classList.add('is-down')});
  const release=()=>{keys.delete(code);el.classList.remove('is-down')};
  el.addEventListener('pointerup',release);el.addEventListener('pointercancel',release);el.addEventListener('lostpointercapture',release);
- el.addEventListener('click',ev=>{if(ev.detail===0&&!['left','right','guard'].includes(code)){arm();queued.add(code)}});
+ el.addEventListener('click',ev=>{if(ev.detail===0&&!['left','right','guard'].includes(code)&&arm()){queued.add(code)}});
  });
  $('#sf-pause').onclick=()=>{if(!match||match.done||match.awaiting)return;match.paused=!match.paused;keys.clear();queued.clear();clearStick();$('#sf-pause').textContent=match.paused?'Resume':'Pause';$('#sf-message').textContent=match.paused?'PAUSED':'FIGHT!'};
- $('#sf-retreat').onclick=()=>{if(match&&!match.done&&confirm('Retreat from this encounter?'))finish('retreat')};
+ $('#sf-retreat').onclick=()=>{if(match&&!match.done){if(match.awaiting&&!combatReady()){dismiss();closePanel();renderAll();return;}if(confirm('Retreat from this encounter?'))finish('retreat')}};
  last=performance.now();cancelAnimationFrame(frame);frame=requestAnimationFrame(tick);
  }
  // A short, non-musical mechanical microswitch click. Uses the game's existing Web Audio engine.
@@ -142,13 +148,13 @@
    else stickAmount=0;
    if(dir!==prior)detentFeedback(el,dir==='neutral',ev.pointerType);el.dataset.direction=dir;feedback.textContent=dir==='guard'?'GUARDING':dir==='left'?'MOVE LEFT':dir==='right'?'MOVE RIGHT':'DRAG TO MOVE';
   }
-  el.addEventListener('pointerdown',ev=>{if(stickPointer!==null||ev.pointerType==='mouse'&&ev.button!==0)return;ev.preventDefault();try{initAudio()}catch{}arm();stickPointer=ev.pointerId;try{el.setPointerCapture?.(ev.pointerId)}catch{}track(ev)});
+  el.addEventListener('pointerdown',ev=>{if(stickPointer!==null||ev.pointerType==='mouse'&&ev.button!==0)return;ev.preventDefault();try{initAudio()}catch{}if(!arm())return;stickPointer=ev.pointerId;try{el.setPointerCapture?.(ev.pointerId)}catch{}track(ev)});
   el.addEventListener('pointermove',ev=>{if(ev.pointerId!==stickPointer)return;ev.preventDefault();track(ev)});
   const release=ev=>{if(ev.pointerId===stickPointer)clearStick(ev.type==='pointerup',ev.pointerType)};
   el.addEventListener('pointerup',release);el.addEventListener('pointercancel',release);el.addEventListener('lostpointercapture',release);
  }
  const map={a:'left',d:'right',ArrowLeft:'left',ArrowRight:'right',' ':'guard',j:'light',k:'heavy',l:'special'};
- window.addEventListener('keydown',e=>{if(!match)return;const k=map[e.key]||map[e.key.toLowerCase()];if(k){e.preventDefault();e.stopImmediatePropagation();if(match.awaiting)document.querySelector('#sf-startfight')?.click();keys.add(k);if(['light','heavy','special'].includes(k))queued.add(k)}},true);
+ window.addEventListener('keydown',e=>{if(!match)return;const k=map[e.key]||map[e.key.toLowerCase()];if(k){e.preventDefault();e.stopImmediatePropagation();if(match.awaiting){if(!combatReady())return;document.querySelector('#sf-startfight')?.click();}keys.add(k);if(['light','heavy','special'].includes(k))queued.add(k)}},true);
  window.addEventListener('keyup',e=>{const k=map[e.key]||map[e.key.toLowerCase()];if(k)keys.delete(k)},true);window.addEventListener('blur',()=>{keys.clear();clearStick()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&match&&!match.done){keys.clear();clearStick();match.paused=true;const p=$('#sf-pause');if(p)p.textContent='Resume'}});
  function begin(a,type){if(a.cool>0||a.stun>0||a.attack||a.guard)return false;if(type==='special'&&a.meter<100)return false;
  const heavy=type==='heavy',special=type==='special';
@@ -208,7 +214,8 @@
  sprite(m.p,m.e);sprite(m.e,m.p);cv.dataset.playerPose=poseName(m.p);cv.dataset.opponentPose=poseName(m.e);cv.dataset.poseFrames=String(poseSheets.filter(i=>i.complete&&i.naturalWidth).length*16);
  for(const part of m.particles){ctx.strokeStyle=part.color;ctx.lineWidth=3;for(let i=0;i<9;i++){const angle=i*Math.PI*2/9,r=(.25-part.t)*105;ctx.beginPath();ctx.moveTo(part.x+Math.cos(angle)*r,part.y+Math.sin(angle)*r);ctx.lineTo(part.x+Math.cos(angle)*(r+16),part.y+Math.sin(angle)*(r+16));ctx.stroke()}}
  for(const [n,a] of [[0,m.p],[1,m.e]]){$('#sf-h'+n).style.width=a.hp+'%';$('#sf-s'+n).style.width=a.meter+'%'}
- $('#sf-time').textContent=Math.max(0,Math.ceil(m.time));$('#sf-message').textContent=m.awaiting?'CHOOSE YOUR MOMENT':m.paused?'PAUSED':m.nt>0?m.notice:'';$('[data-input="special"]').disabled=m.p.meter<100;$('#sf-tip').textContent=m.p.meter>=100?'SUPER READY!': 'Super '+Math.round(m.p.meter)+'% · Guard then counter';
+ const start=$('#sf-startfight');if(start){const ready=combatReady();start.disabled=!ready;start.textContent=ready?'START FIGHT':'LOADING FIGHTERS…';$('#sf-retreat').textContent=ready?'Retreat':'Return safely';}
+ $('#sf-time').textContent=Math.max(0,Math.ceil(m.time));$('#sf-message').textContent=m.awaiting?(combatReady()?'CHOOSE YOUR MOMENT':'LOADING FIGHTERS · NO PENALTY'):m.paused?'PAUSED':m.nt>0?m.notice:'';$('[data-input="special"]').disabled=m.p.meter<100;$('#sf-tip').textContent=m.p.meter>=100?'SUPER READY!': 'Super '+Math.round(m.p.meter)+'% · Guard then counter';
  }
  function tick(ts){if(!match||match.done)return;let dt=Math.min(.048,Math.max(0,(ts-last)/1000));last=ts;if(!match.paused)step(dt);if(match&&!match.done){draw();frame=requestAnimationFrame(tick)}}
  function finish(result){const m=match;if(!m||m.done)return;m.done=true;cancelAnimationFrame(frame);keys.clear();clearStick();
@@ -233,7 +240,7 @@
    screen('<div class="sf-reader-top"><div><div class="sf-kicker">The PU$HER · Street comic</div><div class="sf-reader-title">STORY ARCHIVE</div></div><button data-close>Close</button></div><div class="sf-reader-status"><span id="sf-reader-unlocked"></span><button id="sf-reader-zoom" aria-pressed="false">Zoom</button></div><div class="sf-reader-stage" id="sf-reader-stage"><img id="sf-reader-image" alt="Comic page"></div><div class="sf-reader-controls"><button id="sf-reader-prev">◀ Previous</button><select id="sf-reader-select" aria-label="Choose an unlocked comic page"></select><button id="sf-reader-next">Next ▶</button></div><p class="sf-reader-hint" id="sf-reader-hint"></p>','sf-reader');
    const stage=document.querySelector('#sf-reader-stage'),img=document.querySelector('#sf-reader-image'),select=document.querySelector('#sf-reader-select');
    available.forEach((entry,i)=>{const opt=document.createElement('option');opt.value=String(i);opt.textContent=entry.label;select.append(opt)});
-   function frame(){const entry=available[index];comicLastViewed=index;img.src=entry.file;img.alt='The PU$HER — '+entry.label;select.value=String(index);document.querySelector('#sf-reader-prev').disabled=index===0;document.querySelector('#sf-reader-next').disabled=index===available.length-1;document.querySelector('#sf-reader-unlocked').textContent=entry.label+' · '+unlocked+' / '+comicMax()+' pages unlocked';document.querySelector('#sf-reader-hint').textContent=unlocked<comicMax()?'Meet characters during your run to unlock the next story page.':'Teaser complete. More story chapters are planned for the full game.';stage.scrollTop=0;stage.scrollLeft=0;}
+   function frame(){const entry=available[index];comicLastViewed=index;img.src=assetURL(entry.file);img.alt='The PU$HER — '+entry.label;select.value=String(index);document.querySelector('#sf-reader-prev').disabled=index===0;document.querySelector('#sf-reader-next').disabled=index===available.length-1;document.querySelector('#sf-reader-unlocked').textContent=entry.label+' · '+unlocked+' / '+comicMax()+' pages unlocked';document.querySelector('#sf-reader-hint').textContent=unlocked<comicMax()?'Meet characters during your run to unlock the next story page.':'Teaser complete. More story chapters are planned for the full game.';stage.scrollTop=0;stage.scrollLeft=0;}
    document.querySelector('#sf-reader-prev').onclick=()=>{if(index>0){index--;frame()}};
    document.querySelector('#sf-reader-next').onclick=()=>{if(index+1<available.length){index++;frame()}};
    select.onchange=()=>{index=Number(select.value);frame()};
