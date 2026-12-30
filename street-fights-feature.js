@@ -3,7 +3,7 @@
   "use strict";
   // Turn enabled off to restore the original encounter behavior.
   // lab stays false unless a separate, explicit testing-only build is desired.
-  const feature = Object.freeze({enabled: true, lab: false});
+  const feature = Object.freeze({enabled: true, lab: false, assetRoot: './'});
   if (!feature.enabled) return;
   const base = new URL("./", document.currentScript.src);
   Object.defineProperty(window,"PUSHER_COMBAT_CONFIG",{value:feature,configurable:false});
@@ -16,9 +16,9 @@
   });
   const styles=new Promise((resolve,reject)=>{
     const style=document.createElement("link");
-    style.rel="stylesheet";style.href=new URL("street-fights.css?v=2.4-dice-conflict",base).href;
+    style.rel="stylesheet";style.href=new URL("street-fights.css?v=beta-combat-repair-20261229",base).href;
     style.onload=resolve;style.onerror=()=>reject(new Error("Combat stylesheet unavailable"));
     document.head.append(style);
   });
-  styles.then(()=>load("combat-poses.js")).then(()=>load("street-fights.js?v=2.4-dice-conflict")).catch(error=>console.warn("Street Fights is unavailable; original encounters remain:",error.message));
+  styles.then(()=>load("combat-poses.js")).then(()=>load("street-fights.js?v=beta-combat-repair-20261229")).catch(error=>console.warn("Street Fights is unavailable; original encounters remain:",error.message));
 })();
