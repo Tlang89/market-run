@@ -2749,7 +2749,8 @@
     if (!gameElement || !hudElement || document.querySelector(".gameBar")) return;
     const bar = document.createElement("div");
     bar.className = "gameBar";
-    bar.innerHTML = `<div class="gameBarBrand"><span class="gameBarTitle">THE PU$HER</span><span class="gameBarSub">Market Run · Story Edition</span></div><button onclick="showPriceHub()">Compare Cities</button>`;
+    bar.innerHTML = `<div class="gameBarBrand"><span class="gameBarTitle">THE PU$HER</span><span class="gameBarSub">Market Run · Story Edition</span></div><div class="gameBarTools"><button type="button" id="global-atm" class="global-atm" aria-label="ATM, available without cab fare">ATM</button><button type="button" onclick="showPriceHub()">Compare Cities</button></div>`;
+    bar.querySelector("#global-atm").onclick=openMarketATM;
     gameElement.insertBefore(bar, hudElement);
     addTravelBar(gameElement);
     const stats=document.createElement('button');

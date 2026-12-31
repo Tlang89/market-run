@@ -37,5 +37,9 @@ function transfer(c,kind,raw){c.ck('#atm-'+kind);enter(c,'data-amount-key','amou
 const {doc,w,ck}=c;assert.equal(doc.querySelector('#market-atm').textContent,'ATMs available');
 ck('#market-atm');assert(doc.querySelector('[data-pin="2"]'));login(c,'2468');assert(doc.querySelector('#atm-deposit'));transfer(c,'deposit','10');assert.equal(JSON.parse(w.localStorage.getItem(key)).bank,10);
 w.closePanel();ck('#to-pages');assert.equal(doc.querySelector('#market-atm').textContent,'ATMs available');ck('#market-atm');assert(doc.querySelector('[data-pin="2"]'));login(c,'2468');assert(doc.querySelector('#atm-withdraw'));w.closePanel();
-ck('#to-quick');assert(doc.querySelector('#market-atm'));assert.equal(doc.querySelectorAll('#startMenu button').length,2);assert(!c.errors.length,c.errors.join(';'));console.log('PASS one-tap ATM in picture and chart views, PIN, deposit, saved bank balance and original two entrance buttons');
+ck('#to-quick');assert(doc.querySelector('#market-atm'));assert.equal(doc.querySelectorAll('#startMenu button').length,2);
+w.eval('cash=0;bank=5000');w.renderAll();
+for(const view of ['marketWrap','game-actions','game-inventory']){w.marketJump(view);const atm=doc.querySelector('#global-atm');assert(atm&&!atm.hidden&&!atm.disabled);atm.click();assert(doc.querySelector('.atm-closeup'));login(c,'2468');assert(doc.querySelector('#atm-withdraw'));w.closePanel();assert.equal(JSON.parse(w.localStorage.getItem(key)).cash,0);}
+c.ck('#global-atm');login(c,'2468');transfer(c,'withdraw','100');assert.equal(JSON.parse(w.localStorage.getItem(key)).cash,100);assert.equal(JSON.parse(w.localStorage.getItem(key)).bank,4900);w.closePanel();
+assert(!c.errors.length,c.errors.join(';'));console.log('PASS one-tap ATM in picture and chart views, PIN, deposit, saved bank balance and original two entrance buttons');
 }finally{c.dom.window.close()}})().catch(e=>{console.error(e.stack);process.exit(1)});
