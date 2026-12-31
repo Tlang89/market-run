@@ -209,7 +209,7 @@ function resize(){
  let w=canvas.clientWidth,h=canvas.clientHeight,d=Math.min(2,devicePixelRatio);
  canvas.width=w*d;canvas.height=h*d;C.setTransform(d,0,0,d,0,0);
  if(camera.name==='classic'){scale=Math.max(.001,Math.min(w/442,h/814));ox=w/2;oy=(h-H*scale)/2}
- else{const q=cameraBasis(),cw=Math.abs(q.c)*(W+64)+Math.abs(q.s)*(H+64),ch=(Math.abs(q.s)*(W+64)+Math.abs(q.c)*(H+64))*q.h+42*q.z;scale=Math.max(.001,Math.min(w/(cw+30),h/(ch+30)));ox=w/2;oy=h/2-8*q.z*scale}
+ else{const q=cameraBasis(),cw=Math.abs(q.c)*(W+64)+Math.abs(q.s)*(H+64),ch=(Math.abs(q.s)*(W+64)+Math.abs(q.c)*(H+64))*q.h+208*q.z;scale=Math.max(.001,Math.min(w/(cw+30),h/(ch+30)));ox=w/2;oy=h/2-98*q.z*scale}
  limitView();
 }
 new ResizeObserver(resize).observe(canvas);
@@ -231,26 +231,69 @@ function aimContact(){
  }
  return {distance,hit};
 }
+// Art Deco blackened walnut and brushed brass, inspired by the user's
+// 1930s table reference. Decorative furniture does not enter the solver.
+function drawCabinet(ebony,brass){
+ if(camera.name==='classic')return;
+ const q=cameraBasis();if(q.z<.02)return;
+ function box(cx,cy,topW,bottomW,zt,zb,accent=false){
+  const ring=(w,z)=>[[-w,-w],[w,-w],[w,w],[-w,w]].map(([x,y])=>[cx+x,cy+y,z]);
+  const a=ring(topW,zt),b=ring(bottomW,zb);
+  const sides=a.map((v,i)=>{const j=(i+1)%4;return {v,u:a[j],w:b[j],r:b[i],depth:(pt(...v)[1]+pt(...a[j])[1])/2}}).sort((x,y)=>x.depth-y.depth);
+  for(const face of sides){
+   const {v,u,w,r}=face;poly([v,u,w,r],accent?brass:ebony);
+   if(!accent){
+    // Slender Art Deco brass flutes on each visible leg face.
+    for(const t of [.24,.5,.76]){
+     const lerp=(x,y,n)=>x.map((v,i)=>v+(y[i]-v)*n);
+     const hi=lerp(v,u,t),lo=lerp(r,w,t);
+     poly([lerp(hi,lo,.09),lerp(hi,lo,.88)],'#b28b43',1.2);
+    }
+   }
+  }
+  poly(a,accent?brass:ebony);
+ }
+ const legs=[[0,0],[W,0],[0,H],[W,H]].map(([x,y])=>({x:x?W-16:16,y:y?H-16:16})).sort((a,b)=>pt(a.x,a.y)[1]-pt(b.x,b.y)[1]);
+ for(const {x,y} of legs){box(x,y,23,17,-42,-185);box(x,y,17,17,-185,-198,true)}
+ const rim=[[-32,-32],[W+32,-32],[W+32,H+32],[-32,H+32]];
+ const sides=rim.map((a,i)=>{const b=rim[(i+1)%4];return {a,b,depth:(pt(...a)[1]+pt(...b)[1])/2}}).sort((a,b)=>a.depth-b.depth);
+ for(const {a,b} of sides){
+  poly([[...a,-47],[...b,-47],[...b,0],[...a,0]],ebony);
+  poly([[...a,-45],[...b,-45]],'#684c25',2.3);
+  poly([[...a,-10],[...b,-10]],'#d7b66a',1.7);
+  poly([[...a,-37],[...b,-37]],'#96713b',1.1);
+  // Thin horizontal grain and metal inlay rather than flat orange rails.
+  for(const z of [-17,-22,-29,-33])poly([[...a,z],[...b,z]],'#574b3835',.5);
+ }
+ // Recessed decorative ball-return opening at the foot end.
+ const y=H+32,x=W/2;
+ poly([[x-68,y,-18],[x+68,y,-18],[x+68,y,-33],[x-68,y,-33]],'#050505');
+ poly([[x-69,y,-18],[x+69,y,-18]],'#b69654',1.1);
+ poly([[x-69,y,-33],[x+69,y,-33]],'#86602b',.8);
+}
 function draw(){
  C.clearRect(0,0,canvas.clientWidth,canvas.clientHeight);
  C.save();C.translate(viewX,viewY);C.scale(viewZoom,viewZoom);
- const wood=C.createLinearGradient(0,0,canvas.clientWidth,0);
- ['#2c1108','#944621','#36150a','#713117','#32180d','#a75726','#341109'].forEach((c,i)=>wood.addColorStop(i/6,c));
+ const ebony=C.createLinearGradient(0,0,canvas.clientWidth,0);
+ ['#090a0a','#262523','#0b0d0c','#2e2b26','#080909','#1e1d1b','#050606'].forEach((c,i)=>ebony.addColorStop(i/6,c));
+ const brass=C.createLinearGradient(0,0,canvas.clientWidth,canvas.clientHeight);
+ ['#8d622c','#d7bb79','#7c5423','#f0cf83','#8a632c'].forEach((c,i)=>brass.addColorStop(i/4,c));
  const fy=camera.name==='classic'?oy+scale*300:oy;const felt=C.createRadialGradient(ox,fy,10,ox,fy,470*scale);
- felt.addColorStop(0,'#157358');felt.addColorStop(1,'#042b21');
- if(camera.name!=='classic'){
-  const corners=[[-32,-32],[W+32,-32],[W+32,H+32],[-32,H+32]];
-  const sides=corners.map((a,i)=>{const b=corners[(i+1)%4];return {a,b,depth:(pt(...a)[1]+pt(...b)[1])/2}}).sort((a,b)=>a.depth-b.depth);
-  for(const {a,b} of sides)poly([[...a,-24],[...b,-24],[...b,0],[...a,0]],'#45230e');
- }
- for(const [k,c] of [[32,'#130804'],[29,'#ce9958'],[27,wood],[12,'#0c2a1b'],[9,'#20644a'],[1,'#458264'],[0,felt]])
+ felt.addColorStop(0,'#19773b');felt.addColorStop(.55,'#106231');felt.addColorStop(1,'#073c1f');
+ drawCabinet(ebony,brass);
+ for(const [k,c] of [[32,'#080909'],[30,brass],[27,ebony],[12,'#0d1e13'],[9,'#11592d'],[1,'#377c45'],[0,felt]])
  poly([[-k,-k],[W+k,-k],[W+k,H+k],[-k,H+k]],c);
- for(let i=1;i<8;i++)if(i!==4)for(const x of [-19,W+19])dot(...pt(x,i*90),2*scale,'#fbe2a7');
- for(let i=1;i<4;i++)for(const y of [-19,H+19])dot(...pt(90*i,y),2*scale,'#fbe2a7');
+ // Engraved lines in the black wood and slim gold running edge.
+ for(const k of [16,20,24]){
+  const c=k===16?'#95714055':'#a29a7e22';
+  poly([[-k,-k],[W+k,-k],[W+k,H+k],[-k,H+k],[-k,-k]],c,k===16?.75:.45);
+ }
+ for(let i=1;i<8;i++)if(i!==4)for(const x of [-19,W+19])dot(...pt(x,i*90),2*scale,'#e7c77b');
+ for(let i=1;i<4;i++)for(const y of [-19,H+19])dot(...pt(90*i,y),2*scale,'#e7c77b');
  for(const [x,y] of holes){
   const q=cameraBasis(),r=pocketRadius(y)*scale*(camera.name==='classic'?.82+.18*y/H:1),[px,py]=pt(x,y);
-  if(camera.name==='classic'){dot(px,py,r+2*scale,'#73502a');dot(px,py,r,'#080705')}
-  else{for(const [rr,color] of [[r+2*scale,'#73502a'],[r,'#080705']]){C.beginPath();C.ellipse(px,py,rr,Math.max(.1,rr*q.h),0,0,2*pi);C.fillStyle=color;C.fill()}}
+  if(camera.name==='classic'){dot(px,py,r+2*scale,'#a4813d');dot(px,py,r,'#080705')}
+  else{for(const [rr,color] of [[r+2*scale,'#a4813d'],[r,'#080705']]){C.beginPath();C.ellipse(px,py,rr,Math.max(.1,rr*q.h),0,0,2*pi);C.fillStyle=color;C.fill()}}
  }
  poly([[0,H*3/4],[W,H*3/4]],'#ffffff24',1);dot(...pt(W/2,H/4),2*scale,'#ffffff55');
  if(!shot&&!ended&&!placing){
