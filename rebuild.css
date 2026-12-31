@@ -1341,3 +1341,6 @@ button:focus-visible,
 .legacy-presets{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:9px 0}.legacy-presets button{flex:1}.legacy-presets span{white-space:nowrap}
 .legacy-amount{display:block;width:100%;min-height:46px;background:#16130f;color:#f5dfaa;border:1px solid #a1804e;border-radius:3px;padding:8px;margin:6px 0 12px;font-size:16px}
 .casket-chooser .casket-choices img{height:clamp(116px,23dvh,240px)}
+
+.market-quick-tools{display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:flex-end;min-width:0}.market-atm-link{min-height:44px;min-width:0;border:1px solid #8d783d!important;background:#202219!important;color:#c9e6a5!important;font:800 12px/1.15 system-ui!important;white-space:nowrap;padding:6px 8px!important}.marketHeadActions{flex-wrap:wrap}
+@media(max-width:430px){.quick-mode .marketHead{gap:4px}.market-quick-tools{width:auto;max-width:100%}.market-quick-tools button{min-width:0}.marketHeadActions{gap:4px}}

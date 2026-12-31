@@ -1079,8 +1079,9 @@
       updateRide(head,market,item,qty,stats);
       return;
     }
-    head.innerHTML=riding?`<strong>Cab Market</strong><span>${money(cash)} cash</span>`:`<strong>Market · ${city}</strong><button id="to-pages">Full charts</button>`;
-    if(!riding)head.querySelector('button').onclick=()=>{quick=false;marketFilter='all';marketPage=Math.max(0,Math.floor(picked/3));renderMarket();document.querySelector('#to-quick').focus({preventScroll:true})};
+    head.innerHTML=riding?`<strong>Cab Market</strong><span>${money(cash)} cash</span>`:`<strong>Market · ${city}</strong><div class="market-quick-tools"><button type="button" class="market-atm-link" id="market-atm" aria-label="ATMs available: open ATM">ATMs available</button><button id="to-pages">Full charts</button></div>`;
+    if(!riding)head.querySelector('#to-pages').onclick=()=>{quick=false;marketFilter='all';marketPage=Math.max(0,Math.floor(picked/3));renderMarket();document.querySelector('#to-quick').focus({preventScroll:true})};
+    if(!riding)head.querySelector('#market-atm').onclick=openMarketATM;
     market.innerHTML=`<div class="trade-groups" aria-label="Item groups" role="group">${[[0,'Goods'],[1,'Gear'],[4,'My items']].map(([i,title])=>`<button id="group-${i}" data-group-index="${i}" aria-pressed="${group===i}">${title}</button>`).join('')}</div>
       ${!riding?`<label class="market-picker-label">CHOOSE AN ITEM <select id="market-choice" aria-label="Choose a market item">${list.map(i=>`<option value="${i}" ${i===picked?'selected':''}>${items[i].name} · ${money(items[i].price)}</option>`).join('')}</select></label>`:''}
       <div class="trade-grid">${list.map(i=>`<button id="pick-${i}" aria-pressed="${i===picked}">${picture(i)}<span>${items[i].name}</span><b>${money(items[i].price)}</b>${priceTrace(items[i],true)}</button>`).join('')}</div>
@@ -1111,7 +1112,7 @@
           <figcaption>${city} · Day ${day}</figcaption><span>$5 paid</span><button type="button" id="cab-sound-toggle" aria-pressed="true">SOUND ON</button>
         </figure>
         <blockquote><b>Driver</b> “${cabLine()}”</blockquote>
-        <div class="cab-destination-buttons"><button id="cab-pick">Driver’s pick</button><button id="cab-storage">Storage</button><button id="cab-atm">ATM</button><button id="cab-airport">Airport</button><button id="cab-dismiss">Exit cab</button></div>`;
+        <div class="cab-destination-buttons"><button id="cab-pick">Driver’s pick</button><button id="cab-storage">Storage</button><button id="cab-atm" aria-label="ATMs available: open ATM">ATM available</button><button id="cab-airport">Airport</button><button id="cab-dismiss">Exit cab</button></div>`;
       if(((storyRun().seed ^ Math.imul(day,2654435761) ^ Math.imul(cities.indexOf(city)+1,1597334677))>>>0)%5===0 && window.marketStreetStory?.miniAvailable('cake')){
         const c=document.createElement('button');c.id='cab-cake';c.className='btnGold';c.textContent='Cake Jaw’s at the arcade';c.onclick=()=>{showPanel('Cake Jaw Jesse',ASSETS.cake,'Jesse leans against the doorway. “Got a machine in the back. Think you can beat my score?”','<button onclick="closePanel();renderAll()">Back to cab</button>','Arcade stop')};tip.querySelector('.cab-destination-buttons').append(c);
       }
@@ -1264,11 +1265,12 @@
         </div>
         <div class="marketHeadActions">
           <span class="cityChip">${city}</span>
-          <button id="to-quick" class="hubButton">Picture view</button>
+          <button type="button" class="market-atm-link" id="market-atm" aria-label="ATMs available: open ATM">ATMs available</button><button id="to-quick" class="hubButton">Picture view</button>
         </div>
         <div class="market-tools"><label for="market-filter">Show</label><select id="market-filter" aria-label="Filter market items"><option value="all">All items</option><option value="owned">My inventory</option><option value="goods">Merchandise</option></select><button type="button" id="market-compact" aria-pressed="${compactMarket}">${compactMarket?'Show charts':'Hide charts'}</button></div>
         <div class="market-page-tools"><label for="market-find">Find item</label><select id="market-find" aria-label="Jump to a market item"><option value="">Choose an item</option></select><div class="market-pager" id="market-pager-top"></div></div>
         <details class="market-guide"><summary>How to read the market</summary><p>Price is today's quote. The chart moves from oldest to newest. Low and high show the past 10 game days. Risk 1–5 measures price swings. Buy adds one item; Sell removes one you own. Changing days changes game prices.</p></details>`;
+      marketHead.querySelector('#market-atm').onclick=openMarketATM;
       marketHead.querySelector('#to-quick').onclick=()=>{
         picked=items.indexOf(matched[marketPage*marketPageSize]||items[0]);
         group=groups.findIndex(g=>g.includes(picked));quick=true;renderMarket();
@@ -2575,7 +2577,7 @@
       ['showTravel()','day','PLANE','Change cities · 1 day'],
       ['cab-action','day','CAB · $5','Street tokens · local destinations'],
       ['hospital()','day','RECOVER','Restore condition'],
-      ['atmBtn','money','ATM','Deposit, withdraw or enter PIN'],
+      ['atmBtn','money','ATM','Available · Deposit or withdraw'],
       ['codeNote','read','HANDWRITTEN NOTE','Earned story document'],
       ['deposit()','money','BANK CASH','Move cash into bank'],
       ['withdraw()','money','WITHDRAW CASH','Move bank funds to cash'],
@@ -2970,6 +2972,7 @@
   function atmPress(){try{clickSound()}catch(e){}}
   // Fictional game PIN is separate from ordinary bank amounts and from hidden in-game rewards.
   function showATM(){showATMPin("menu");}
+  function openMarketATM(){if(gameEnded||travelInProgress||storyState?.pending||document.getElementById('startScreen')?.style.display!=='none'||document.querySelector('.overlay,.sf-overlay,dialog[open]'))return;showATM()}
   function showATMPin(destination="menu",reset=false){
     if(gameEnded||window.marketStreetStory?.pending())return;
     const creating=reset||!beta.gamePin;
