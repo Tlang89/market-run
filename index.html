@@ -782,7 +782,7 @@ button:active{background:var(--gold);color:#000;transform:scale(.96)}
 }
 
 </style>
-<link rel="stylesheet" href="rebuild.css?v=release-11" />
+<link rel="stylesheet" href="rebuild.css?v=release-12" />
 <link rel="stylesheet" href="market-times.css?v=github-release-10">
 </head>
 
@@ -2552,6 +2552,13 @@ function checkEndgame(){
     return;
   }
 
+  // The last chapter supersedes additional wealth milestones at Year 99.
+  if(yearNow()>=99){
+    if(!window.marketLegacy?.finalize()){showPanel("YEAR 99",ASSETS.comedian,"Your final comic could not be saved. Try again before ending this run.",'<button onclick="checkEndgame()">Retry</button>',"Final chapter");return;}
+    gameEnded=true;clearSavedGame();stopMusic();
+    window.marketLegacy.openCaskets();return;
+  }
+
   // Empire milestone: no longer ends the game.
   // You can keep playing toward Year 99.
   if((blocksOwned>=5 || cash+bank>=100000) && !empireWinSeen){
@@ -2585,20 +2592,10 @@ function checkEndgame(){
     return;
   }
 
-  if(yearNow()>=99){
-    window.marketLegacy?.finalize();gameEnded=true;clearSavedGame();stopMusic();
-    let v=voicePlaya;
-    if(v){v.currentTime=0;v.volume=.9;v.play().catch(()=>{})}
-    showPanel(
-      "YEAR 99",
-      ASSETS.comedian,
-      "You lived through a lifetime of heat, bad deals, lucky breaks, Donnie's street luck, and the cards.<br><br>The Comedian laughs.<br><br>Almost nobody sees this ending.",
-      `<button onclick="window.marketLegacy?.openComic(true)">READ YOUR LIFETIME COMIC</button><button onclick="location.reload()">LEGACY COMPLETE</button>`,
-      "Rare Easter Egg"
-    );
-  }
+
 }
 function makeRun(){
+  if(window.marketLegacy?.pendingEnding()){gameEnded=true;stopMusic();window.marketLegacy.openCaskets();return;}
   if(hasSavedRun()) { continueRun(); } else { startRun(); }
 }
 function startRun(){
@@ -2818,9 +2815,9 @@ function stopStreetBeat(){
 </script>
 <div id="audioBadge" class="audioBadge">♪ 90s STREET TAPE</div>
 <script src="market-times.js?v=expansion-19"></script>
-<script src="run-moments.js?v=2"></script><script src="rebuild.js?v=release-11"></script>
-<script src="legacy-life.js?v=expansion-19"></script>
-<script src="cake-pinball.js?v=4"></script><script src="street-fights-feature.js?v=release-11"></script>
+<script src="run-moments.js?v=2"></script><script src="rebuild.js?v=release-12"></script>
+<script src="ending-door.js?v=2"></script><script src="legacy-life.js?v=release-12"></script>
+<script src="cake-pinball.js?v=4"></script><script src="street-fights-feature.js?v=release-12"></script>
 
 <script src="game-foley.js?v=1"></script><script src="cab-foley.js?v=1"></script>
 

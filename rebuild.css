@@ -1318,3 +1318,26 @@ button:focus-visible,
 .game-comic-caption p{margin:6px 0;color:#e2d2a7;font:700 14px system-ui,sans-serif}
 @keyframes gameComicTurn{from{transform:perspective(600px) rotateY(-7deg);opacity:.5}to{transform:none;opacity:1}}
 @media(prefers-reduced-motion:reduce){.character-game-cutscene .comic{animation:none}}
+/* Permanent post-rank club menu: separate character portraits and clear tap choices. */
+.pusher-game-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:10px 0}
+.pusher-game-grid .pusher-game-card{display:flex;align-items:center;min-width:0;min-height:68px;margin:0;padding:5px;gap:6px;text-align:left;border:1px solid #8a6b3c;background:#211b13;color:#e8d1a0}
+.pusher-game-card img{width:45px;height:56px;object-fit:cover;object-position:top;border:1px solid #ad9156;margin:0;flex:0 0 45px}
+.pusher-game-card span{min-width:0;display:grid;gap:2px}
+.pusher-game-card strong{font-size:12px;line-height:1.13;overflow-wrap:anywhere}
+.pusher-game-card small{font-size:10px;line-height:1.2;color:#c5b995}
+.pusher-game-card .club-availability{font-size:9px;color:#d5bd85;letter-spacing:.3px}
+.pusher-world-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.pusher-world-links button{min-width:0;min-height:44px;font-size:10px;line-height:1.15;padding:5px}
+.casket-chooser{max-width:650px!important;width:100%!important}
+.casket-intro{font:17px/1.35 Georgia,serif;color:#dfc796;margin:6px 0 12px}
+.casket-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.casket-choices button{display:flex;flex-direction:column;min-width:0;min-height:160px;padding:3px;margin:0;border:1px solid #a1804e;background:#201912;color:#f3db9e;gap:5px;border-radius:4px}
+.casket-choices img{width:100%;height:clamp(126px,30dvh,280px);object-fit:contain;object-position:center;margin:0;border:0;background:#110d09}
+.casket-choices strong{font-size:11px;line-height:1.2;overflow-wrap:anywhere}.casket-choices small{font-size:10px;line-height:1.15;color:#d2c19e}
+.legacy-farewell{font:17px/1.4 Georgia,serif;color:#e0c697}.legacy-farewell strong{color:#f1d597}
+
+.legacy-estate{display:grid;gap:4px;padding:8px 9px;border:1px solid #74532c;background:#17130e;margin-bottom:10px}
+.legacy-estate small{color:#d7c497;line-height:1.3}.legacy-estate button,.legacy-presets button{min-height:44px;color:#efdcaf}
+.legacy-presets{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:9px 0}.legacy-presets button{flex:1}.legacy-presets span{white-space:nowrap}
+.legacy-amount{display:block;width:100%;min-height:46px;background:#16130f;color:#f5dfaa;border:1px solid #a1804e;border-radius:3px;padding:8px;margin:6px 0 12px;font-size:16px}
+.casket-chooser .casket-choices img{height:clamp(116px,23dvh,240px)}

@@ -353,6 +353,8 @@
       if(beat&&validBeat(beat))storyRemember(storyState,beat,'redemption-'+outcome);
       saveGame(false);return outcome==='win'?r.amount:0;
     },
+    clubComedianAvailable(){return isPusher()&&!gameEnded&&!storyState?.pending&&(storyState?.miniWeeks?.comedian||0)<diceWeek();},
+    claimClubComedian(){if(!this.clubComedianAvailable())return false;const st=storyRun(),prior=st.miniWeeks.comedian||0;st.miniWeeks.comedian=diceWeek();if(!saveGame(false)){st.miniWeeks.comedian=prior;return false}return true;},
     miniStake:id=>sideStakes[id]||0,
     miniAvailable(id){
       const stake=sideStakes[id],st=storyState;
@@ -3045,6 +3047,8 @@
   function betaCutscene(overlay,title,tag){
     if(title==='YOU BECAME THE PU$HER'){
       const btn=document.createElement('button');btn.textContent='ONE PU$HER TO ANOTHER';btn.onclick=showCodeDocument;overlay.querySelector('.comic').append(btn);
+      const world=document.createElement('button');world.className='btnGold';world.textContent='ENTER THE PU$HER’S WORLD';world.onclick=()=>window.openPusherWorld?.();overlay.querySelector('.comic').append(world);
+
       if(window.marketLegacy?.grantRestaurant()){const restaurant=document.createElement('button');restaurant.className='btnGold';restaurant.textContent='YOUR RESTAURANT · THE FIRST PLATE';restaurant.onclick=()=>window.marketLegacy.openFirstPlate();overlay.querySelector('.comic').append(restaurant);}
       const poker=document.createElement('button');poker.className='btnGold';poker.textContent=cash>=250?'PERRKEY’S TABLE · TEXAS HOLD’EM':'PERRKEY’S TABLE · $250 minimum';poker.disabled=!window.marketPokerBridge.available();poker.onclick=()=>window.marketPokerBridge.openRankTable();overlay.querySelector('.comic').append(poker);
       return;
@@ -3091,6 +3095,7 @@
   installATM();
   updateActionDeck();
   updateHandbook();
+
 
   installKeyboardSupport();
   /* Saves automatically; no entrance management shortcuts. */

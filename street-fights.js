@@ -715,6 +715,35 @@
  };
  const comicDeck=document.querySelector('.bottom');
  if(comicDeck){const b=document.createElement('button');b.type='button';b.className='action';b.id='streetComicBtn';b.textContent='STREET COMIC';b.onclick=()=>openComicReader();comicDeck.appendChild(b)}
+ // After the PU$HER milestone, the club is a permanent route to all eight
+ // original characters. It does not reset weekly limits or change street encounters.
+ window.openPusherWorld=function(){
+   if(gameEnded||!window.marketPokerBridge?.unlocked()||storyApi()?.pending())return false;
+   const names={donnie:'7–11 Street Dice',perrkey:'Texas Hold’em',cake:'Back Room Pinball',comedian:'Mystery Cards',connor:'Market Read',tommy:'Block Grid',rico:'Home Run Derby',eddy:'Silent Signal'};
+   oldShow('THE PU$HER’S WORLD','hideout-pool-hall.webp','<p>You earned your place. Choose a character below to enter their story and game. Your run continues with the same clock and game cash.</p><div id="pusher-game-grid" class="pusher-game-grid"></div><div class="pusher-world-links"><button id="club-restaurant">THE FIRST PLATE</button><button id="club-empire">EMPIRE / CREWS</button><button id="club-comic">LIFETIME COMIC</button></div>','<button onclick="closePanel();renderAll()">Back to Market Run</button>','The next chapter');
+   const host=document.querySelector('#pusher-game-grid');if(!host)return false;
+   const available=id=>id==='donnie'?!!window.donnieStreetDice?.available():id==='comedian'?!!storyApi()?.clubComedianAvailable():id==='perrkey'?!!window.marketPokerBridge?.available():!!storyApi()?.miniAvailable(id);
+   const imgFor=f=>f.id==='donnie'?'donnie-favor.webp':f.image;
+   for(const f of roster){
+     const b=document.createElement('button');b.type='button';b.dataset.clubCharacter=f.id;b.className='pusher-game-card';
+     const img=document.createElement('img');img.src=imgFor(f);img.alt='';const words=document.createElement('span');const title=document.createElement('strong');title.textContent=f.name;const sub=document.createElement('small');sub.textContent=names[f.id];const state=document.createElement('small');state.className='club-availability';state.textContent=available(f.id)?'READY':'NOT AVAILABLE';words.append(title,sub,state);b.append(img,words);
+     b.onclick=()=>{
+       const beat=storyApi()?.begin(f.id,false);if(!beat||beat.mandatory)return;
+       oldShow(f.name.toUpperCase(),imgFor(f),'<p>'+(storyLines[f.id]?.[beat.variant]||'The next chapter awaits.')+'</p>','<button id="club-return">Back to the club</button>','Street Comic');
+       const comic=document.querySelector('.overlay .comic');if(!comic)return;
+       addComicUnlock(comic);decorateStory(comic,beat);
+       const back=document.querySelector('#club-return');if(back)back.onclick=window.openPusherWorld;
+       if(f.id==='donnie')addDonnieDice(comic);
+       else if(f.id==='comedian'){const play=document.createElement('button');play.className='btnGold';play.textContent=available(f.id)?'Play a Hand':'Already visited this week';play.disabled=!available(f.id);play.onclick=()=>{if(storyApi()?.claimClubComedian())showComedianHand()};comic.append(play);}
+       else miniButton(comic,beat);
+       addRedemptionButton(comic,f.id,beat);
+     };host.append(b);
+   }
+   document.querySelector('#club-restaurant').onclick=()=>window.marketLegacy?.openFirstPlate();
+   document.querySelector('#club-empire').onclick=()=>window.openEmpire?.();
+   document.querySelector('#club-comic').onclick=()=>window.marketLegacy?.openComic();
+   return true;
+ };
  // Existing hostile encounter buttons now launch actual interactive matches.
  const oldShow=showPanel;
  tonieFight=()=>selectPlayer('tommy',{friendly:false,story:storyApi()?.pending()||lastBeatById.get('tommy')});ricoFight=()=>selectPlayer('rico',{friendly:false,story:storyApi()?.pending()||lastBeatById.get('rico')});eddyFight=()=>selectPlayer('eddy',{friendly:false,story:storyApi()?.pending()||lastBeatById.get('eddy')});

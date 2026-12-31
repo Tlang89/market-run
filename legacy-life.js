@@ -9,6 +9,21 @@
   };
   const cast={donnie:['Donnie','donnie-favor.webp'],perrkey:['Perrkey Two Bricks','perrkey_two_bricks.PNG'],cake:['Cake Jaw Jesse','cake_jaw_jesse.PNG'],comedian:['The Comedian','The Comedian.png'],connor:['Connor Market Man','market_man.png'],tommy:['Tommy Two Toe','tonie.png'],rico:['Rico the Bat','Rico.png'],eddy:['Eddy Silent','eddy_silent.png']};
   const completedKey='pusher_last_completed_comic_v1';
+  const caskets=Object.freeze({
+    mahogany:{title:'POLISHED MAHOGANY',art:'extra-scenes/casket-mahogany.webp',detail:'Hand-finished wood · antique brass'},
+    'black-gold':{title:'BLACK & GOLD',art:'extra-scenes/casket-black-gold.webp',detail:'Black lacquer · gold hardware'},
+    bronze:{title:'BRUSHED BRONZE',art:'extra-scenes/casket-bronze.webp',detail:'Warm brushed metal · brass handles'},
+    oak:{title:'NATURAL OAK',art:'extra-scenes/casket-oak.webp',detail:'Simple wood · bronze handles'},
+    navy:{title:'MIDNIGHT BLUE',art:'extra-scenes/casket-navy.webp',detail:'Deep blue steel · silver trim'},
+    walnut:{title:'CARVED WALNUT',art:'extra-scenes/casket-walnut.webp',detail:'Carved wood · antique brass'}
+  });
+  const causes=Object.freeze({restaurant:'The First Plate',pushers:'The next generation of PU$HERs',both:'The First Plate and the next generation'});
+  const estateOf=c=>{const last=c?.years?.[MAX_YEAR]?.last;return last?num(last.cash)+num(last.bank):0};
+  function normalizeDonation(v,estate){const amount=num(v?.amount,0,estate);return Object.hasOwn(causes,v?.cause)&&amount>0?{cause:v.cause,amount}:null;}
+  function legacyLine(c){const d=c?.ending?.donation;if(!d)return 'Your fortune remains in your estate.';if(d.cause==='both'){const first=Math.ceil(d.amount/2);return money(first)+' left to The First Plate and '+money(d.amount-first)+' to the next generation of PU$HERs.';}return money(d.amount)+' left to '+causes[d.cause]+'.';}
+  function readCompleted(){if(!completed){try{completed=normalize(JSON.parse(localStorage.getItem(completedKey)))}catch{}}return completed}
+  function pendingEnding(){const c=readCompleted();return Boolean(c?.ending&&c.years?.[MAX_YEAR]&&c.ending.selected===null);}
+
   const clone=o=>JSON.parse(JSON.stringify(o));
   let life={years:{},restaurant:null}, completed=null;
   const num=(v,min=0,max=1e12)=>Number.isFinite(Number(v))?Math.max(min,Math.min(max,Math.round(Number(v)))):min;
@@ -30,7 +45,9 @@
       const first=validSnap(a.first),last=validSnap(a.last);if(!first||!last||yr(first.day)!==y||yr(last.day)!==y)continue;
       const events=Array.isArray(a.events)?a.events.filter(e=>e&&kinds.has(e.kind)&&PLACES.includes(e.city)&&Number.isSafeInteger(e.day)&&yr(e.day)===y).slice(-MAX_EVENTS).map(e=>({kind:e.kind,day:num(e.day,1,MAX_DAY),city:e.city,text:clean(e.text),count:num(e.count,1,100000),id:cast[e.id]?e.id:null})):[]; 
       result.years[y]={first,last,events,seen:num(a.seen,0,1e7),cities:(Array.isArray(a.cities)?a.cities:[]).filter(p=>PLACES.includes(p)).slice(0,PLACES.length)};
-    }return result;
+    }
+    if(v?.ending&&result.years[MAX_YEAR]&&(v.ending.selected===null||Object.hasOwn(caskets,v.ending.selected)))result.ending={selected:v.ending.selected,donation:normalizeDonation(v.ending.donation,estateOf(result))};
+    return result;
   }
   function yearRecord(){
     const s=snap(),y=yr(s.day);let a=life.years[y];if(!a)a=life.years[y]={first:s,last:s,events:[],seen:0,cities:[]};
@@ -133,33 +150,80 @@
   function openComic(useCompleted=false){
     if(!useCompleted)yearRecord();
     let data=life;
-    if(useCompleted){if(!completed){try{completed=normalize(JSON.parse(localStorage.getItem(completedKey)))}catch{}}data=completed||life}
+    if(useCompleted){data=readCompleted()||life}
     const ys=Object.keys(data.years).map(Number).sort((a,b)=>a-b);
     if(!ys.length)return;
-    showPanel('YOUR LIFETIME COMIC','','<div class="lifetime-book"><div class="lifetime-top"><label for="lifetime-year">Year</label><select id="lifetime-year" aria-label="Comic year"></select><span id="lifetime-page" aria-live="polite"></span></div><article class="lifetime-frame"><img id="lifetime-art" alt=""><div class="lifetime-caption"><strong id="lifetime-title"></strong><p id="lifetime-story"></p></div></article><div class="lifetime-turn"><button id="lifetime-prev">Previous</button><button id="lifetime-next">Next</button></div></div>',useCompleted?'<button onclick="window.marketLegacy.backFromFinalComic()">Back to final chapter</button>':'<button onclick="closePanel();renderAll()">Back to game</button>','Your story · Years 1–99');
+    showPanel('YOUR LIFETIME COMIC','','<div class="lifetime-book"><div class="lifetime-top"><label for="lifetime-year">Year</label><select id="lifetime-year" aria-label="Comic year"></select><span id="lifetime-page" aria-live="polite"></span></div><article class="lifetime-frame"><img id="lifetime-art" alt=""><div class="lifetime-caption"><strong id="lifetime-title"></strong><p id="lifetime-story"></p></div></article><div class="lifetime-turn"><button id="lifetime-prev">Previous</button><button id="lifetime-next">Next</button></div></div>',useCompleted?'<button id="lifetime-close-door" class="btnGold" hidden>Close the casket</button><button onclick="window.marketLegacy.backFromFinalComic()">Back to final chapter</button>':'<button onclick="closePanel();renderAll()">Back to game</button>','Your story · Years 1–99');
     const box=document.querySelector('.overlay .comic');box.classList.add('lifetime-comic-reader');
     const sel=document.querySelector('#lifetime-year'),prev=document.querySelector('#lifetime-prev'),next=document.querySelector('#lifetime-next'),img=document.querySelector('#lifetime-art');let y=ys.at(-1),i=0,pages=[];
     for(const value of ys){const opt=document.createElement('option');opt.value=value;opt.textContent='Year '+value;sel.append(opt)}
-    function build(){const a=data.years[y];pages=[{art:art[a.first.city],title:'YEAR '+y+' · '+a.first.city.toUpperCase(),body:'The story recorded from Day '+a.first.day+'. '+season(a.first.day)+' in '+a.first.city+'.'},...a.events.map(e=>({art:scene(e),title:'DAY '+e.day+' · '+e.city.toUpperCase(),body:e.text+(e.count>1?' ('+e.count+' recorded moments.)':'')})),{art:art[a.last.city],title:'YOUR LEGACY · YEAR '+y,body:'Last recorded Day '+a.last.day+'. Cities: '+a.cities.join(', ')+'. Blocks '+a.last.blocks+' · Bank '+money(a.last.bank)+' · Restaurant services '+a.last.restaurantServices+'. '+(y===99?'Your lifetime story reaches its final chapter.':'New scenes will appear as your run continues.')}];i=0;frame()}
-    function frame(){const p=pages[i];sel.value=y;img.src=p.art||'New York Street.png';img.alt=p.title;document.querySelector('#lifetime-title').textContent=p.title;document.querySelector('#lifetime-story').textContent=p.body;document.querySelector('#lifetime-page').textContent='Page '+(i+1)+' / '+pages.length;prev.disabled=i===0;next.disabled=i===pages.length-1}
+    function build(){const a=data.years[y];pages=[{art:art[a.first.city],title:'YEAR '+y+' · '+a.first.city.toUpperCase(),body:'The story recorded from Day '+a.first.day+'. '+season(a.first.day)+' in '+a.first.city+'.'},...a.events.map(e=>({art:scene(e),title:'DAY '+e.day+' · '+e.city.toUpperCase(),body:e.text+(e.count>1?' ('+e.count+' recorded moments.)':'')})),{art:art[a.last.city],title:'YOUR LEGACY · YEAR '+y,body:'Last recorded Day '+a.last.day+'. Cities: '+a.cities.join(', ')+'. Blocks '+a.last.blocks+' · Bank '+money(a.last.bank)+' · Restaurant services '+a.last.restaurantServices+'. '+(y===99?'Your lifetime story reaches its final chapter.':'New scenes will appear as your run continues.')}];if(y===MAX_YEAR&&data.ending?.selected&&caskets[data.ending.selected]){const c=caskets[data.ending.selected];pages.push({art:c.art,title:'THE FINAL CHAPTER · '+c.title,body:legacyLine(data)+' A lifetime of choices. The story closes here.'});}i=0;frame()}
+    function frame(){const p=pages[i];sel.value=y;img.src=p.art||'New York Street.png';img.alt=p.title;document.querySelector('#lifetime-title').textContent=p.title;document.querySelector('#lifetime-story').textContent=p.body;document.querySelector('#lifetime-page').textContent='Page '+(i+1)+' / '+pages.length;prev.disabled=i===0;next.disabled=i===pages.length-1;const door=document.querySelector('#lifetime-close-door');if(door){door.hidden=!(y===MAX_YEAR&&i===pages.length-1&&data.ending?.selected);door.onclick=()=>finishDoor()}}
     const turn=delta=>{i=Math.max(0,Math.min(pages.length-1,i+delta));frame()};
     prev.onclick=()=>turn(-1);next.onclick=()=>turn(1);sel.onchange=()=>{y=Number(sel.value);build()};let x=null;img.addEventListener('touchstart',e=>{x=e.changedTouches[0].clientX},{passive:true});img.addEventListener('touchend',e=>{if(x!==null&&Math.abs(e.changedTouches[0].clientX-x)>45)turn(e.changedTouches[0].clientX<x?1:-1);x=null},{passive:true});build();
   }
   function finalize(){
-    yearRecord();completed=clone(life);try{localStorage.setItem(completedKey,JSON.stringify(completed))}catch{}return true;
+    yearRecord();const archive=clone(life);archive.ending={selected:null,donation:null};
+    try{localStorage.setItem(completedKey,JSON.stringify(archive));completed=archive;return true}catch{return false}
+  }
+  function selectCasket(id){
+    const c=readCompleted();if(!pendingEnding()||!Object.hasOwn(caskets,id))return false;
+    const done=clone(c);done.ending.selected=id;
+    try{localStorage.setItem(completedKey,JSON.stringify(done));completed=done}catch{const status=document.querySelector('#casket-status');if(status)status.textContent='Unable to save the choice. Please try again.';return false;}
+    window.marketPreloadCasket?.(caskets[id].art);backFromFinalComic();return true;
+  }
+  function setDonation(cause,amount){
+    const c=readCompleted();if(!pendingEnding()||!Number.isSafeInteger(amount)||amount<0||amount>estateOf(c)|| (amount>0&&!Object.hasOwn(causes,cause)))return false;
+    const done=clone(c);done.ending.donation=amount?{cause,amount}:null;
+    try{localStorage.setItem(completedKey,JSON.stringify(done));completed=done;return true}catch{return false}
+  }
+  function openDonation(){
+    if(!pendingEnding())return false;
+    const c=readCompleted(),estate=estateOf(c),current=c.ending.donation;
+    showPanel('YEAR 99 · LEAVE A LEGACY','','<p class="casket-intro">You have '+money(estate)+' in cash and bank game funds. Leave any amount to those who carry on your story.</p><label for="legacy-cause">Who receives it?</label><select id="legacy-cause" class="legacy-amount">'+Object.entries(causes).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select><label for="legacy-amount">Donation amount</label><input id="legacy-amount" class="legacy-amount" inputmode="numeric" type="number" min="0" max="'+estate+'" step="1" value="'+(current?.amount||0)+'"><div class="legacy-presets">'+[0,25,50,100].map(n=>'<button data-donation-percent="'+n+'">'+(n===0?'None':n===100?'All':n+'%')+'</button>').join('')+'</div><p id="legacy-remaining" role="status"></p>','<button class="btnGold" id="legacy-donation-save">Save my choice</button><button id="legacy-donation-back">Back</button>','Your estate · game funds only');
+    const cause=document.querySelector('#legacy-cause'),amount=document.querySelector('#legacy-amount'),status=document.querySelector('#legacy-remaining');
+    if(current)cause.value=current.cause;
+    function refresh(){const n=Number(amount.value),valid=amount.value!==''&&Number.isSafeInteger(n)&&n>=0&&n<=estate;status.textContent=valid?'Remaining estate: '+money(estate-n):'Enter a whole amount from $0 to '+money(estate)+'.';document.querySelector('#legacy-donation-save').disabled=!valid;}
+    document.querySelectorAll('[data-donation-percent]').forEach(b=>b.onclick=()=>{amount.value=String(Math.floor(estate*Number(b.dataset.donationPercent)/100));refresh()});
+    amount.oninput=refresh;refresh();
+    document.querySelector('#legacy-donation-save').onclick=()=>{if(setDonation(cause.value,Number(amount.value)))openCaskets();else status.textContent='Unable to save this choice. Try again.'};
+    document.querySelector('#legacy-donation-back').onclick=()=>openCaskets();return true;
+  }
+  function openCaskets(page=0){
+    if(!pendingEnding())return false;
+    const c=readCompleted(),entries=Object.entries(caskets),pages=Math.ceil(entries.length/3);page=Math.max(0,Math.min(pages-1,page));
+    showPanel('YEAR 99 · THE FINAL CHAPTER','','<p class="casket-intro">Ninety-nine years. Every choice became part of your story. Choose the casket for your final comic page.</p><div class="legacy-estate"><strong>Estate: '+money(estateOf(c))+'</strong><small>'+legacyLine(c)+'</small><button id="legacy-donate">'+(c.ending.donation?'Change donation':'Leave a donation')+'</button></div><div class="casket-choices">'+entries.slice(page*3,page*3+3).map(([key,c])=>'<button type="button" data-casket="'+key+'"><img src="'+c.art+'" alt="'+c.title+'"><strong>'+c.title+'</strong><small>'+c.detail+'</small></button>').join('')+'</div><div class="legacy-presets"><button id="caskets-prev" '+(page===0?'disabled':'')+'>Previous</button><span>'+(page+1)+' / '+pages+'</span><button id="caskets-next" '+(page===pages-1?'disabled':'')+'>More caskets</button></div><div id="casket-status" role="status"></div>','','The final page · all caskets included');
+    const box=document.querySelector('.overlay .comic');if(box)box.classList.add('casket-chooser');
+    document.querySelectorAll('[data-casket]').forEach(b=>b.onclick=()=>selectCasket(b.dataset.casket));
+    document.querySelector('#legacy-donate').onclick=openDonation;
+    document.querySelector('#caskets-prev').onclick=()=>openCaskets(page-1);
+    document.querySelector('#caskets-next').onclick=()=>openCaskets(page+1);
+    return true;
+  }
+  function finishDoor(){
+    if(pendingEnding()||!readCompleted()?.ending?.selected)return false;
+    try{stopMusic()}catch{}
+    if(typeof window.marketCloseDoor==='function')return window.marketCloseDoor(()=>location.reload(),caskets[readCompleted().ending.selected].art);
+    location.reload();return true;
   }
   function backFromFinalComic(){
-    showPanel('YEAR 99',ASSETS.comedian,'Your lifetime run is complete. Your illustrated legacy is saved on this device.','<button onclick="window.marketLegacy.openComic(true)">Read your lifetime comic</button><button onclick="location.reload()">LEGACY COMPLETE</button>','Final chapter');
+    if(pendingEnding()){openCaskets();return;}
+    const selected=readCompleted()?.ending?.selected,c=selected&&caskets[selected];
+    showPanel('YEAR 99 · LEGACY COMPLETE',c?.art||ASSETS.comedian,'<div class="legacy-farewell"><strong>'+ (c?c.title:'Your lifetime run is complete.')+'</strong><p>'+legacyLine(readCompleted())+'</p><p>Remaining estate: '+money(estateOf(readCompleted())-(readCompleted()?.ending?.donation?.amount||0))+'. Your illustrated lifetime is saved on this device.</p></div>','<button class="btnGold" onclick="window.marketLegacy.openComic(true)">Read your lifetime comic</button><button onclick="window.marketLegacy.finishDoor()">Close the casket</button>','The final chapter');
   }
   function mount(){
     const grid=document.querySelector('.action-group[data-group="empire"] .action-group-grid');if(!grid)return;
     let b=document.querySelector('#first-plate-action');if(eligible()&&!b){b=document.createElement('button');b.id='first-plate-action';b.type='button';b.className='action';b.innerHTML='<strong>THE FIRST PLATE</strong><small>Your restaurant · optional retirement</small>';b.onclick=openFirstPlate;grid.append(b)}
     if(b)b.hidden=!eligible();
+    let club=document.querySelector('#pusher-world-action');
+    if(eligible()&&!club){club=document.createElement('button');club.id='pusher-world-action';club.type='button';club.className='action';club.innerHTML='<strong>THE PU$HER’S WORLD</strong><small>Eight character games · your next chapter</small>';club.onclick=()=>window.openPusherWorld?.();grid.prepend(club);}
+    if(club)club.hidden=!eligible();
+
     const news=document.querySelector('.action-group[data-group="read"] .action-group-grid');
     if(news&&!document.querySelector('#lifetime-comic-action')){const c=document.createElement('button');c.id='lifetime-comic-action';c.type='button';c.className='action';c.innerHTML='<strong>LIFETIME COMIC</strong><small>Your story · Years 1–99</small>';c.onclick=()=>openComic();news.append(c);}
   }
   const prevRender=renderAll;renderAll=function(){prevRender();if(!gameEnded)mount()};
-  window.marketLegacy={grantRestaurant,openFirstPlate,openComic,storyEvent,finalize,backFromFinalComic,pokerMoment(text){record("character",text,"perrkey")},
+  window.marketLegacy={grantRestaurant,openFirstPlate,openComic,storyEvent,finalize,backFromFinalComic,pendingEnding,openCaskets,selectCasket,finishDoor,pokerMoment(text){record("character",text,"perrkey")},
     saveState(){if(gameEnded)return clone(life);if(eligible())grantRestaurant();yearRecord();return clone(life)},
     restoreState(v){life=normalize(v);if(eligible())grantRestaurant();yearRecord();},
     reset(){life={years:{},restaurant:null};},
