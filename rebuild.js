@@ -3131,6 +3131,7 @@
     }));syncCurrentMarket();
   }
   const codes={
+    '6037':()=>{},
     '7312':()=>{beta.posse={runners:1,last:day,total:0,reports:[]}},
     '2589':()=>bank+=10000000,
     '1989':()=>cash+=5000,
@@ -3153,7 +3154,7 @@
   const originalAudioMode=setAudioMode;
   function applyTape(){if(beta.sound){const el=document.getElementById('audioBadge');if(el)el.textContent='♪ HIDDEN STREET TAPE';}}
   setAudioMode=function(){originalAudioMode();applyTape();};
-  const codeDescriptions={'7312':'The Posse · daily bank deposits','2589':'$10,000,000 bank','1989':'$5,000 cash','4289':'Good fortune · 30 days','7777':'Secret mode','0000':'Reset heat','1999':'Retro graphics','1313':'Secret hideout','4444':'Double storage','8080':'Secret soundtrack','2222':'Free travel · 7 days','5555':'Future projections','6666':'Market chaos','9999':'All storage','1234':'Mysterious document','8888':'ATM mini-games','4321':'Reverse market trends'};
+  const codeDescriptions={'6037':'Blue Lantern · secret slots','7312':'The Posse · daily bank deposits','2589':'$10,000,000 bank','1989':'$5,000 cash','4289':'Good fortune · 30 days','7777':'Secret mode','0000':'Reset heat','1999':'Retro graphics','1313':'Secret hideout','4444':'Double storage','8080':'Secret soundtrack','2222':'Free travel · 7 days','5555':'Future projections','6666':'Market chaos','9999':'All storage','1234':'Mysterious document','8888':'ATM mini-games','4321':'Reverse market trends'};
   const atmKeys=(kind)=>['1','2','3','4','5','6','7','8','9','⌫','0','ENTER'].map(k=>'<button type="button" data-'+kind+'="'+k+'" aria-label="'+(k==='⌫'?'Backspace':k==='ENTER'?'Enter':k)+'">'+k+'</button>').join('');
   function atmPanel(title,content,buttons){
     showPanel(title,'','<div class="betaATM atm-face">'+content+'</div>',buttons,'Bank');
@@ -3194,15 +3195,38 @@
     document.getElementById('atm-withdraw').onclick=()=>{atmPress();showBankAmount("withdraw")};
     const games=document.getElementById('atm-games');
     if(games)games.onclick=()=>openPracticeArcade(games,'ATM');
+    if(beta.used.includes('6037')){
+      const b=document.createElement('button');b.textContent='Blue Lantern';b.onclick=openBlueLantern;box.append(b);
+    }
     const note=document.getElementById('atm-document');
     if(note)note.onclick=betaMystery;
     if(beta.mode&&isPusher()){const b=document.createElement('button');b.textContent='After hours';b.onclick=()=>{if(!gameEnded)openHideout(true)};box.append(b)}
 
   }
+  function openBlueLantern(){
+    if(!beta.used.includes('6037')||gameEnded)return;
+    showPanel('BLUE LANTERN','hideout-pool-hall.webp','<p>Vintage slots · fictional game cash only</p><div id="blue-reels" style="font-size:36px;letter-spacing:8px">◆ ◆ ◆</div><p id="blue-result" role="status">Stake $100 game cash per spin.</p>','<button id="blue-spin">Spin · $100</button><button id="blue-exit">Back to ATM</button>','Secret arcade');
+    document.getElementById('blue-exit').onclick=()=>openATMMenu();
+    document.getElementById('blue-spin').onclick=()=>{
+      if(gameEnded||cash<100){document.getElementById('blue-result').textContent='Not enough game cash.';return;}
+      const symbols=['7','★','◆','●','♣'];const reels=Array.from({length:3},()=>symbols[Math.floor(Math.random()*symbols.length)]);
+      const payout=reels.every(x=>x===reels[0])?(reels[0]==='7'?2000:800):new Set(reels).size===2?100:0;
+      cash+=payout-100;saveGame(false);document.getElementById('blue-reels').textContent=reels.join(' ');
+      document.getElementById('blue-result').textContent=(payout>100?'Win '+money(payout-100):payout===100?'Break even':'Lost $100')+' · Cash '+money(cash);
+      try{payout>100?winSound():clickSound()}catch(e){}
+    };
+  }
   function bankTransfer(kind, raw){
     if(kind!=="deposit" && kind!=="withdraw")return {ok:false,message:"Invalid transaction."};
     if(!/^\d+$/.test(raw))return {ok:false,message:"Enter a whole dollar amount."};
-    const amount=Number(raw), reward=kind==='deposit'&&Object.hasOwn(codes,raw)&&!beta.used.includes(raw)?raw:null;
+    const amount=Number(raw);
+    if(kind==='deposit'&&Object.hasOwn(codes,raw)){
+      if(beta.used.includes(raw))return {ok:false,message:"Secret already redeemed. No money moved."};
+      if((raw==='2589'&&!Number.isSafeInteger(bank+10000000))||(raw==='1989'&&!Number.isSafeInteger(cash+5000)))return {ok:false,message:"Account limit reached."};
+      beta.used.push(raw);codes[raw]();saveGame(false);log("Secret reward unlocked.","good");
+      return {ok:true,message:"Secret unlocked.",reward:true};
+    }
+    const reward=null;
     // The exact special zero amount is a one-time secret; normal $0 remains invalid.
     if(!Number.isSafeInteger(amount)||amount<0||(amount===0&&reward!=='0000'))return {ok:false,message:"Enter a positive whole dollar amount."};
     const from=kind==="deposit"?cash:bank, to=kind==="deposit"?bank:cash;
@@ -3230,7 +3254,12 @@
       const result=bankTransfer(kind,raw);
       if(!result.ok){status.textContent=result.message;return;}
       completed=true;input.value="";renderAll();
-      if(result.reward&&raw==='7312'){posseIntro();return}
+      if(result.reward){
+        if(raw==='7312'){posseIntro();return}
+        try{winSound()}catch(e){}
+        showPanel('SECRET UNLOCKED','extra-scenes/atm-closeup.webp','<div style="font-size:44px;color:#f2d97a" aria-hidden="true">★</div><strong>'+codeDescriptions[raw]+'</strong><p>Reward saved. No money deducted.</p>','<button id="secret-continue">Continue</button>','ATM reward');
+        document.getElementById('secret-continue').onclick=()=>openATMMenu();return;
+      }
       if(document.getElementById("betaAmount")){openATMMenu((kind==='deposit'?'Deposited ':'Withdrew ')+money(Number(raw))+'. Transaction complete.'+(result.reward?' · Bonus received.':''));}
     };
     document.querySelectorAll("[data-amount-key]").forEach(button=>button.onclick=()=>{
