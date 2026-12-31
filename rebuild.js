@@ -393,7 +393,7 @@
     }
   };
   // Perrkey's full Hold'em table: local game cash escrow and resumable hands.
-  let pokerSession=null,pokerBeat=null,ricoDerbySession=null;
+  let pokerSession=null,pokerBeat=null,ricoDerbySession=null,tommyDominoSession=null;
   const pokerClone=v=>JSON.parse(JSON.stringify(v));
   const pokerCard=c=>c&&Number.isInteger(c.r)&&c.r>=2&&c.r<=14&&['♠','♥','♦','♣'].includes(c.s);
   function pokerSnapshot(v){
@@ -521,6 +521,74 @@
         document.querySelector('.overlay')?.classList.add('character-game-cutscene');
         if(outcome==='loss')window.offerRedemptionFor?.('rico');
       }
+      return true;
+    }
+  };
+  // Tommy: the same approved draw-dominoes match, with authoritative game-state
+  // transitions in the main game. A weekly $100 stake is settled only once.
+  function validTommyState(v){
+    if(!v||!Array.isArray(v.hands)||v.hands.length!==2||!v.hands.every(Array.isArray)||!Array.isArray(v.yard)||!Array.isArray(v.chain)||!v.chain.length||!Array.isArray(v.scores)||v.scores.length!==2||!v.scores.every(n=>storyInt(n,0,200))||!storyInt(v.turn,0,1)||!storyInt(v.passes,0,2)||typeof v.done!=='boolean'||!storyInt(v.points,0,84)||!([null,0,1].includes(v.winner)))return false;
+    const tiles=[...v.hands[0],...v.hands[1],...v.yard,...v.chain.map(e=>e?.tile)];
+    if(tiles.length!==28||tiles.some(t=>!Array.isArray(t)||t.length!==2||t.some(n=>!storyInt(n,0,6)))||new Set(tiles.map(window.TommyDomino.id)).size!==28)return false;
+    if(v.chain.some((e,i)=>!storyInt(e.owner,0,1)||e.id!==window.TommyDomino.id(e.tile)||(i>0&&v.chain[i-1].tile[1]!==e.tile[0])))return false;
+    return !v.done||['domino','blocked'].includes(v.reason);
+  }
+  function restoreTommy(v){
+    if(!v||!validBeat(v.beat)||v.beat.id!=='tommy'||!storyInt(v.week,1,diceWeek())||!storyInt(v.revision,0,1000000)||typeof v.started!=='boolean'||typeof v.done!=='boolean'||(v.started?!validTommyState(v.state):v.state!==null)||(!v.started&&v.done)||!([null,'win','loss'].includes(v.outcome))||(v.done!==Boolean(v.outcome)))return null;
+    return diceClone(v);
+  }
+  function openTommyDomino(beat){
+    if(gameEnded||storyState?.pending||activeMini||pokerSession||diceTableSession||ricoDerbySession||document.getElementById('startScreen')?.style.display!=='none')return false;
+    if(document.querySelector('.pusher-domino-overlay'))return true;
+    if(!tommyDominoSession){
+      if(!validBeat(beat)||beat.id!=='tommy'||!window.marketStreetStory.miniAvailable('tommy'))return false;
+      tommyDominoSession={beat:diceClone(beat),week:diceWeek(),revision:0,started:false,done:false,outcome:null,state:null};
+      if(!saveGame(false)){tommyDominoSession=null;return false;}
+    }
+    closePanel();const overlay=document.createElement('div');overlay.className='overlay pusher-domino-overlay';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Tommy Two-Toes’ domino table');
+    const frame=document.createElement('iframe');frame.title='Tommy’s Dominoes';frame.src='./tommy-domino-table.html?run=1';frame.allow='autoplay';overlay.append(frame);document.body.append(overlay);document.body.classList.add('modalOpen');return true;
+  }
+  function settleTommy(next,old){
+    const outcome=next.outcome,stake=sideStakes.tommy,payout=outcome==='win'?stake*2:0;
+    cash+=payout;tommyDominoSession=next;
+    if(!saveGame(false)){cash-=payout;tommyDominoSession=old;return false;}
+    if(outcome&&!old.done){
+      storyRemember(storyRun(),next.beat,'mini-'+outcome);
+      log('Tommy’s dominoes: '+outcome+' · '+next.state.scores[0]+' to '+next.state.scores[1]+' · '+(payout?money(payout)+' returned':'stake lost'),outcome==='win'?'good':'info');
+      if(outcome==='loss')window.marketStreetStory.grantRedemption('tommy',stake,'side-game');saveGame(false);
+    }
+    return diceClone(next);
+  }
+  window.marketTommyDominoBridge={
+    open:openTommyDomino,
+    resume:()=>tommyDominoSession?diceClone(tommyDominoSession):null,
+    begin(){
+      const old=tommyDominoSession,stake=sideStakes.tommy,E=window.TommyDomino;if(!old||old.started||cash<stake||gameEnded||storyState?.pending||!document.querySelector('.pusher-domino-overlay')||!window.marketStreetStory.miniAvailable('tommy'))return false;
+      const st=storyRun(),prior=st.miniWeeks.tommy||0;cash-=stake;st.miniWeeks.tommy=diceWeek();tommyDominoSession={...old,started:true,revision:old.revision+1,state:E.start([0,0])};
+      if(!saveGame(false)){cash+=stake;st.miniWeeks.tommy=prior;tommyDominoSession=old;return false}return diceClone(tommyDominoSession)
+    },
+    act(revision,action){
+      const old=tommyDominoSession,E=window.TommyDomino;if(!old||!old.started||old.done||old.revision!==revision||!document.querySelector('.pusher-domino-overlay')||!action||!E)return false;
+      let state=diceClone(old.state),ok=false;
+      if(action.type==='next'){
+        if(!state.done||Math.max(...state.scores)>=100)return false;state=E.start(state.scores);ok=true;
+      }else if(action.type==='ai'){if(state.turn!==1||state.done)return false;ok=E.act(state,E.ai(state))}
+      else if(action.type==='reorder'){
+        if(state.done||state.turn!==0||!storyInt(action.from,0,state.hands[0].length-1)||!storyInt(action.to,0,state.hands[0].length-1))return false;
+        const [tile]=state.hands[0].splice(action.from,1);state.hands[0].splice(action.to,0,tile);ok=true;
+      }else{
+        if(state.turn!==0||state.done||!['play','draw','pass'].includes(action.type))return false;ok=E.act(state,action);
+      }
+      if(!ok||!validTommyState(state))return false;
+      const done=state.done&&Math.max(...state.scores)>=100,outcome=done?(state.scores[0]>=100?'win':'loss'):null;
+      return settleTommy({...old,state,revision:old.revision+1,done,outcome},old);
+    },
+    leave(forfeit=false){
+      let old=tommyDominoSession;if(!old)return false;
+      if(old.started&&!old.done){if(!forfeit)return false;const result=settleTommy({...old,done:true,outcome:'loss',revision:old.revision+1},old);if(!result)return false;old=tommyDominoSession;}
+      tommyDominoSession=null;if(!saveGame(false)){tommyDominoSession=old;return false}
+      closePanel();renderAll();
+      if(old.done){const scores=old.state.scores,won=old.outcome==='win',quote=won?'“You got me this time.”':'“That’s my table. Come back another day.”';showPanel('THE LAST DOMINO','tonie.png','<div class="game-comic-caption"><b>TOMMY TWO TOE · '+city.toUpperCase()+' · DAY '+day+'</b><blockquote>'+quote+'</blockquote><p>Match score · You '+scores[0]+' · Tommy '+scores[1]+'</p><p>'+(won?'+$100 game cash':'−$100 game cash')+'</p></div>','<button onclick="closePanel();renderAll()">Keep moving</button>','Street Comic');document.querySelector('.overlay')?.classList.add('character-game-cutscene');if(!won)window.offerRedemptionFor?.('tommy');}
       return true;
     }
   };
@@ -706,7 +774,7 @@
   window.marketWorldSnapshot=()=>JSON.parse(JSON.stringify(world()));
   window.openWorldDesk=showWorldDesk;
   const clearRunWithComic = clearSavedGame;
-  clearSavedGame = function () { window.marketLegacy?.reset();streetRumor=null;lots={};lastSale=null;storyState=null;pokerSession=null;pokerBeat=null;diceTableSession=null;ricoDerbySession=null;activeMini=null;activeRedemption=null;empireState=null;worldState=null; if(typeof travelInProgress!=='undefined')travelInProgress=null; lastDiceWeek = 0; dicePoint = 0; comicUnlocked = 0; comicLastUnlockDay = -99; return clearRunWithComic(); };
+  clearSavedGame = function () { window.marketLegacy?.reset();streetRumor=null;lots={};lastSale=null;storyState=null;pokerSession=null;pokerBeat=null;diceTableSession=null;ricoDerbySession=null;tommyDominoSession=null;activeMini=null;activeRedemption=null;empireState=null;worldState=null; if(typeof travelInProgress!=='undefined')travelInProgress=null; lastDiceWeek = 0; dicePoint = 0; comicUnlocked = 0; comicLastUnlockDay = -99; return clearRunWithComic(); };
 
   const MARKET_MAN_ASSET = "market_man.png";
   let lastMarketManDay = -99;
@@ -2238,6 +2306,7 @@
       dicePoint,
       ...(diceTableSession?{diceTableSession}:{}),
       ...(ricoDerbySession?{ricoDerbySession}:{}),
+      ...(tommyDominoSession?{tommyDominoSession}:{}),
       comicUnlocked,
       comicLastUnlockDay,
       ...(storyState?{streetStory:storyState}:{}),
@@ -2302,7 +2371,7 @@
       diceTableSession=restoreDiceTable(save.diceTableSession);
       comicUnlocked = Number.isSafeInteger(save.comicUnlocked) && save.comicUnlocked >= 0 ? save.comicUnlocked : 0;
       comicLastUnlockDay = Number.isSafeInteger(save.comicLastUnlockDay) ? save.comicLastUnlockDay : -99;
-      storyState=sanitizeStory(save.streetStory);ricoDerbySession=restoreDerby(save.ricoDerbySession);pokerSession=restorePoker(save.pokerSession);pokerBeat=pokerSession?.beat||null;activeMini=null;activeRedemption=null;window.marketLegacy?.restoreState(save.legacyLife);
+      storyState=sanitizeStory(save.streetStory);ricoDerbySession=restoreDerby(save.ricoDerbySession);tommyDominoSession=restoreTommy(save.tommyDominoSession);pokerSession=restorePoker(save.pokerSession);pokerBeat=pokerSession?.beat||null;activeMini=null;activeRedemption=null;window.marketLegacy?.restoreState(save.legacyLife);
       lastMarketManDay = Number(save.lastMarketManDay ?? -99);
       nextMarketManDay = Number(save.nextMarketManDay ?? day + rand(6, 10));
       marketManPendingTip = save.marketManPendingTip || null;
@@ -3105,5 +3174,5 @@
   document.querySelectorAll('[onclick="manualSave()"]').forEach(el=>el.remove());
   groupActionDeck();
   jumpToGamePart("marketWrap");
-  const renderBeforePoker=renderAll;renderAll=function(){const result=renderBeforePoker();if(ricoDerbySession&&!document.querySelector(".pusher-derby-overlay")&&document.getElementById("startScreen")?.style.display==="none")openRicoDerby(ricoDerbySession.beat);if(diceTableSession&&!document.querySelector(".pusher-dice-overlay")&&document.getElementById("startScreen")?.style.display==="none")openDiceTable();if(pokerSession&&!document.querySelector(".pusher-poker-overlay")&&document.getElementById("startScreen")?.style.display==="none")openPoker(pokerSession.beat);return result;};
+  const renderBeforePoker=renderAll;renderAll=function(){const result=renderBeforePoker();if(tommyDominoSession&&!document.querySelector(".pusher-domino-overlay")&&document.getElementById("startScreen")?.style.display==="none")openTommyDomino(tommyDominoSession.beat);if(ricoDerbySession&&!document.querySelector(".pusher-derby-overlay")&&document.getElementById("startScreen")?.style.display==="none")openRicoDerby(ricoDerbySession.beat);if(diceTableSession&&!document.querySelector(".pusher-dice-overlay")&&document.getElementById("startScreen")?.style.display==="none")openDiceTable();if(pokerSession&&!document.querySelector(".pusher-poker-overlay")&&document.getElementById("startScreen")?.style.display==="none")openPoker(pokerSession.beat);return result;};
 })();

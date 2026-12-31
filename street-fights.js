@@ -387,7 +387,7 @@
    const market=document.createElement('small');market.className='sf-city-market-note';market.textContent='TODAY’S MARKET SNAPSHOT · '+(local?.edge||'Check the city price board.');page.append(market);
   }else{
    heading.textContent='AFTER HOURS · STREET GAMES';summary.textContent='A different character. A different challenge. The stakes are game cash.';
-   for(const [id,title] of [['donnie','7–11 Street Dice'],['perrkey','Texas Hold’em · PU$HER rank'],['comedian','Mystery Cards'],['cake','Back Room Pinball'],['connor','Market Read'],['tommy','Block Grid'],['rico','Home Run Derby'],['eddy','Silent Signal']]){const row=document.createElement('div');row.className='sf-ad-game';const f=find(id);const im=document.createElement('img');im.src=f.image;im.alt=f.name;const label=document.createElement('span');label.textContent=f.name+' · '+title;row.append(im,label);page.append(row)}
+   for(const [id,title] of [['donnie','7–11 Street Dice'],['perrkey','Texas Hold’em · PU$HER rank'],['comedian','Mystery Cards'],['cake','Back Room Pinball'],['connor','Market Read'],['tommy','Dominoes'],['rico','Home Run Derby'],['eddy','Silent Signal']]){const row=document.createElement('div');row.className='sf-ad-game';const f=find(id);const im=document.createElement('img');im.src=f.image;im.alt=f.name;const label=document.createElement('span');label.textContent=f.name+' · '+title;row.append(im,label);page.append(row)}
    const teaser=document.createElement('p');teaser.className='sf-ad-tagline';teaser.textContent='Find them during your run. What happens next is your story.';page.append(teaser);
   }
   const footer=document.createElement('small');footer.textContent='THE MARKET TIMES · PEOPLE. PRODUCTS. PLACES. POWER.';page.append(footer);return page;
@@ -612,7 +612,7 @@
    $('[data-close]').onclick=()=>{dismiss();resumeStoryConflict()};
  }
  // Character mini-games use fictional in-game cash only; friendly spar is still free.
- const miniTitles={perrkey:'Texas Hold’em',cake:'Cake Jaw’s Pinball',connor:'Market Man’s Read',tommy:'Tommy’s Block Grid',rico:'Rico’s Home Run Derby',eddy:'Eddy’s Silent Signal'};
+ const miniTitles={perrkey:'Texas Hold’em',cake:'Cake Jaw’s Pinball',connor:'Market Man’s Read',tommy:'Tommy’s Dominoes',rico:'Rico’s Home Run Derby',eddy:'Eddy’s Silent Signal'};
  function miniButton(comic,beat){
    if(!comic||!beat||beat.mandatory||!miniTitles[beat.id])return;
    const b=document.createElement('button');b.className='btnGold';b.type='button';b.dataset.characterGame=beat.id;if(beat.id==='perrkey'&&window.marketPokerBridge){b.textContent='PLAY POKER · TEXAS HOLD’EM';b.disabled=!window.marketPokerBridge.available();if(b.disabled)b.textContent=window.marketPokerBridge.unlocked()?'POKER · $250 minimum':'POKER · Unlock at PU$HER rank';b.onclick=()=>window.marketPokerBridge.open(beat);comic.append(b);return;}const stake=storyApi()?.miniStake(beat.id)||0;b.textContent=miniTitles[beat.id]+' · '+money(stake)+' game cash';
@@ -620,6 +620,7 @@
    b.onclick=()=>openCharacterGame(beat,b);comic.append(b);
  }
  function openCharacterGame(beat,originButton){
+   if(beat.id==='tommy'&&window.marketTommyDominoBridge){window.marketTommyDominoBridge.open(beat);return;}
    if(beat.id==='rico'&&window.marketRicoDerbyBridge){window.marketRicoDerbyBridge.open(beat);return;}
    if(beat.id==='perrkey'&&window.marketPokerBridge){window.marketPokerBridge.open(beat);return;}const f=find(beat.id);if(!f||!miniTitles[beat.id])return;
    let ended=false,started=false,stake=storyApi()?.miniStake(beat.id)||0,safetyTimer=0;
@@ -719,7 +720,7 @@
  // original characters. It does not reset weekly limits or change street encounters.
  window.openPusherWorld=function(){
    if(gameEnded||!window.marketPokerBridge?.unlocked()||storyApi()?.pending())return false;
-   const names={donnie:'7–11 Street Dice',perrkey:'Texas Hold’em',cake:'Back Room Pinball',comedian:'Mystery Cards',connor:'Market Read',tommy:'Block Grid',rico:'Home Run Derby',eddy:'Silent Signal'};
+   const names={donnie:'7–11 Street Dice',perrkey:'Texas Hold’em',cake:'Back Room Pinball',comedian:'Mystery Cards',connor:'Market Read',tommy:'Dominoes',rico:'Home Run Derby',eddy:'Silent Signal'};
    oldShow('THE PU$HER’S WORLD','hideout-pool-hall.webp','<p>You earned your place. Choose a character below to enter their story and game. Your run continues with the same clock and game cash.</p><div id="pusher-game-grid" class="pusher-game-grid"></div><div class="pusher-world-links"><button id="club-restaurant">THE FIRST PLATE</button><button id="club-empire">EMPIRE / CREWS</button><button id="club-comic">LIFETIME COMIC</button></div>','<button onclick="closePanel();renderAll()">Back to Market Run</button>','The next chapter');
    const host=document.querySelector('#pusher-game-grid');if(!host)return false;
    const available=id=>id==='donnie'?!!window.donnieStreetDice?.available():id==='comedian'?!!storyApi()?.clubComedianAvailable():id==='perrkey'?!!window.marketPokerBridge?.available():!!storyApi()?.miniAvailable(id);
