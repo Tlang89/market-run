@@ -3,15 +3,15 @@
  const regular=[
  ['ROOM FOR RENT','Quiet building. Weekly rates. Ask for apartment 4B.'],
  ['RECORD COLLECTORS','Rare vinyl and cassette tapes. Catalogue available.'],
- ['LOST & FOUND','Black leather wallet. Claim ticket 7016.'],
- ['HELP WANTED','Overnight warehouse attendant. Employment reference 6402.'],
+ ['LOST & FOUND','Black leather wallet. Claim ticket 1234.'],
+ ['HELP WANTED','Overnight warehouse attendant. Employment reference 4444.'],
  ['APARTMENTS','One-bedroom above corner grocery. $375 monthly. References required.'],
  ['USED CARS','1986 Buick Regal. Runs good. Needs brakes. $850 OBO.'],
  ['HELP WANTED','Dishwasher needed. Evening shifts. Apply in person.'],
  ['LOST DOG','Brown terrier answers to Louie. Reward offered.'],
  ['PERSONALS','To the woman in the red coat at the diner. Coffee again?'],
  ['GARAGE SALE','Furniture, tools, lamps and old radios. Saturday only.'],
- ['REPAIR SHOP','Televisions, VCRs and stereos. Service ticket 6402.'],
+ ['REPAIR SHOP','Televisions, VCRs and stereos. Service ticket 4321.'],
  ['LIVE JAZZ','Friday night at the Blue Lantern. $5 cover. Doors at 8.'],
  ['TAILORING','Suit alterations. Same-day hems. Reasonable prices.'],
  ['MIDNIGHT MOTORS','Used cars. Honest prices. Open until midnight.'],
@@ -50,7 +50,7 @@
  function cassette(){return '<div class="mt-cassette"><div class="mt-cassette-label">MILLION DOLLAR<br>MIXTAPE <small>VOL. 01 · SIDE A</small></div><div class="mt-reels"><i></i><span></span><i></i></div><div class="mt-cassette-foot">GOLDEN ERA RECORDS · STEREO</div></div>';}
  function insert(){return '<div class="mt-comic-insert"><header>GOLDEN ERA RECORDS</header><strong>THE SOUND OF THE STREETS.</strong>'+cassette()+'<h3>MILLION DOLLAR MIXTAPE</h3><p>Original pressing wanted. Send collector inquiries to Box 5555.</p><hr><div class="mt-smallprint">Also buying vinyl, sleeves and vintage stereo gear. Catalogues available. Prices subject to change.</div><footer>INDEPENDENT MUSIC EXCHANGE · EST. 1974</footer></div>';}
  const props=[
- ['NIGHTLINE CAB','UNIT 7312','cab'],['GOLDEN ERA RECORDS','CAT. 8080','record'],['MIDNIGHT MOTORS','WORK ORDER 4321','ticket'],['CITY PARKING','PERMIT 6402','ticket'],['NIGHTLINE CAB','UNIT 2222','cab'],['BLUE LANTERN','ADMIT ONE · 6037','ticket'],['LATE SHOW VIDEO','CAT. 1999','record'],['STREET POST','DELIVERY 7016','ticket'],['PUBLIC PARKING','TICKET 0000','ticket'],['STORAGE SERVICE','UNIT 9999','cab'],['MARKET EXCHANGE','LOT 6666','ticket']
+ ['NIGHTLINE CAB','UNIT 7312','cab'],['GOLDEN ERA RECORDS','CAT. 8080','record'],['MIDNIGHT MOTORS','WORK ORDER 4321','ticket'],['CITY PARKING','PERMIT 0000','ticket'],['NIGHTLINE CAB','UNIT 2222','cab'],['BLUE LANTERN','ADMIT ONE · 6037','ticket'],['LATE SHOW VIDEO','CAT. 1999','record'],['STREET POST','DELIVERY 1234','ticket'],['PUBLIC PARKING','TICKET 0000','ticket'],['STORAGE SERVICE','UNIT 9999','cab'],['MARKET EXCHANGE','LOT 6666','ticket']
  ];
  function decorate(overlay,title,tag,day,city){
   const image=overlay.querySelector('.comic > img');
