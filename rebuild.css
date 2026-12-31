@@ -1114,3 +1114,207 @@ button:focus-visible,
 [data-bulk="sell"],[data-cab-trade="sell"],.sellBtn,.sellButton{background:#247941!important;color:#fff!important}
 
 #quick-sell:not(:disabled),[data-side='sell']:not(:disabled){background:#247941!important;color:#fff!important}
+
+/* Additive scene preview: a tactile late-1990s ATM terminal. */
+.overlay.atm-overlay {
+  padding: max(8px,env(safe-area-inset-top)) 8px max(8px,env(safe-area-inset-bottom));
+  background: linear-gradient(#0009,#000e),url("extra-scenes/atm-exterior.webp") center/cover fixed;
+}
+.comic.atm-closeup {
+  max-width: 430px; width: 100%; padding: 9px 10px 12px; border: 1px solid #8f7043;
+  background: linear-gradient(100deg,#221a12,#090909 55%,#2b1d10);
+  box-shadow: 0 20px 80px #000c; border-radius: 14px;
+}
+.atm-closeup .comicTag {font-size:11px; letter-spacing:2px; margin:0;}
+.atm-closeup .comicTitle {font-size:21px; margin:3px 0 8px;}
+.atm-closeup .comicText{margin:0;}
+.atm-closeup .atm-face{
+  background: linear-gradient(180deg,#0005,#000b),url("extra-scenes/atm-closeup.webp") center/cover;
+  width:100%; padding: 17px 14px; border: 2px solid #756b5b;
+  box-shadow: inset 0 0 14px #000,0 3px 4px #000b; border-radius: 8px;
+}
+.atm-crt {
+  color:#baec91; font: 600 16px/1.3 "Courier New",monospace; text-shadow:0 0 7px #8aff6060;
+  background:repeating-linear-gradient(to bottom,#0000 0 3px,#0003 3px 4px),radial-gradient(ellipse,#193a22,#07190c 70%);
+  padding:12px 10px 8px; min-height:130px; border:5px inset #292e27; border-radius:12px;
+  box-shadow:inset 0 0 24px #000;
+}
+.atm-crt-title{font-size:12px;letter-spacing:2px;color:#a9c68b;margin:0 0 8px;}
+.atm-balances{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:14px;}
+.atm-closeup .betaATM input{
+ width:100%;box-sizing:border-box;background:#0b2111;color:#d1ffae;border:1px solid #4d7741;font:700 20px/1 "Courier New",monospace;
+ text-shadow:0 0 6px #91f56380;margin:9px 0 6px;padding:9px;outline-offset:2px;
+}
+.atm-closeup .betaATM input::placeholder{color:#acc69b;opacity:.8;}
+.atm-crt [role="status"]{min-height:20px;font-size:12px;overflow-wrap:anywhere;}
+.atm-available{font-size:13px;margin-top:6px;}
+.atm-closeup .atm-keypad{padding:12px 10px 9px;gap:8px;margin:12px auto 0;max-width:310px;background:linear-gradient(150deg,#655c4e,#201e1a 58%,#564c3f);border:2px inset #6a645a;border-radius:8px;}
+.atm-closeup .atm-keypad button{
+ margin:0; padding:0;min-height:46px; min-width:0;font:800 20px/1 "Arial",sans-serif;color:#1c1b18;text-shadow:0 1px #fffd;
+ background:linear-gradient(#e3ded0,#a5a095 48%,#858177);border:1px solid #d2ccba;border-radius:6px;box-shadow:0 4px 0 #161614,inset 0 1px #fff8;
+ touch-action:manipulation;
+}
+.atm-closeup .atm-keypad button[data-pin="ENTER"],.atm-closeup .atm-keypad button[data-amount-key="ENTER"]{font-size:13px;background:linear-gradient(#a9c68b,#54734d);border-color:#8da27d;}
+.atm-closeup .atm-keypad button[data-pin="⌫"],.atm-closeup .atm-keypad button[data-amount-key="⌫"]{background:linear-gradient(#d9aa7a,#a66d44);}
+.atm-closeup .atm-keypad button:active{transform:translateY(3px);box-shadow:0 1px 0 #171615;filter:brightness(.86)}
+.atm-closeup .atm-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:4px;padding-top:8px;}
+.atm-closeup .atm-actions button{min-height:42px; margin:2px;font-size:14px; flex:1 1 90px;}
+@media(max-height:740px){.atm-closeup .atm-face{padding:9px 12px}.atm-crt{min-height:100px;padding:8px}.atm-closeup .atm-keypad{margin-top:7px;padding:8px}.atm-closeup .atm-keypad button{min-height:43px;} }
+/* Leave the machine's original illuminated sign and actual casing visible. */
+.atm-closeup .atm-face{
+ background:linear-gradient(#0001,#0003),url("extra-scenes/atm-closeup.webp") center top/cover;
+ padding:clamp(56px,17vw,75px) 27px 18px;
+}
+@media(max-width:360px){.atm-closeup .atm-face{padding-inline:14px}}
+@media(max-height:740px){.atm-closeup .atm-face{padding-top:55px;padding-bottom:10px}}
+.cab-destination-buttons{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;}
+.cab-destination-buttons button{min-height:42px;flex:1 0 auto;font-size:14px;padding:8px;}
+#market .trade-groups{grid-template-columns:repeat(3,minmax(0,1fr));}
+
+/* Optional legacy path; original entrance and market interface are unchanged. */
+.first-plate-summary{display:grid;gap:6px;padding:10px;margin:8px 0;border:1px solid #886b38;border-radius:8px;color:#f8deb0;background:#17110b}
+.first-plate-summary b{font-size:20px;color:#f2d982}
+.first-plate-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px auto;max-width:500px}
+.first-plate-choices button{display:flex;flex-direction:column;justify-content:center;gap:4px;margin:0;min-width:0;min-height:72px;padding:8px}
+.first-plate-choices small{font-size:12px;color:#d3c3a6}
+.first-plate-row{display:flex;justify-content:space-between;gap:12px;padding:8px;border-bottom:1px solid #6c512b;font-size:14px}
+.comic.lifetime-comic-reader{width:min(620px,96vw);max-width:620px;padding:10px}
+.lifetime-comic-reader .comicTitle{font-size:22px}
+.lifetime-book{max-width:550px;margin:auto}
+.lifetime-top{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 0;font-size:14px;color:#e4d3a8}
+.lifetime-top select{max-width:120px;padding:6px;background:#17140b;color:#edcd73;border:1px solid #997d3e;font-size:15px}
+.lifetime-frame{margin:4px auto;background:#ecd79d;color:#10100b;border:3px double #b29443;box-shadow:0 10px 30px #000;max-width:520px}
+.lifetime-frame img{display:block;width:100%;max-height:42vh;object-fit:contain;border:none;margin:0;touch-action:pan-y;background:#100d0b;border-radius:0}
+.lifetime-caption{padding:12px;text-align:left}
+.lifetime-caption strong{font:bold 17px/1.2 Georgia,serif}
+.lifetime-caption p{margin:7px 0 0;font-size:16px;line-height:1.4;color:#17130c}
+.lifetime-turn{display:flex;gap:10px;margin:8px 0}
+.lifetime-turn button{flex:1;min-height:45px;margin:0}
+
+/* ATM mode separation: transaction choice first; compact, explicit amounts. */
+.atm-menu-screen .atm-face{padding-bottom:20px}
+.atm-menu-label{font-size:14px;margin:12px 0 7px;text-align:center;letter-spacing:1px;font-weight:900}
+.atm-menu{display:grid;gap:9px;margin:8px 0}
+.atm-closeup .atm-menu button,.atm-closeup .atm-transfer-buttons button{min-height:48px;border:1px solid #96aa76;background:linear-gradient(#bdd7a0,#68814a);color:#101a0c;font-weight:900;font-size:14px;letter-spacing:.6px;border-radius:6px;box-shadow:0 3px 0 #182517;touch-action:manipulation}
+.atm-closeup .atm-menu #atm-code{background:#152719;color:#d0f2ad;border:1px solid #6d945e}
+.atm-crt label{display:block;margin:5px 0 0;font-size:12px;color:#b8dba6;font-weight:800;text-align:left}
+.atm-transfer-buttons{display:grid;grid-template-columns:1fr 1.4fr;gap:7px;margin:6px 0}
+.atm-closeup .atm-transfer-buttons button:first-child{background:#26391d;color:#d3e8c0}
+.atm-key-mode .atm-face{padding:12px 15px 13px}
+.atm-key-mode .atm-crt{min-height:100px;padding:8px}
+.atm-key-mode .atm-keypad{margin-top:8px;padding:8px;gap:6px}
+.atm-key-mode .atm-keypad button{min-height:45px}
+.atm-key-mode #bank-back,.atm-key-mode #atm-menu-back{min-height:48px}
+@media(max-height:740px){.atm-key-mode .atm-face{padding:7px 12px 9px}.atm-key-mode .atm-keypad button{min-height:40px}.atm-key-mode .atm-keypad{gap:5px}.atm-key-mode .atm-transfer-buttons button{min-height:44px}}
+.cab-frame #cab-sound-toggle{position:absolute;left:7px;bottom:7px;z-index:2;min-height:35px;padding:4px 8px;font-size:11px;background:#171510e5;color:#ffda74;border:1px solid #b69756;border-radius:4px}
+.cab-frame img{animation:cabRideIdle 4.8s ease-in-out infinite alternate;transform-origin:50% 54%}
+@keyframes cabRideIdle{from{transform:scale(1.005) translateX(-.15%)}to{transform:scale(1.022) translateX(.15%)}}
+@media(prefers-reduced-motion:reduce){.cab-frame img{animation:none}}
+/* The original city art is a location, not a decorative wallpaper. */
+.run-moment{position:relative;isolation:isolate;overflow:hidden;margin:0 0 7px;border:2px solid #372b16;background:#15100b;min-height:92px}
+.run-moment>img{display:block;width:100%;height:clamp(100px,18dvh,175px);object-fit:cover;object-position:50% 45%}
+.run-place{position:absolute;left:6px;bottom:5px;padding:5px 8px;background:#191109e8;color:#ffe5a4;font-size:13px;font-weight:900;letter-spacing:.3px;border:1px solid #b48e43}
+.run-moment.arrived>img{animation:worldArrival .62s ease-out both}
+@keyframes worldArrival{from{opacity:.5;transform:scale(1.04)}to{opacity:1;transform:scale(1)}}
+.run-moment-feedback{position:absolute;inset:0;pointer-events:none;display:none}
+.run-moment-feedback.active{display:flex;justify-content:center;align-items:center;background:linear-gradient(90deg,#090806b0,#0d100c60);animation:worldMoment .25s ease-in both;z-index:4}
+.moment-receipt{margin-left:30%;max-width:66%;padding:7px 10px;background:#100d09e5;border:2px solid #d3ad58;border-radius:4px;text-align:left;box-shadow:3px 3px 0 #000c;color:#ffe4a5;display:grid;gap:1px}
+.moment-receipt strong{font:900 12px/1.2 system-ui}.moment-receipt b{font:950 clamp(22px,6vw,34px)/1.2 system-ui}.moment-receipt b.earned{color:#9fe6aa}.moment-receipt b.spent{color:#ffbb91}.moment-receipt small{font:700 11px/1.2 system-ui;color:#f5e9bc}
+.moment-bills{position:absolute;left:15%;top:48%;width:65px;height:38px;transform:translate(-50%,-50%)}
+.moment-bills i{position:absolute;inset:0;background:#a5bd89;border:3px double #354b2b;border-radius:3px;color:#364e2d;text-align:center;font:900 22px/1.2 Georgia;box-shadow:1px 3px 3px #0007;transform:translateY(calc(var(--i)*3px));animation:cashIn .65s cubic-bezier(.2,.7,.2,1) calc(var(--i)*.06s) both}
+.moment-bills.outgoing i{animation-name:cashOut}
+@keyframes cashIn{0%{opacity:0;transform:translate(100px,-35px) rotate(-13deg)}100%{opacity:1;transform:translate(calc(var(--i)*3px),calc(var(--i)*3px)) rotate(-4deg)}}
+@keyframes cashOut{0%{opacity:1;transform:translate(calc(var(--i)*3px),calc(var(--i)*3px)) rotate(-4deg)}100%{opacity:0;transform:translate(110px,-40px) rotate(13deg)}}
+@keyframes worldMoment{from{opacity:0}to{opacity:1}}
+.world-scene-motion .comic>img{animation:worldArrival .7s ease-out both}
+@media(prefers-reduced-motion:reduce){.run-moment.arrived>img,.run-moment-feedback.active,.moment-bills i,.world-scene-motion .comic>img{animation:none}}
+.floating-moment{position:fixed;z-index:70;top:max(8px,env(safe-area-inset-top));left:50%;width:min(94vw,440px);margin:0;transform:translateX(-50%);pointer-events:none;box-shadow:0 4px 18px #000b;animation:worldMoment .2s ease-out both}
+.floating-moment>img{height:clamp(100px,17dvh,145px)}
+/* Immersive character game occupies the full viewport; the run remains saved beneath it. */
+.pusher-poker-overlay{padding:0!important;inset:0;display:block!important;background:#0a0806;z-index:9999!important;overflow:hidden}
+.pusher-poker-overlay iframe{width:100%;height:100%;height:100dvh;display:block;border:0;background:#0a0806}
+/* Accessible compact quote: exact game-cash figures before charts. */
+.market-picker-label{display:flex;align-items:center;gap:8px;padding:3px 5px;color:#ead6a4;font:750 11px/1.25 system-ui;letter-spacing:.04em}
+.market-picker-label select{height:44px;min-width:0;flex:1;border:1px solid #9b793e;border-radius:5px;background:#17130c;color:#ffe29b;font:750 15px system-ui;padding:4px 6px}
+.market-wallet{display:flex;justify-content:space-between;gap:7px;margin:0 0 6px;padding:4px 0;border-bottom:1px solid #5f4a2b;font:650 12px/1.3 system-ui;color:#cbb990}
+.market-wallet b{color:#ffe5a1;font-size:14px;font-variant-numeric:tabular-nums}
+.trade-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:4px 0;text-align:left}
+.trade-facts>div{padding:5px 7px;background:#211a10;border:1px solid #58482b;border-radius:4px;min-width:0}
+.trade-facts small{display:block;color:#d5c69c;font:700 10px/1.3 system-ui;letter-spacing:.035em}
+.trade-facts b{display:block;color:#ffe9a8;font:800 clamp(14px,3.6vw,17px)/1.27 system-ui;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.trade-facts b.up{color:#90edb9}.trade-facts b.down{color:#ffa29a}.trade-facts b.flat{color:#e9d5a3}
+.trade-cue{font:600 12px/1.25 system-ui;color:#d4c7a6;padding:3px 2px}.trade-line strong{font-size:17px}.trade-line div:last-child strong{font-size:21px;color:#ffe4a0}
+#game .trade-pair button{font-size:14px!important;font-weight:900!important;min-height:46px!important}
+.trade-ticket .market-detail summary{padding:8px 0;font-size:12px;min-height:36px}.market-detail>small{color:#cfbf98;font-size:12px}
+.trade-ticket .trade-hint:empty{display:none}
+.quick-mode .marketHead>strong{font-size:16px}
+
+.travelCabChoice{display:grid;gap:6px;margin:8px 0 3px}.travelCabChoice #travel-cab{width:100%;min-height:60px;text-align:center;background:#e9c34c;color:#1e1507}.travelCabChoice #travel-cab strong,.travelCabChoice #travel-cab small{color:#211707}.travelCabChoice #travel-cab:disabled{background:#332b1e;color:#e5d4aa;opacity:.8}.travelCabChoice #travel-cab:disabled strong,.travelCabChoice #travel-cab:disabled small{color:#e5d4aa}.travel-choices-label{margin:6px 0 0;color:#ffe09b;font-size:14px;letter-spacing:.06em}
+
+/* ATM-only finish: worn gray metal, faded labels, muted green CRT. */
+.overlay.atm-overlay{
+ background-color:#282828;background-blend-mode:normal,luminosity;
+}
+.comic.atm-closeup{
+ background:linear-gradient(100deg,#333333,#171717 55%,#282828);
+ border-color:#777;box-shadow:0 16px 60px #000b;color:#d1d1d1;
+}
+.atm-closeup .comicTag,.atm-closeup .comicTitle{color:#c5c5c5;text-shadow:none}
+.atm-closeup .atm-face{
+ background-color:#777;background-blend-mode:normal,luminosity;
+ border-color:#7e7e7e;box-shadow:inset 0 0 13px #0009,0 3px 4px #0009;
+}
+.atm-closeup .atm-crt{
+ color:#b4cbab;text-shadow:0 0 4px #8ab78344;
+ background:repeating-linear-gradient(to bottom,#0000 0 3px,#0003 3px 4px),radial-gradient(ellipse,#293d2b,#132216 75%);
+ border-color:#535653;
+}
+.atm-closeup .atm-crt-title,.atm-closeup .atm-crt label{color:#b1c5a9}
+.atm-closeup .betaATM input{background:#17271a;color:#c6d9bc;border-color:#566755;text-shadow:0 0 4px #8cab8055;}
+.atm-closeup .betaATM input::placeholder{color:#a3b59e}
+.atm-closeup .atm-keypad{background:linear-gradient(150deg,#686868,#383838 58%,#535353);border-color:#777}
+.atm-closeup .atm-keypad button,
+.atm-closeup .atm-keypad button[data-pin="ENTER"],.atm-closeup .atm-keypad button[data-amount-key="ENTER"],
+.atm-closeup .atm-keypad button[data-pin="⌫"],.atm-closeup .atm-keypad button[data-amount-key="⌫"]{
+ background:linear-gradient(#b7b7b7,#929292 48%,#8a8a8a);
+ color:#202020;border-color:#a7a7a7;text-shadow:0 1px #ddd8;
+ box-shadow:0 3px 0 #242424,inset 0 1px #ddd6;
+}
+.atm-closeup .atm-menu button,.atm-closeup .atm-transfer-buttons button,.atm-closeup .atm-transfer-buttons button:first-child,
+.atm-closeup .atm-actions button,.atm-closeup>button{
+ background:linear-gradient(#a9a9a9,#828282);color:#1c1c1c;
+ border:1px solid #a0a0a0;box-shadow:0 2px 0 #282828;text-shadow:none;
+}
+.atm-closeup button:focus-visible,.atm-closeup input:focus-visible{outline:2px solid #d7d7d7;outline-offset:2px}
+/* Donnie: old street ticket, raised silver foil, accessible tap or scratch. */
+.donniePickRow .donniePickBtn{
+  display:grid;place-items:center;margin:0;min-height:58px;min-width:0;padding:8px 0;
+  border:1px solid #b4ac9d;border-radius:4px;color:#272421;
+  background:repeating-linear-gradient(145deg,#c1bfb6 0 3px,#aaa89e 3px 5px,#b7b3a8 5px 9px);
+  font:900 clamp(17px,5vw,25px)/1 system-ui;box-shadow:inset 0 1px 1px #fff9,0 3px 0 #35302a;touch-action:none;
+}
+.donniePickRow .donniePickBtn.scratching{
+  color:#dcccab;animation:donnieScratch .33s ease-out forwards;
+}
+@keyframes donnieScratch{from{background-position:0 0;filter:brightness(1)}to{background-position:24px -14px;filter:brightness(.45);transform:scale(.96)}}
+.donnie-dice-invite img{width:100%;max-height:34dvh;object-fit:contain;border:1px solid #8d693b}
+.donnie-dice-invite blockquote{font:700 18px Georgia,serif;color:#e7cf99;margin:8px 0}
+.donnie-dice-invite p{font-size:14px}
+@media(prefers-reduced-motion:reduce){.donniePickRow .donniePickBtn.scratching{animation:none}}
+
+/* Donnie's full-screen encounter shares the private practice layout, not its cash. */
+.pusher-dice-overlay{padding:0!important;inset:0;display:block!important;background:#0a0907;z-index:9999!important;overflow:hidden}
+.pusher-dice-overlay iframe{display:block;width:100%;height:100%;height:100dvh;border:0;background:#0a0907}
+
+.pusher-derby-overlay{padding:0!important;inset:0;display:block!important;background:#0a0907;z-index:9999!important;overflow:hidden}
+.pusher-derby-overlay iframe{display:block;width:100%;height:100%;height:100dvh;border:0;background:#0a0907}
+
+/* Character outcomes advance the player's visual comic without adding gameplay steps. */
+.character-game-cutscene .comic{animation:gameComicTurn .28s ease-out;transform-origin:left center}
+.character-game-cutscene .comic>img{max-height:43dvh;object-fit:contain;display:block;margin-inline:auto}
+.character-game-cutscene .game-comic-caption{text-align:left;font-family:Georgia,serif}
+.game-comic-caption>b{display:block;color:#d9b870;letter-spacing:.5px;font:800 12px system-ui,sans-serif}
+.game-comic-caption blockquote{margin:10px 0;padding:10px 13px;background:#e8d4a7;color:#1c1913;border-radius:7px;font-size:17px;font-weight:700;font-style:italic}
+.game-comic-caption p{margin:6px 0;color:#e2d2a7;font:700 14px system-ui,sans-serif}
+@keyframes gameComicTurn{from{transform:perspective(600px) rotateY(-7deg);opacity:.5}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.character-game-cutscene .comic{animation:none}}

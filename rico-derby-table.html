@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Rico “The Bat” · Home Run Derby</title><link rel="stylesheet" href="rico-derby.css?v=3"></head>
+<body data-run="1"><main>
+<header><div><span>MARKET RUN · CHICAGO</span><h1>HOME RUN DERBY</h1><p>RICO “THE BAT”</p></div><button id="sound" aria-pressed="true">SOUND ON</button></header>
+<section class="scoreboard" aria-label="Derby scoreboard"><div><small>YOUR LONGEST</small><b id="you">0 FT</b></div><div><small>PITCH</small><b id="pitch-no">1 / 5</b></div><div><small>RICO’S LONGEST</small><b id="rico">0 FT</b></div></section>
+<section class="field"><svg id="diamond" viewBox="0 0 390 328" role="img" aria-label="Night baseball diamond, pitch approaches the batter">
+<defs><linearGradient id="batwood" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d5a976"/><stop offset=".28" stop-color="#9f6c40"/><stop offset=".62" stop-color="#684126"/><stop offset="1" stop-color="#c69962"/></linearGradient><filter id="batshadow"><feDropShadow dx="2" dy="4" stdDeviation="2" flood-color="#000" flood-opacity=".75"/></filter></defs>
+<image href="extra-scenes/rico-night-field.webp" width="390" height="328" preserveAspectRatio="xMidYMid slice"/>
+<ellipse cx="117" cy="309" rx="59" ry="8" fill="#0008"/>
+<image id="rico-ready" href="extra-scenes/rico-batter-ready.webp" x="17" y="103" width="161" height="216" preserveAspectRatio="xMidYMax meet"/>
+<image id="rico-swing" href="extra-scenes/rico-batter-swing.webp" x="17" y="103" width="161" height="216" preserveAspectRatio="xMidYMax meet" visibility="hidden"/>
+<g id="target"><ellipse cx="195" cy="265" rx="31" ry="19" fill="#9bb77a" fill-opacity=".13" stroke="#d7cd86" stroke-dasharray="5 4" stroke-width="2"/><text x="195" y="245" text-anchor="middle" fill="#f4e0ad" font-family="Arial" font-weight="bold" font-size="9">CONTACT</text></g>
+<g id="balltrail" opacity=".65"><path id="trail" d="" fill="none" stroke="#ffe8ad" stroke-width="2" stroke-linecap="round" stroke-dasharray="6 5"/></g>
+<g id="baseball" visibility="hidden"><circle id="ballshadow" cy="5" r="5" fill="#000" opacity=".25"/><circle id="ball" r="7" fill="#f5e8cd" stroke="#b8a48d" stroke-width="1.2"/><path id="seam" d="M-4-5Q-7 0-4 5M4-5Q7 0 4 5" fill="none" stroke="#a23f35" stroke-width="1.1"/></g>
+<g id="bat" transform="rotate(-32 349 318)" filter="url(#batshadow)"><path d="M350 318 Q338 303 324 288 L278 232 Q270 222 278 218 Q286 214 293 223 L337 286 Q346 303 355 314Z" fill="url(#batwood)" stroke="#352013" stroke-width="1.4"/><path d="M280 221 Q288 226 318 265M278 228Q290 240 315 266M285 223 Q307 247 325 275" fill="none" stroke="#e8bc89" stroke-opacity=".25" stroke-width="1"/><path d="M343 309L351 319" stroke="#241b16" stroke-width="10" stroke-linecap="round"/><ellipse cx="352" cy="319" rx="7" ry="4" fill="#503223" transform="rotate(43 352 319)"/></g>
+<text id="field-msg" x="195" y="22" text-anchor="middle" fill="#f2d18b" font-size="13" font-family="Arial" font-weight="bold">READY AT THE PLATE</text>
+</svg><div id="distance" aria-live="polite">READY</div></section>
+<div class="rival"><img src="Rico.png" alt="Original Rico The Bat portrait"><div><strong>RICO “THE BAT”</strong><span id="rival-line">“You get five pitches. Longest hit wins.”</span></div><div class="rival-mark" id="rival-shot">— FT</div></div>
+<div id="status" class="status" role="status" aria-live="polite">Start the derby, then SWING as the ball reaches the ring.</div>
+<button id="action" class="gold">START DERBY · $100</button>
+<section class="rounds" id="rounds" aria-label="Five pitch results"></section>
+<div class="footer"><details><summary>HOW TO PLAY</summary><p>Start the derby, then tap SWING when the contact ring lights up. The next pitch comes automatically. The closer the ball is to the center, the farther the hit. Perfect timing sends it furthest. Five pitches per player. A hit over 350 feet is a home run. Longest distance wins. Spacebar also works.</p></details><button id="reset">BACK TO MARKET RUN</button></div>
+<p class="small">Stake: $100 game cash · win $100 profit · loss $100 · tie returns stake.</p>
+</main><script src="rico-derby.js?v=5"></script></body></html>

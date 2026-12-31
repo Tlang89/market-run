@@ -17,6 +17,9 @@
     Miami: "Miami",
     "Los Angeles": "Los Angeles",
     Atlanta: "Atlanta",
+    "Las Vegas": "Las Vegas",
+    Dallas: "Dallas",
+    Detroit: "Detroit",
   };
 
   cityBg["New York"] = "New York Street.png";
@@ -25,6 +28,11 @@
   cityBg["Los Angeles"] = "la_sunset.png";
   cityBg.Atlanta = "atlanta_street.png";
 
+  // Additional scene art. Original city and travel artwork remains intact.
+  const alternateCityBg={"New York":"extra-scenes/ny-subway.webp",Chicago:"extra-scenes/chicago-el.webp",Miami:"extra-scenes/miami-art-deco.webp","Los Angeles":"extra-scenes/la-industrial.webp",Atlanta:"extra-scenes/atlanta-backstreet.webp"};
+  function currentCityArtwork(place,date=day){return date%2===0&&alternateCityBg[place]?alternateCityBg[place]:cityBg[place];}
+  const originalSetBg=setBg;
+  setBg=function(){originalSetBg();const img=currentCityArtwork(city);if(img&&img!==cityBg[city])game.style.backgroundImage='linear-gradient(rgba(0,0,0,.62),rgba(0,0,0,.92)),url("'+img+'")';};
   cities.forEach((cityName) => {
     storageBg[cityName] = cityBg[cityName];
   });
@@ -56,20 +64,44 @@
     const lot=knownLot(item.name);
     if(!lot)return '';
     const delta=(item.price-lot.average)*lot.units;
-    return `<div class="position-line">Avg paid ${dollars(lot.average)} · <b class="${delta>0?'up':delta<0?'down':'flat'}">${spread(delta)} if sold</b></div>`;
+    return `<div class="position-line">Paid ${dollars(lot.average)} each · <b class="${delta>0?'up':delta<0?'down':'flat'}">${spread(delta)} if sold</b></div>`;
   }
+  function quoteFacts(item){
+    const n=inventory[item.name]||0,lot=knownLot(item.name),value=n*item.price,delta=lot?value-lot.average*n:0;
+    const total=n?money(value):'—',paid=lot?dollars(lot.average):n?'Unknown':'—';
+    const tone=lot?(delta>0.005?'up':delta<-.005?'down':'flat'):'flat';
+    const result=lot?spread(delta):n?'Cost unknown':'—';
+    return `<div class="trade-facts" aria-label="Your position in this item"><div><small>YOU OWN</small><b>${n}</b></div><div><small>PAID EACH</small><b>${paid}</b></div><div><small>SELL ALL FOR</small><b>${total}</b></div><div><small>PROFIT / LOSS</small><b class="${tone}">${result}</b></div></div>`;
+  }
+  function dailyDirection(item){
+    const previous=item.history.at(-2)??item.price,change=item.price-previous;
+    return change>0?`Up ${money(change)} today`:change<0?`Down ${money(-change)} today`:'No price change today';
+  }
+  function marketWallet(){
+    return `<div class="market-wallet"><span>Cash to spend <b>${money(cash)}</b></span><span>Bag <b>${goodsCount(inventory)}/${effectiveCarryLimit()}</b></span></div>`;
+  }
+  function actionLabels(market,item){
+    const n=inventory[item.name]||0;
+    market.querySelector('#quick-buy').textContent='BUY 1 · '+money(item.price);
+    market.querySelector('#quick-sell').textContent=n?'SELL 1 · '+money(item.price):'SELL 1 · None owned';
+  }
+  // Cab-only fictional token market; game balance, not real-world prices.
+  const highHeatToken=it=>Boolean(it.fictionalContraband&&["Meth","Crack"].includes(it.name));
+  function tokenTradeAllowed(){return Boolean(cabTip&&cabTip.day===day&&cabTip.city===city&&!cabTip.hidden&&selectedGameView==="marketWrap"&&quick&&!document.querySelector('.overlay'));}
+  function tokenHeat(it,units){return it.fictionalContraband?Math.min(30,units*(highHeatToken(it)?10:4)):0;}
   function tradeCue(it){
     const n=inventory[it.name]||0,lot=knownLot(it.name);
     if(lastSale?.name===it.name&&lastSale.day===day&&lastSale.city===city&&lastSale.left===n)return lastSale.text;
+    if(n&&highHeatToken(it))return 'Street-risk item; trading can increase Heat.';
     if(n&&lot){
-      if(it.price===lot.average)return 'Tap Stay for tomorrow’s price, or fly from Actions → Plane.';
-      return it.price>lot.average?'Sell now or hold for a better price.':'Selling locks in a loss. Stay or compare cities.';
+      if(it.price===lot.average)return 'Tap Stay for tomorrow’s price, or Travel to another city.';
+      return it.price>lot.average?'Selling now makes a profit. You can also hold.':'Selling now makes a loss. Stay changes prices.';
     }
-    if(n)return 'Original cost unknown · Sell at today’s price or hold.';
+    if(n)return 'Earlier purchase cost is unknown; profit cannot be calculated.';
     if(goodsCount(inventory)>=effectiveCarryLimit())return 'Bag full. Sell or store items first.';
     if(cash<it.price)return 'Need '+money(it.price-cash)+' more. Check Owned or pick a cheaper item.';
     if(day===1&&!goodsCount(inventory))return 'First move — buy 1 for '+money(it.price)+', then tap Stay.';
-    return 'Carrying '+goodsCount(inventory)+' / '+effectiveCarryLimit()+' · Cash '+money(cash);
+    return 'Buy at today’s price. Stay one day for a new price.';
   }
   function bulkRow(it){
     const n=inventory[it.name]||0,canBuy=cash>=it.price*5&&goodsCount(inventory)+5<=effectiveCarryLimit();
@@ -80,15 +112,17 @@
   // Optional 7–11 street dice. Only fictional Market Run cash is involved.
   let lastDiceWeek = 0;
   let dicePoint = 0;
+  let diceTableSession = null;
   const diceStake = 100;
   const diceWeek = () => Math.floor((day-1)/7)+1;
   window.donnieStreetDice = {
-    point: () => dicePoint,
+    point: () => diceTableSession?.state?.point || dicePoint,
+    legacyPending:()=>dicePoint>0,
     stake: diceStake,
-    available: () => !gameEnded && document.getElementById('startScreen')?.style.display === 'none' && (dicePoint>0 || (diceWeek()>lastDiceWeek && cash>=diceStake)),
+    available: () => !gameEnded && document.getElementById('startScreen')?.style.display === 'none' && (diceTableSession || dicePoint>0 || (diceWeek()>lastDiceWeek && cash>=diceStake)),
     unavailableReason: () => diceWeek()<=lastDiceWeek ? 'Dice played this week' : 'Need $100 game cash',
     roll: () => {
-      if (!window.donnieStreetDice.available()) return null;
+      if (diceTableSession || !window.donnieStreetDice.available()) return null;
       const priorPoint = dicePoint;
       if (!priorPoint) { cash -= diceStake; lastDiceWeek = diceWeek(); }
       const a = rand(1,6), b = rand(1,6), total = a+b;
@@ -108,6 +142,85 @@
       log('Donnie 7–11: '+a+' + '+b+' = '+total+'. '+result, outcome==='win'?'good':outcome==='loss'?'bad':'info');
       saveGame(false);
       return {a,b,total,outcome,result,point:dicePoint};
+    }
+  };
+  // A visit uses actual game cash, saved at every committed roll before animation.
+  // Older saved 7–11 points still complete in the original engine.
+  const diceClone=x=>JSON.parse(JSON.stringify(x));
+  function validDiceState(s){
+    if(!s||!['headsup','circle'].includes(s.mode))return false;
+    const n=s.mode==='headsup'?2:4,validInt=(x,a,b)=>Number.isSafeInteger(x)&&x>=a&&x<=b;
+    if(!Array.isArray(s.names)||s.names.join('|')!==(n===2?'You|Donnie':'You|Donnie|Local 1|Local 2'))return false;
+    if(!Array.isArray(s.bank)||s.bank.length!==n||!s.bank.every(x=>validInt(x,0,Number.MAX_SAFE_INTEGER)))return false;
+    if(s.shooter!==null&&!validInt(s.shooter,0,n-1)||![0,4,5,6,8,9,10].includes(s.point)||typeof s.done!=='boolean')return false;
+    if(!Array.isArray(s.contenders)||!s.contenders.length||s.contenders.some(x=>!validInt(x,0,n-1))||new Set(s.contenders).size!==s.contenders.length||!Array.isArray(s.high)||s.high.length!==n||s.high.some(x=>x!==null&&!validInt(x,1,6)))return false;
+    if(!Array.isArray(s.dice)||s.dice.length<1||s.dice.length>4||s.dice.some(x=>x!==null&&!validInt(x,1,6)))return false;
+    if(!validInt(s.wins,0,1000000)||!validInt(s.losses,0,1000000)||!['','win','loss','point'].includes(s.outcome))return false;
+    if(['label','result','line'].some(k=>typeof s[k]!=='string'||s[k].length>500))return false;
+    if(s.active){
+      const a=s.active;if(s.done||!s.point||s.shooter!==a.shooter||!validInt(a.before,0,Number.MAX_SAFE_INTEGER)||!Array.isArray(a.faders)||a.faders.length<1||a.faders.length>3)return false;
+      if(a.faders.some(f=>!validInt(f.i,0,n-1)||f.i===a.shooter||!validInt(f.amount,1,100))||new Set(a.faders.map(f=>f.i)).size!==a.faders.length||a.faders.reduce((t,f)=>t+f.amount,0)!==100)return false;
+      if(a.side&&(!validInt(a.side.i,1,n-1)||a.side.i===a.shooter||a.side.amount!==50||typeof a.side.withShooter!=='boolean'||a.shooter===0))return false;
+      if(typeof a.description!=='string'||a.description.length>300)return false;
+    }else if(s.point!==0)return false;
+    return true;
+  }
+  function restoreDiceTable(v){
+    if(!v||!Number.isSafeInteger(v.revision)||v.revision<0||!Number.isSafeInteger(v.week)||v.week<1||v.week>diceWeek()||typeof v.started!=='boolean')return null;
+    if(v.state&&(!validDiceState(v.state)||v.state.bank[0]!==cash))return null;
+    if(!v.state&&v.revision!==0)return null;
+    return {revision:v.revision,week:v.week,started:v.started,openCash:Number.isSafeInteger(v.openCash)&&v.openCash>=0?v.openCash:cash,state:v.state?diceClone(v.state):null};
+  }
+  function openDiceTable(){
+    if(gameEnded||storyState?.pending||dicePoint||document.getElementById('startScreen')?.style.display!=='none'||pokerSession)return false;
+    if(document.querySelector('.pusher-dice-overlay'))return true;
+    if(!diceTableSession){
+      if(!window.donnieStreetDice.available())return false;
+      diceTableSession={revision:0,week:diceWeek(),started:false,openCash:cash,state:null};
+      if(!saveGame(false)){diceTableSession=null;return false}
+    }
+    closePanel();const overlay=document.createElement('div');overlay.className='overlay pusher-dice-overlay';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Donnie’s street dice');
+    const frame=document.createElement('iframe');frame.title='Donnie’s 7–11';frame.src='./donnie-table.html?run=1';frame.allow='autoplay';overlay.append(frame);document.body.append(overlay);document.body.classList.add('modalOpen');return true;
+  }
+  window.marketDonnieBridge={
+    open:openDiceTable,
+    cash:()=>Math.max(0,Math.floor(cash)),
+    resume:()=>diceTableSession?diceClone(diceTableSession):null,
+    commit(revision,s){
+      const old=diceTableSession;if(!old||old.revision!==revision||!validDiceState(s)||gameEnded||!document.querySelector('.pusher-dice-overlay'))return false;
+      const prior=old.state,delta=s.bank[0]-cash;
+      if(![-100,-50,0,50,100,200].includes(delta)||!Number.isSafeInteger(cash+delta))return false;
+      const pot=x=>x?.active?200+(x.active.side?100:0):0;
+      if(!prior||prior.mode!==s.mode){
+        if(delta!==0||s.active||s.done||s.shooter!==null||s.bank.slice(1).some(n=>n!==3000))return false;
+      }else{
+        const sum=x=>x.bank.reduce((t,v)=>t+v,0)+pot(x);
+        if(sum(prior)!==sum(s))return false;
+      }
+      const started=old.started||!!s.active||s.done;
+      const next={...old,revision:revision+1,state:diceClone(s),started};
+      const priorCash=cash,priorWeek=lastDiceWeek;cash=s.bank[0];diceTableSession=next;if(started)lastDiceWeek=diceWeek();
+      if(!saveGame(false)){cash=priorCash;lastDiceWeek=priorWeek;diceTableSession=old;return false}
+      if(s.done&&!prior?.done){
+        const net=s.bank[0]-(prior?.active?.before??priorCash);
+        log('Donnie’s street dice: '+(net>=0?'+':'−')+money(Math.abs(net))+' game cash.',net>0?'good':net<0?'bad':'info');
+        const beat=storyRun().history.findLast(b=>b.id==='donnie'&&b.day===day);if(beat)storyRemember(storyRun(),beat,net>0?'dice-win':net<0?'dice-loss':'draw');
+        if(net<0&&-net<=100)window.marketStreetStory?.grantRedemption('donnie',-net,'dice');
+        saveGame(false);
+      }
+      return next.revision;
+    },
+    leave(revision){
+      const old=diceTableSession;if(!old||old.revision!==revision||old.state?.active)return false;
+      diceTableSession=null;if(!saveGame(false)){diceTableSession=old;return false}
+      closePanel();renderAll();
+      if(old.started){
+        const net=cash-(old.openCash??cash),quote=net>0?'“You got me tonight. Next time.”':net<0?'“Dice got a mind of their own. See you around.”':'“Even money. Take care out there.”';
+        showPanel('THE LAST ROLL','donnie-favor.webp','<div class="game-comic-caption"><b>DONNIE · '+city.toUpperCase()+' · DAY '+day+'</b><blockquote>'+quote+'</blockquote><p>Street dice · '+(net>0?'+':net<0?'−':'')+money(Math.abs(net))+' net game cash.</p></div>','<button onclick="closePanel();renderAll()">Keep moving</button>','Street Comic');
+        document.querySelector('.overlay')?.classList.add('character-game-cutscene');
+        if(net<0)window.offerRedemptionFor?.('donnie');
+      }
+      return true;
     }
   };
   let comicUnlocked = 0;
@@ -130,12 +243,24 @@
   // Only known character IDs/choices and bounded numeric fields enter the story.
   const storyIds=['donnie','perrkey','cake','comedian','connor','tommy','rico','eddy'];
   const storyOutcomes=['met','talk','pay','leave','play','deal','dice-win','dice-loss','mini-win','mini-loss','mini-draw','redemption-win','redemption-loss','redemption-draw','redemption-retreat','spar-win','spar-loss','spar-draw','spar-retreat','win','loss','draw','retreat'];
-  const storyCities=['New York','Chicago','Miami','Los Angeles','Atlanta'];
+  const storyCities=cities.slice();
+  const expansionCities=new Set(cities.slice(5));
   const storyInt=(v,lo,hi)=>Number.isSafeInteger(v)&&v>=lo&&v<=hi;
   function validBeat(b) {
     return b && storyIds.includes(b.id) && storyInt(b.chapter,1,100000000) &&
       storyInt(b.variant,0,2) && storyInt(b.day,1,100000000) &&
       storyCities.includes(b.city) && storyOutcomes.includes(b.outcome);
+  }
+  // Merchandise quotes are an in-game edition snapshot, not live external market data.
+  function newsQuotes(place){
+    return catalog.filter(e=>!e.fictionalContraband).map(e=>{
+      const m=marketLedger[place]?.[e.name];return m?{name:e.name,price:m.price,previous:m.history.at(-2)??m.price}:null;
+    }).filter(Boolean);
+  }
+  function validatedNewsQuotes(v){
+    if(!Array.isArray(v))return [];
+    const seen=new Set();
+    return v.filter(q=>q&&catalog.some(e=>e.name===q.name&&!e.fictionalContraband)&&!seen.has(q.name)&&storyInt(q.price,1,1000000000)&&storyInt(q.previous,1,1000000000)&&(seen.add(q.name),true)).map(({name,price,previous})=>({name,price,previous}));
   }
   function sanitizeStory(v) {
     if(!v||!storyInt(v.seed,0,4294967295)||!storyInt(v.chapter,0,100000000)||!Array.isArray(v.history))return null;
@@ -143,13 +268,13 @@
     const p=v.pending;
     const pending=p && validBeat(p) && ['tommy','rico','eddy'].includes(p.id) &&
       storyInt(p.attempts,0,1000000) ? {...Object.fromEntries(['id','chapter','variant','day','city','outcome','attempts'].map(k=>[k,p[k]]))} : null;
-    const journeys=Array.isArray(v.journeys)?v.journeys.filter(j=>j&&storyInt(j.chapter,1,100000000)&&storyInt(j.day,1,100000000)&&storyCities.includes(j.from)&&storyCities.includes(j.to)&&j.from!==j.to&&storyInt(j.variant,0,2)).slice(-24).map(({chapter,day,from,to,variant})=>({chapter,day,from,to,variant})):[];
+    const journeys=Array.isArray(v.journeys)?v.journeys.filter(j=>j&&storyInt(j.chapter,1,100000000)&&storyInt(j.day,1,100000000)&&storyCities.includes(j.from)&&storyCities.includes(j.to)&&j.from!==j.to&&storyInt(j.variant,0,5)).slice(-24).map(({chapter,day,from,to,variant})=>({chapter,day,from,to,variant})):[];
     const miniWeeks={};for(const id of storyIds)if(storyInt(v.miniWeeks?.[id],0,100000000))miniWeeks[id]=v.miniWeeks[id];
-    const editions=Array.isArray(v.editions)?v.editions.filter(e=>e&&['news','comic'].includes(e.kind)&&storyCities.includes(e.city)&&storyInt(e.day,1,100000000)&&storyInt(e.seed,0,4294967295)&&storyInt(e.chapter,0,100000000)&&Array.isArray(e.beats)&&Array.isArray(e.markets)).slice(-100).map(e=>({kind:e.kind,city:e.city,day:e.day,seed:e.seed,chapter:e.chapter,beats:e.beats.filter(validBeat).slice(-8).map(({id,chapter,variant,day,city,outcome})=>({id,chapter,variant,day,city,outcome})),markets:e.markets.filter(m=>m&&storyCities.includes(m.place)&&typeof m.edge==='string').slice(0,5).map(m=>({place:m.place,edge:m.edge.slice(0,100)})),journey:e.journey&&storyCities.includes(e.journey.from)&&storyCities.includes(e.journey.to)?{from:e.journey.from,to:e.journey.to}:null,worldNews:worldNewsRecord(e.worldNews)})):[]; 
+    const editions=Array.isArray(v.editions)?v.editions.filter(e=>e&&['news','comic'].includes(e.kind)&&storyCities.includes(e.city)&&storyInt(e.day,1,100000000)&&storyInt(e.seed,0,4294967295)&&storyInt(e.chapter,0,100000000)&&Array.isArray(e.beats)&&Array.isArray(e.markets)).slice(-100).map(e=>({kind:e.kind,city:e.city,day:e.day,seed:e.seed,chapter:e.chapter,beats:e.beats.filter(validBeat).slice(-8).map(({id,chapter,variant,day,city,outcome})=>({id,chapter,variant,day,city,outcome})),markets:e.markets.filter(m=>m&&storyCities.includes(m.place)&&typeof m.edge==='string').slice(0,storyCities.length).map(m=>({place:m.place,edge:m.edge.slice(0,100)})),journey:e.journey&&storyCities.includes(e.journey.from)&&storyCities.includes(e.journey.to)?{from:e.journey.from,to:e.journey.to}:null,worldNews:worldNewsRecord(e.worldNews),quotes:validatedNewsQuotes(e.quotes)})):[]; 
     const redemptions={};for(const id of storyIds){const r=v.redemptions?.[id];if(r&&storyInt(r.day,1,100000000)&&storyInt(r.amount,1,5000)&&['dice','cards','side-game'].includes(r.source)&&['available','used','won','lost'].includes(r.status))redemptions[id]={day:r.day,amount:r.amount,source:r.source,status:r.status};}
     return {seed:v.seed,chapter:v.chapter,history,pending,journeys,miniWeeks,editions,redemptions};
   }
-  const sideStakes=Object.freeze({perrkey:100,cake:50,connor:75,tommy:100,rico:100,eddy:50});
+  const sideStakes=Object.freeze({perrkey:250,cake:50,connor:75,tommy:100,rico:100,eddy:50});
   let storyState=null,activeMini=null,activeRedemption=null;
   function storyRun() {
     if(!storyState){const n=new Uint32Array(1);crypto.getRandomValues(n);storyState={seed:n[0],chapter:0,history:[],pending:null,journeys:[],miniWeeks:{},editions:[],redemptions:{}};}
@@ -157,7 +282,7 @@
   }
   function storyRemember(state,beat,outcome) {
     const record={id:beat.id,chapter:beat.chapter,variant:beat.variant,day:beat.day,city:beat.city,outcome};
-    if(validBeat(record)){state.history.push(record);state.history=state.history.slice(-48);}
+    if(validBeat(record)){state.history.push(record);state.history=state.history.slice(-48);window.marketLegacy?.storyEvent(record);}
   }
   window.marketStreetStory={
     begin(id,mustWin=false){
@@ -182,20 +307,26 @@
     magazineVariant:place=>((storyRun().seed^Math.imul(day,1597334677)^Math.imul(cities.indexOf(place)+1,2654435761))>>>0)%3,
     editionCost:kind=>kind==='news'?10:25,
     editions:kind=>(storyState?.editions||[]).filter(e=>e.kind===kind).map(e=>JSON.parse(JSON.stringify(e))),
-    latestEdition(kind){return this.editions(kind).find(e=>e.day===day&&e.city===city)||null},
+    latestEdition(kind){
+      const current=(storyState?.editions||[]).find(e=>e.kind===kind&&e.day===day&&e.city===city);
+      if(!current)return null;
+      // Same-day migration only: don't invent quotes for an older archived issue.
+      if(kind==='news'&&!current.quotes?.length){current.quotes=newsQuotes(city);saveGame(false);}
+      return JSON.parse(JSON.stringify(current));
+    },
     canBuyEdition(kind){return ['news','comic'].includes(kind)&&!gameEnded&&document.getElementById('startScreen')?.style.display==='none'&&!storyState?.pending&&cash>=this.editionCost(kind)},
     buyEdition(kind){
       const existing=this.latestEdition(kind);if(existing)return existing;
       if(!this.canBuyEdition(kind))return null;
       const st=storyRun(),journey=st.journeys.at(-1);
-      const edition={kind,city,day,seed:st.seed,chapter:st.chapter,beats:st.history.slice(-8).map(b=>({...b})),markets:this.magazineMarkets().map(({place,edge})=>({place,edge})),journey:journey?{from:journey.from,to:journey.to}:null,worldNews:currentWorldNews()};
+      const edition={kind,city,day,seed:st.seed,chapter:st.chapter,beats:st.history.slice(-8).map(b=>({...b})),markets:this.magazineMarkets().map(({place,edge})=>({place,edge})),journey:journey?{from:journey.from,to:journey.to}:null,worldNews:currentWorldNews(),quotes:kind==='news'?newsQuotes(city):[]};
       st.editions.push(edition);st.editions=st.editions.slice(-100);cash-=this.editionCost(kind);log('Purchased latest '+(kind==='news'?'Market Times':'Street Comic')+' in '+city+' · '+money(this.editionCost(kind))+' game cash.','good');saveGame(false);return JSON.parse(JSON.stringify(edition));
     },
 
 
     planTravel(from,to){
       const st=storyRun();
-      return {chapter:st.chapter+1,from,to,day:day+1,variant:((st.seed^Math.imul(st.chapter+1,2654435761)^Math.imul(day+1,1597334677))>>>0)%3};
+      return {chapter:st.chapter+1,from,to,day:day+1,variant:((st.seed^Math.imul(st.chapter+1,2654435761)^Math.imul(day+1,1597334677))>>>0)%6};
     },
     completeTravel(journey){
       const st=storyRun();st.chapter=Math.max(st.chapter+1,journey.chapter);
@@ -257,6 +388,138 @@
       storyRemember(st,beat,friendly?'spar-'+outcome:outcome);
       if(beat.mandatory){if(outcome==='win')st.pending=null;else st.pending={...st.pending,attempts:st.pending.attempts+1,outcome};}
       saveGame(false);
+    }
+  };
+  // Perrkey's full Hold'em table: local game cash escrow and resumable hands.
+  let pokerSession=null,pokerBeat=null,ricoDerbySession=null;
+  const pokerClone=v=>JSON.parse(JSON.stringify(v));
+  const pokerCard=c=>c&&Number.isInteger(c.r)&&c.r>=2&&c.r<=14&&['♠','♥','♦','♣'].includes(c.s);
+  function pokerSnapshot(v){
+    if(!v||!storyInt(v.initial,250,10000)||!Array.isArray(v.stack)||v.stack.length!==2||
+      !v.stack.every(n=>storyInt(n,0,v.initial*2))||!storyInt(v.pot,0,v.initial*2)||
+      v.stack[0]+v.stack[1]+v.pot!==2*v.initial||!storyInt(v.handNo,1,1000000)||
+      typeof v.done!=='boolean'||!storyInt(v.street,0,3)||!storyInt(v.button,0,1)||
+      !Array.isArray(v.dealt)||v.dealt.length!==2||!v.dealt.every(a=>Array.isArray(a)&&a.length===2&&a.every(pokerCard))||
+      !Array.isArray(v.board)||v.board.length>5||!v.board.every(pokerCard)||!Array.isArray(v.deck)||!v.deck.every(pokerCard)||
+      !Array.isArray(v.paid)||v.paid.length!==2||!v.paid.every(n=>storyInt(n,0,v.initial*2))||
+      !Array.isArray(v.acted)||v.acted.length!==2||!v.acted.every(n=>typeof n==='boolean')||
+      !storyInt(v.bb,10,200)||!storyInt(v.sb,5,100)||!storyInt(v.lastRaise,1,20000)||
+      (!v.done&&!storyInt(v.actor,0,1))||(v.done&&(!v.result||![-1,0,1].includes(v.result.winner)||!['fold','showdown'].includes(v.result.reason)||v.pot!==0)))return null;
+    const all=[...v.dealt.flat(),...v.board,...v.deck];if(all.length>52||new Set(all.map(c=>c.r+c.s)).size!==all.length)return null;
+    return pokerClone({initial:v.initial,stack:v.stack,pot:v.pot,handNo:v.handNo,done:v.done,street:v.street,button:v.button,dealt:v.dealt,board:v.board,deck:v.deck,paid:v.paid,acted:v.acted,bb:v.bb,sb:v.sb,lastRaise:v.lastRaise,actor:v.actor,logs:Array.isArray(v.logs)?v.logs.slice(-40).map(x=>String(x).slice(0,160)):[],lastPot:storyInt(v.lastPot,0,20000)?v.lastPot:0,result:v.result||null,motion:[]});
+  }
+  function restorePoker(v){
+    if(!v||!validBeat(v.beat)||v.beat.id!=='perrkey'||!storyInt(v.buyIn,250,10000)||typeof v.id!=='string')return null;
+    const snap=pokerSnapshot(v.snapshot);if(!snap||snap.initial!==v.buyIn)return null;
+    return {id:v.id.slice(0,80),buyIn:v.buyIn,beat:pokerClone(v.beat),snapshot:snap,lastRecorded:storyInt(v.lastRecorded,0,snap.handNo)?v.lastRecorded:0};
+  }
+  function openPoker(beat){
+    if(gameEnded||storyState?.pending||document.getElementById('startScreen')?.style.display!=='none'||(!pokerSession&&!isPusher()))return false;
+    if(document.querySelector('.pusher-poker-overlay'))return true;
+    if(pokerSession)beat=pokerSession.beat;
+    if(!validBeat(beat)||beat.id!=='perrkey')return false;
+    pokerBeat=pokerClone(beat);closePanel();
+    const overlay=document.createElement('div');overlay.className='overlay pusher-poker-overlay';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label',"Perrkey’s Texas Hold’em");
+    const frame=document.createElement('iframe');frame.title="Perrkey’s table";frame.src='./perrkey/index.html?run=1';frame.allow='autoplay';overlay.append(frame);document.body.append(overlay);document.body.classList.add('modalOpen');return true;
+  }
+  window.marketPokerBridge={
+    unlocked:()=>isPusher()||!!pokerSession,
+    available:()=>!gameEnded&&!storyState?.pending&&(!!pokerSession||(isPusher()&&cash>=250)),
+    openRankTable(){
+      if(!this.available()||document.getElementById('startScreen')?.style.display!=='none')return false;
+      if(pokerSession)return openPoker(pokerSession.beat);
+      const beat=window.marketStreetStory.begin('perrkey');return beat?openPoker(beat):false;
+    },
+    open:openPoker,
+    cash:()=>Math.max(0,Math.floor(cash)),
+    resume:()=>pokerSession?pokerClone(pokerSession):null,
+    begin(snapshot){
+      const s=pokerSnapshot(snapshot);if(!s||pokerSession||!pokerBeat||cash<s.initial||gameEnded||storyState?.pending||!isPusher())return null;
+      cash-=s.initial;pokerSession={id:String(crypto.getRandomValues(new Uint32Array(2)).join('-')),buyIn:s.initial,beat:pokerClone(pokerBeat),snapshot:s,lastRecorded:0};
+      if(!saveGame(false)){cash+=s.initial;pokerSession=null;return null}return pokerSession.id;
+    },
+    commit(id,snapshot){
+      const s=pokerSnapshot(snapshot),old=pokerSession;
+      if(!old||old.id!==id||!s||s.initial!==old.buyIn||s.handNo<old.snapshot.handNo||s.handNo>old.snapshot.handNo+1)return false;
+      pokerSession={...old,snapshot:s};
+      if(!saveGame(false)){pokerSession=old;return false}
+      if(s.done&&s.result&&s.handNo>pokerSession.lastRecorded){
+        pokerSession.lastRecorded=s.handNo;
+        const result=s.result.winner===0?'win':s.result.winner===1?'loss':'draw';
+        storyRemember(storyRun(),old.beat,'mini-'+result);
+        window.marketLegacy?.pokerMoment('At Perrkey’s table, hand '+s.handNo+' ended in '+result+'; pot '+money(s.result.pot)+'.');
+        saveGame(false);
+      }
+      return true;
+    },
+    dialogue(id,line){
+      if(!pokerSession||pokerSession.id!==id||typeof line!=='string')return;
+      window.marketLegacy?.pokerMoment(line.slice(0,160));saveGame(false);
+    },
+    leave(id){
+      const old=pokerSession;if(!old||old.id!==id||!old.snapshot.done)return false;
+      const returned=old.snapshot.stack[0],net=returned-old.buyIn;
+      cash+=returned;pokerSession=null;
+      if(!saveGame(false)){cash-=returned;pokerSession=old;return false}
+      log('Perrkey’s table: '+(net>=0?'+':'−')+money(Math.abs(net))+' net game cash.','info');
+      window.marketLegacy?.pokerMoment('Left Perrkey’s card room with '+money(returned)+' chips; net '+(net>=0?'+':'−')+money(Math.abs(net))+'.');
+      if(net<0&&-net<=5000)window.marketStreetStory.grantRedemption('perrkey',-net,'side-game');
+      saveGame(false);pokerBeat=null;closePanel();renderAll();return true;
+    },
+    back(){if(pokerSession)return false;pokerBeat=null;closePanel();renderAll();return true;}
+  };
+  // Rico's approved five-pitch derby: reserve the existing $100 stake once,
+  // commit each paired score before the animation, and settle exactly once.
+  function validDerby(v){
+    return !!v&&validBeat(v.beat)&&v.beat.id==='rico'&&storyInt(v.week,1,diceWeek())&&typeof v.started==='boolean'&&typeof v.done==='boolean'&&Array.isArray(v.players)&&Array.isArray(v.rivals)&&v.players.length===v.rivals.length&&v.players.length<=5&&v.players.concat(v.rivals).every(n=>storyInt(n,0,500))&&v.done===(v.players.length===5)&&(!v.players.length||v.started);
+  }
+  function restoreDerby(v){return validDerby(v)?diceClone(v):null;}
+  function derbyOutcome(v){const a=Math.max(0,...v.players),b=Math.max(0,...v.rivals);return a>b?'win':b>a?'loss':'draw';}
+  function openRicoDerby(beat){
+    if(gameEnded||storyState?.pending||activeMini||pokerSession||diceTableSession||document.getElementById('startScreen')?.style.display!=='none')return false;
+    if(document.querySelector('.pusher-derby-overlay'))return true;
+    if(!ricoDerbySession){
+      if(!validBeat(beat)||beat.id!=='rico'||!window.marketStreetStory.miniAvailable('rico'))return false;
+      ricoDerbySession={beat:diceClone(beat),week:diceWeek(),started:false,done:false,players:[],rivals:[]};
+      if(!saveGame(false)){ricoDerbySession=null;return false;}
+    }
+    closePanel();const overlay=document.createElement('div');overlay.className='overlay pusher-derby-overlay';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Rico’s home run derby');
+    const frame=document.createElement('iframe');frame.title='Rico’s Home Run Derby';frame.src='./rico-derby-table.html?run=1';frame.allow='autoplay';overlay.append(frame);document.body.append(overlay);document.body.classList.add('modalOpen');return true;
+  }
+  window.marketRicoDerbyBridge={
+    open:openRicoDerby,
+    resume:()=>ricoDerbySession?diceClone(ricoDerbySession):null,
+    begin(){
+      const v=ricoDerbySession,stake=sideStakes.rico;if(!v||v.started||cash<stake||gameEnded||storyState?.pending||!document.querySelector('.pusher-derby-overlay')||!window.marketStreetStory.miniAvailable('rico'))return false;
+      const st=storyRun(),oldWeek=st.miniWeeks.rico||0;cash-=stake;st.miniWeeks.rico=diceWeek();ricoDerbySession={...v,started:true};
+      if(!saveGame(false)){cash+=stake;st.miniWeeks.rico=oldWeek;ricoDerbySession=v;return false;}return true;
+    },
+    record(index,player,rival){
+      const v=ricoDerbySession;if(!v||!v.started||v.done||!document.querySelector('.pusher-derby-overlay')||index!==v.players.length||!storyInt(player,0,500)||!storyInt(rival,0,500))return false;
+      const next={...v,players:[...v.players,player],rivals:[...v.rivals,rival]};next.done=next.players.length===5;
+      const stake=sideStakes.rico,outcome=next.done?derbyOutcome(next):null,payout=outcome==='win'?stake*2:outcome==='draw'?stake:0;
+      cash+=payout;ricoDerbySession=next;
+      if(!saveGame(false)){cash-=payout;ricoDerbySession=v;return false}
+      if(outcome){
+        storyRemember(storyRun(),v.beat,'mini-'+outcome);
+        log('Rico’s derby: '+outcome+' · '+Math.max(...next.players)+' ft vs '+Math.max(...next.rivals)+' ft · '+(payout?money(payout)+' returned':'stake lost'),outcome==='win'?'good':'info');
+        if(outcome==='loss')window.marketStreetStory.grantRedemption('rico',stake,'side-game');
+        saveGame(false);
+      }
+      return diceClone(next);
+    },
+    leave(){
+      const v=ricoDerbySession;if(!v||(v.started&&!v.done))return false;
+      ricoDerbySession=null;if(!saveGame(false)){ricoDerbySession=v;return false}
+      closePanel();renderAll();
+      if(v.done){
+        const outcome=derbyOutcome(v),you=Math.max(...v.players),rico=Math.max(...v.rivals);
+        const quote=outcome==='win'?'“You can swing. I’ll give you that.”':outcome==='loss'?'“Not tonight. Come back when you’re ready.”':'“Same distance. We’ll settle it another day.”';
+        showPanel('THE LAST SWING','Rico.png','<div class="game-comic-caption"><b>RICO “THE BAT” · '+city.toUpperCase()+' · DAY '+day+'</b><blockquote>'+quote+'</blockquote><p>Longest hit · You '+you+' ft · Rico '+rico+' ft.</p><p>'+(outcome==='win'?'+$100 game cash':outcome==='loss'?'−$100 game cash':'Tie · stake returned')+'</p></div>','<button onclick="closePanel();renderAll()">Keep moving</button>','Street Comic');
+        document.querySelector('.overlay')?.classList.add('character-game-cutscene');
+        if(outcome==='loss')window.offerRedemptionFor?.('rico');
+      }
+      return true;
     }
   };
   // Empire ownership is per-city. Older saves have an aggregate only; retain it
@@ -351,6 +614,7 @@
         crew.append(row);
       }
     }
+    if(ready){const poker=document.createElement('div');poker.className='empire-stock-row';const label=document.createElement('strong');label.textContent='PERRKEY’S TABLE · TEXAS HOLD’EM';poker.append(label);button(poker,cash>=250?'Sit with Perrkey':'Poker · $250 minimum',()=>window.marketPokerBridge.openRankTable(),!window.marketPokerBridge.available());crew.append(poker);}
     const buy=document.querySelector('#empire-buy-local');buy.disabled=local>=BLOCK_CAP||cash<BLOCK_PRICE;buy.onclick=()=>buyBlock();
   }
   buyBlock=function buyCityBlock(){
@@ -440,7 +704,7 @@
   window.marketWorldSnapshot=()=>JSON.parse(JSON.stringify(world()));
   window.openWorldDesk=showWorldDesk;
   const clearRunWithComic = clearSavedGame;
-  clearSavedGame = function () { streetRumor=null;lots={};lastSale=null;storyState=null;activeMini=null;activeRedemption=null;empireState=null;worldState=null; if(typeof travelInProgress!=='undefined')travelInProgress=null; lastDiceWeek = 0; dicePoint = 0; comicUnlocked = 0; comicLastUnlockDay = -99; return clearRunWithComic(); };
+  clearSavedGame = function () { window.marketLegacy?.reset();streetRumor=null;lots={};lastSale=null;storyState=null;pokerSession=null;pokerBeat=null;diceTableSession=null;ricoDerbySession=null;activeMini=null;activeRedemption=null;empireState=null;worldState=null; if(typeof travelInProgress!=='undefined')travelInProgress=null; lastDiceWeek = 0; dicePoint = 0; comicUnlocked = 0; comicLastUnlockDay = -99; return clearRunWithComic(); };
 
   const MARKET_MAN_ASSET = "market_man.png";
   let lastMarketManDay = -99;
@@ -624,11 +888,13 @@
         }
 
         const noise = (Math.random() - 0.5) * baseNoise;
-        const move = clampValue(state.momentum + meanReversion + noise + shock, -0.24, 0.24);
+        const tokenSwing=entry.fictionalContraband?(Math.random()-.5)*.60:0;
+        const move = clampValue(state.momentum + meanReversion + noise + shock + tokenSwing, entry.fictionalContraband?-.38:-.24,entry.fictionalContraband?.38:.24);
 
         state.last = state.price;
         const openingShock=macro.started?influence:0;
         state.price = Math.max(25, Math.round(state.price * (1 + move) * (1+openingShock)));
+        if(entry.fictionalContraband)state.price=clampValue(state.price,25,Math.round(anchor*5));
         state.history.push(state.price);
         if (state.history.length > 10) state.history.shift();
       });
@@ -740,7 +1006,7 @@
   let quick=true;
   let group=0, picked=0;
   const groups=[[0,1,2,3,4,5,6],[18,19,20,21,22,24],[7,8,9,10,11,12],[13,14,15,16,17,23]];
-  const cabItems=()=>items.flatMap((it,i)=>it.fictionalContraband&&it.name!=='Firearm Tokens'?[i]:[]);
+  const cabItems=()=>items.flatMap((it,i)=>it.fictionalContraband?[i]:[]);
   const picture=i=>`<span class="trade-art" aria-hidden="true" style="background-position:${i%5*25}% ${Math.floor(i/5)*25}%"></span>`;
   const marketPageSize=3;
   function cabFeedback(msg){
@@ -759,16 +1025,18 @@
   // Keep the live controls mounted across trades, including a second tap.
   function updateRide(head,market,item,qty,stats){
     head.querySelector('span').textContent=money(cash)+' cash';
+    const cake=market.querySelector('#cab-cake');if(cake&&!window.marketStreetStory?.miniAvailable('cake'))cake.remove();
     const chooser=market.querySelector('#cab-market');
     for(const option of chooser.options){
       const it=items[Number(option.value)];
       option.textContent=it.name+' · '+money(it.price)+' · Owned '+(inventory[it.name]||0);
     }
     chooser.value=String(picked);
-    market.querySelector('.trade-read').innerHTML=positionLine(item);
+    market.querySelector('.trade-read').innerHTML=quoteFacts(item)+'<span class="trade-cue">'+tradeCue(item)+'</span>';
+    const wallet=market.querySelector('.market-wallet');if(wallet)wallet.outerHTML=marketWallet();actionLabels(market,item);
     market.querySelector('#market-bulk').innerHTML=bulkRow(item);
     const info=market.querySelectorAll('.trade-line small');
-    info[0].textContent='Owned: '+qty+' · Risk '+stats.risk+'/5';
+    info[0].textContent='Price volatility '+stats.risk+'/5';
     const count=goodsCount(inventory),limit=effectiveCarryLimit();
     market.querySelector('#quick-buy').classList.toggle('unavailable',cash<item.price||count>=limit);
     market.querySelector('#quick-sell').classList.toggle('unavailable',qty===0);
@@ -792,9 +1060,10 @@
   }
   function quickBoard(head,market){
     if(cabTip&&(cabTip.day!==day||cabTip.city!==city))cabTip=null;
-    const owned=items.flatMap((it,i)=>inventory[it.name]?[i]:[]);
+    const owned=items.flatMap((it,i)=>inventory[it.name]&&!it.fictionalContraband?[i]:[]);
     const riding=cabTip&&!cabTip.hidden&&selectedGameView!=='game-inventory';
-    const list=riding?cabItems():groups[group]||owned;
+    if(!riding&&![0,1,4].includes(group))group=0;
+    const list=(riding?cabItems():groups[group]||owned).filter(i=>riding||!items[i]?.fictionalContraband);
     if(!list.includes(picked))picked=list[0]??-1;
     const active=document.activeElement;
     const focusID=active?.closest('#marketWrap')?active.id:'';
@@ -808,47 +1077,52 @@
       updateRide(head,market,item,qty,stats);
       return;
     }
-    head.innerHTML=riding?`<strong>Drug Market</strong><span>${money(cash)} cash</span>`:`<strong>Black Market</strong><button id="to-pages">Page view</button>`;
+    head.innerHTML=riding?`<strong>Cab Market</strong><span>${money(cash)} cash</span>`:`<strong>Market · ${city}</strong><button id="to-pages">Full charts</button>`;
     if(!riding)head.querySelector('button').onclick=()=>{quick=false;marketFilter='all';marketPage=Math.max(0,Math.floor(picked/3));renderMarket();document.querySelector('#to-quick').focus({preventScroll:true})};
-    market.innerHTML=`<div class="trade-groups" aria-label="Item groups" role="group">${['Goods','Gear','Tokens 1','Tokens 2','Owned'].map((title,i)=>`<button id="group-${i}" aria-pressed="${group===i}">${title}</button>`).join('')}</div>
+    market.innerHTML=`<div class="trade-groups" aria-label="Item groups" role="group">${[[0,'Goods'],[1,'Gear'],[4,'My items']].map(([i,title])=>`<button id="group-${i}" data-group-index="${i}" aria-pressed="${group===i}">${title}</button>`).join('')}</div>
+      ${!riding?`<label class="market-picker-label">CHOOSE AN ITEM <select id="market-choice" aria-label="Choose a market item">${list.map(i=>`<option value="${i}" ${i===picked?'selected':''}>${items[i].name} · ${money(items[i].price)}</option>`).join('')}</select></label>`:''}
       <div class="trade-grid">${list.map(i=>`<button id="pick-${i}" aria-pressed="${i===picked}">${picture(i)}<span>${items[i].name}</span><b>${money(items[i].price)}</b>${priceTrace(items[i],true)}</button>`).join('')}</div>
       ${item?`<section class="trade-ticket">
-        <div class="trade-line" aria-live="polite"><button id="inspect-item" aria-label="Enlarge ${item.name} picture">${picture(picked)}</button><div><strong>${item.name}</strong><small>Owned: ${qty} · Risk ${stats.risk}/5</small></div><div><strong>${money(item.price)}</strong><small>${signedPercent(stats.dayPct)} today</small></div></div>
-        ${streetRead(item,riding)}
-        ${marketOutlook(item,stats)}
-        <div class="trade-read" aria-live="polite">${positionLine(item)}<span>${tradeCue(item)}</span></div>
+        ${marketWallet()}
+        <div class="trade-line" aria-live="polite"><button id="inspect-item" aria-label="Enlarge ${item.name} picture">${picture(picked)}</button><div><strong>${item.name}</strong><small>Price swings ${stats.risk}/5</small></div><div><small>TODAY · EACH</small><strong>${money(item.price)}</strong><small class="${stats.dayPct>0?'up':stats.dayPct<0?'down':'flat'}">${dailyDirection(item)}</small></div></div>
+        ${riding?'<div class="quote-check">'+(highHeatToken(item)?'HIGH STREET RISK':'STREET RISK')+' · Trading can raise Heat</div>':''}
+        <div class="trade-read" aria-live="polite">${quoteFacts(item)}<span class="trade-cue">${tradeCue(item)}</span></div>
         <div class="trade-pair"><button class="btnGold" id="quick-buy" ${cash<item.price||goodsCount(inventory)>=effectiveCarryLimit()?'disabled':''}>Buy 1</button><button id="quick-sell" ${qty?'':'disabled'}>Sell 1</button></div>
         <div id="market-bulk">${bulkRow(item)}</div>
-        <div class="trade-hint">${goodsCount(inventory)>=effectiveCarryLimit()?'Bag full · sell or store items':cash<item.price?'Not enough cash':'Carrying '+goodsCount(inventory)+' / '+effectiveCarryLimit()}</div>
-        <details><summary>Daily prices</summary><div class="daily-quotes">${item.history.slice(-10).map(v=>money(v)).join(" → ")}</div></details>
+        <div class="trade-hint">${goodsCount(inventory)>=effectiveCarryLimit()?'Bag full · sell or store items':cash<item.price?'Not enough cash':''}</div>
+        <details class="market-detail"><summary>PRICE HISTORY &amp; ESTIMATE</summary>${streetRead(item,riding)}${marketOutlook(item,stats)}<small>Estimate, not a guarantee. Prices change after Stay or travel.</small><div class="daily-quotes">${item.history.slice(-10).map(v=>money(v)).join(" → ")}</div></details>
       </section>`:'<p class="market-empty">Nothing owned yet. Tap Goods to find your first trade.</p>'}
       ${news?'<button class="world-market-alert" id="quick-news"></button>':''}`;
     if(!riding&&item){
-      market.querySelector('.trade-hint').remove();
+      const hint=market.querySelector('.trade-hint');if(!hint.textContent.trim())hint.hidden=true;
       const grid=market.querySelector('.trade-grid');
       grid.before(market.querySelector('.trade-ticket'));
     }
+    if(!riding){const chooser=market.querySelector('#market-choice');if(chooser)chooser.onchange=()=>{picked=Number(chooser.value);renderMarket();revealCabTrade();};}
     if(riding){
       market.querySelector('.trade-groups').remove();
       const tip=document.createElement('aside');
       tip.className='cab-tip';tip.dataset.ride=rideKey;
       tip.setAttribute('aria-label','Cab ride in '+city);
       tip.innerHTML=`<figure class="cab-frame">
-          <img src="cab-ride.webp" alt="From the back seat, the cabbie watches you in the rearview mirror as the sun sets over traffic.">
-          <figcaption>${city} · Day ${day}</figcaption><span>$5 paid</span>
+          <img src="${day%2===0?'extra-scenes/cab-interior.webp':'cab-ride.webp'}" alt="From the back seat, the cabbie watches the street in the rearview mirror.">
+          <figcaption>${city} · Day ${day}</figcaption><span>$5 paid</span><button type="button" id="cab-sound-toggle" aria-pressed="true">SOUND ON</button>
         </figure>
         <blockquote><b>Driver</b> “${cabLine()}”</blockquote>
-        <div><button id="cab-pick">Driver’s pick</button><button id="cab-storage">Storage</button><button id="cab-dismiss">Exit cab</button></div>`;
+        <div class="cab-destination-buttons"><button id="cab-pick">Driver’s pick</button><button id="cab-storage">Storage</button><button id="cab-atm">ATM</button><button id="cab-airport">Airport</button><button id="cab-dismiss">Exit cab</button></div>`;
+      if(((storyRun().seed ^ Math.imul(day,2654435761) ^ Math.imul(cities.indexOf(city)+1,1597334677))>>>0)%5===0 && window.marketStreetStory?.miniAvailable('cake')){
+        const c=document.createElement('button');c.id='cab-cake';c.className='btnGold';c.textContent='Cake Jaw’s at the arcade';c.onclick=()=>{showPanel('Cake Jaw Jesse',ASSETS.cake,'Jesse leans against the doorway. “Got a machine in the back. Think you can beat my score?”','<button onclick="closePanel();renderAll()">Back to cab</button>','Arcade stop')};tip.querySelector('.cab-destination-buttons').append(c);
+      }
       market.prepend(tip);
       const chooser=document.createElement('select');
-      chooser.id='cab-market';chooser.setAttribute('aria-label','Choose a drug market item');
+      chooser.id='cab-market';chooser.setAttribute('aria-label','Choose a fictional street token');
       for(const i of list){
         const it=items[i];
         chooser.add(new Option(it.name+' · '+money(it.price)+' · Owned '+(inventory[it.name]||0),String(i),false,i===picked));
       }
       chooser.onchange=()=>{picked=Number(chooser.value);renderMarket();revealCabTrade()};
       const label=document.createElement('label');label.className='cab-market-label';
-      label.textContent='Drug Market';label.append(chooser);
+      label.textContent='Street tokens';label.append(chooser);
       market.querySelector('.trade-ticket').prepend(label);
       tip.querySelector('figcaption').textContent=city+' · Day '+day;
       tip.querySelector('#cab-pick').onclick=()=>{
@@ -859,14 +1133,17 @@
         chart.open=true;revealCabTrade();
       };
       tip.querySelector('#cab-storage').onclick=()=>openStorage(true);
+      tip.querySelector('#cab-atm').onclick=()=>showATM();
+      tip.querySelector('#cab-airport').onclick=()=>showTravel();
       tip.querySelector('#cab-dismiss').onclick=()=>{cabTip.hidden=true;renderMarket();jumpToGamePart('marketWrap');saveGame(false)};
     }
 
     if(news){const alert=market.querySelector('#quick-news');alert.textContent=news.headline;alert.onclick=showWorldDesk}
     const focus=id=>document.getElementById(id)?.focus({preventScroll:true});
-    market.querySelectorAll('.trade-groups button').forEach((b,i)=>b.onclick=()=>{group=i;renderMarket();focus(b.id)});
+    market.querySelectorAll('.trade-groups button').forEach(b=>b.onclick=()=>{group=Number(b.dataset.groupIndex);renderMarket();focus(b.id)});
     for(const i of list)document.getElementById('pick-'+i).onclick=()=>{picked=i;renderMarket();if(!riding)focus('pick-'+i);revealCabTrade()};
     if(item){
+      actionLabels(market,item);
       document.getElementById('inspect-item').onclick=()=>{
         const modal=document.createElement('dialog');
         modal.className='product-view';
@@ -934,7 +1211,7 @@
   }
   window.marketJump=jumpToGamePart;
   function marketMatches(item){
-    return marketFilter==='all'||marketFilter==='owned'&&(inventory[item.name]||0)>0||marketFilter==='goods'&&!item.fictionalContraband||marketFilter==='tokens'&&item.fictionalContraband;
+    return !item.fictionalContraband&&(marketFilter==='all'||marketFilter==='goods'||marketFilter==='owned'&&(inventory[item.name]||0)>0);
   }
   function drawMarketPager(host,matched){
     const total=Math.max(1,Math.ceil(matched.length/marketPageSize));
@@ -946,6 +1223,7 @@
   }
   renderMarket = function rebuiltRenderMarket() {
     syncCurrentMarket();
+    window.RunMoment?.refresh({city,day,art:currentCityArtwork(city),cab:!!(quick&&cabTip&&!cabTip.hidden&&cabTip.city===city&&cabTip.day===day&&selectedGameView!=='game-inventory')});
     const matched=items.filter(marketMatches);marketPage=Math.min(marketPage,Math.max(0,Math.ceil(matched.length/marketPageSize)-1));
     const marketHead = document.querySelector(".marketHead");
     const marketElement = document.getElementById("market");
@@ -963,6 +1241,7 @@
           const check=document.createElement('button');
           check.type='button';check.id='check-rumor';check.textContent='Check price';
           check.onclick=()=>{
+            if(items[index]?.fictionalContraband){window.hailCab();return;}
             quick=true;picked=index;group=groups.findIndex(g=>g.includes(index));
             renderMarket();revealCabTrade();
           };
@@ -985,7 +1264,7 @@
           <span class="cityChip">${city}</span>
           <button id="to-quick" class="hubButton">Picture view</button>
         </div>
-        <div class="market-tools"><label for="market-filter">Show</label><select id="market-filter" aria-label="Filter market items"><option value="all">All items</option><option value="owned">My inventory</option><option value="goods">Merchandise</option><option value="tokens">Street tokens</option></select><button type="button" id="market-compact" aria-pressed="${compactMarket}">${compactMarket?'Show charts':'Hide charts'}</button></div>
+        <div class="market-tools"><label for="market-filter">Show</label><select id="market-filter" aria-label="Filter market items"><option value="all">All items</option><option value="owned">My inventory</option><option value="goods">Merchandise</option></select><button type="button" id="market-compact" aria-pressed="${compactMarket}">${compactMarket?'Show charts':'Hide charts'}</button></div>
         <div class="market-page-tools"><label for="market-find">Find item</label><select id="market-find" aria-label="Jump to a market item"><option value="">Choose an item</option></select><div class="market-pager" id="market-pager-top"></div></div>
         <details class="market-guide"><summary>How to read the market</summary><p>Price is today's quote. The chart moves from oldest to newest. Low and high show the past 10 game days. Risk 1–5 measures price swings. Buy adds one item; Sell removes one you own. Changing days changes game prices.</p></details>`;
       marketHead.querySelector('#to-quick').onclick=()=>{
@@ -1024,11 +1303,12 @@
                 <div class="dayChange ${changeClass}">${signedPercent(analytics.dayPct)} today</div>
               </div>
             </div>
+            ${quoteFacts(item)}
             ${marketOutlook(item,analytics)}
             ${compactMarket?'<details class="individual-chart"><summary>Price chart</summary>'+spark(item)+'</details>':spark(item)}
             <div class="buttons">
-              <button class="btnGold" onclick="buyItem(${index})" aria-label="Buy one ${item.name}">Buy</button>
-              <button onclick="sellItem(${index})" aria-label="Sell one ${item.name}">Sell</button>
+              <button class="btnGold" onclick="buyItem(${index})" aria-label="Buy one ${item.name}">Buy · ${money(item.price)}</button>
+              <button onclick="sellItem(${index})" aria-label="Sell one ${item.name}">Sell · ${money(item.price)}</button>
             </div>
           </article>`;
       })
@@ -1069,8 +1349,8 @@
     }
     const nextDay=document.querySelector('#stay-here small');
     if(nextDay)nextDay.textContent=city+' · +1 day';
-    const localStorageLabel=document.querySelector('#travel-anywhere small');
-    if(localStorageLabel)localStorageLabel.textContent=city+' storage';
+    const travelLabel=document.querySelector('#travel-anywhere small');
+    if(travelLabel)travelLabel.textContent='Cab or plane';
     const cab=document.getElementById('cab-action');
     if(cab)cab.textContent=cabTip?.day===day&&cabTip.city===city?'CAB TIP · PAID':'CAB · $5';
     const summary=document.getElementById('run-stats');
@@ -1144,7 +1424,7 @@
   }
   generateIntel = function rebuiltIntel() {
     if(streetRumor?.day===day)return;
-    const candidates=catalog.map(entry=>{
+    const candidates=catalog.filter(entry=>!entry.fictionalContraband).map(entry=>{
       const state=marketLedger[city][entry.name],prior=average(state.history.slice(0,-1));
       return {entry,relative:state.price-prior};
     }).filter(r=>Math.abs(r.relative)>=1);
@@ -1168,6 +1448,8 @@
     if (gameEnded) return;
     clickSound();
     const item = items[index];
+    if(!item)return;
+    if(item.fictionalContraband&&!tokenTradeAllowed()){log('Street tokens are available in the cab only.','warn');return;}
     carrying = goodsCount(inventory);
     if (carrying+units > effectiveCarryLimit()) {
       log(
@@ -1178,8 +1460,10 @@
       );
       return;
     }
+    let moment=null;
     if (cash >= item.price*units) {
       cash -= item.price*units;
+      moment={type:"buy",name:item.name,units,amount:item.price*units,cash,cab:!!item.fictionalContraband};
       lastSale=null;
       recordPurchase(item.name,units,item.price);
       inventory[item.name] = (inventory[item.name] || 0) + units;
@@ -1189,12 +1473,16 @@
       log("Not enough cash.", "bad");
     }
     renderAll();
+    if(moment)window.RunMoment?.trade(moment);
   };
 
   sellItem = function rebuiltSellItem(index,units=1) {
     if (gameEnded) return;
     clickSound();
     const item = items[index];
+    if(!item)return;
+    if(item.fictionalContraband&&!tokenTradeAllowed()){log('Street tokens are available in the cab only.','warn');return;}
+    let moment=null;
     if (Number.isSafeInteger(units)&&units>0&&(inventory[item.name]||0)>=units) {
       const lot=knownLot(item.name);
       inventory[item.name] -= units;
@@ -1202,12 +1490,16 @@
       lastSale={day,city,name:item.name,left:inventory[item.name],text:'Sold '+units+' for '+money(units*item.price)+(lot?' · '+spread((item.price-lot.average)*units):'')};
       if (inventory[item.name] === 0) delete inventory[item.name];
       cash += item.price*units;
+      moment={type:"sell",name:item.name,units,amount:item.price*units,cash,cab:!!item.fictionalContraband,net:lot?spread((item.price-lot.average)*units):""};
+      const pressure=tokenHeat(item,units);
+      if(pressure){const before=heat;heat=Math.min(Math.max(130,heat),heat+pressure);log('Street pressure: Heat +'+(heat-before)+'.','warn');}
       cashSound();
       log(item.name+' · '+lastSale.text, "good");
     } else {
       log(`No ${item.name}.`, "bad");
     }
     renderAll();
+    if(moment)window.RunMoment?.trade(moment);
   };
 
   agePressure = function rebuiltAgePressure() {
@@ -1230,6 +1522,10 @@
     if (lastDonnieWeek === previousDonnieWeek) maybeEvent(chance);
   }
 
+  window.marketLegacyAdvanceDay=function(){
+    if(gameEnded||window.marketStreetStory?.pending())return;
+    day+=1;heat=Math.max(0,heat-3);refreshPrices();settleEmpireDay();renderAll();
+  };
   stay = function rebuiltStay() {
     if (gameEnded) return;
     clickSound();
@@ -1254,7 +1550,7 @@
     return `${choice.entry.name} ${Math.abs(choice.delta).toFixed(0)}% ${choice.delta < 0 ? "below" : "above"} network`;
   }
 
-  showTravel = function rebuiltTravelMenu() {
+  showTravel = function rebuiltTravelMenu(includeCab=false) {
     if (gameEnded) return;
     clickSound();
     const choices = cities
@@ -1266,13 +1562,17 @@
           </button>`,
       )
       .join("");
+    const existing=cabTip?.day===day&&cabTip.city===city;
+    const fare=existing||beta.used.includes('2222')&&day<=beta.freeUntil?0:5;
+    const cab=includeCab===true?`<button type="button" id="travel-cab" class="travelChoice btnGold" ${cash<fare?'disabled':''}><strong>CAB · ${existing?'RIDE ALREADY PAID':fare?money(fare):'FREE'}</strong><small>Local ride · Same city · No day passes</small></button><h3 class="travel-choices-label">PLANE · OTHER CITIES</h3>`:'';
     showPanel(
-      "PLANE · CHOOSE A CITY",
-      "",
-      `<div class="conditionExplainer">Choose a flight to another city. Flying advances one day and adds a little heat. Check the city board before moving.</div><div class="travelGrid">${choices}</div>`,
+      includeCab===true?"TRAVEL · CHOOSE A CITY OR CAB":"PLANE · CHOOSE A CITY",
+      includeCab===true?currentCityArtwork(city):"extra-scenes/airport-terminal.webp",
+      `${cab?`<div class="travelCabChoice">${cab}</div>`:""}<div class="conditionExplainer">Choose a flight to another city. Flying advances one day and adds a little heat. Check the city board before moving.</div><div class="travelGrid">${choices}</div>`,
       `<button onclick="showPriceHub()">Open City Price Board</button><button onclick="closePanel()">Cancel</button>`,
       "Choose Your Route",
     );
+    const cabButton=document.getElementById('travel-cab');if(cabButton)cabButton.onclick=()=>{closePanel();hailCab();};
   };
 
   // Three interactive frames, with a single transaction when the plane lands.
@@ -1288,18 +1588,23 @@
     const departure=[
       "The city is still awake when you head for the terminal.",
       "A last look at the block. Tomorrow belongs to another city.",
-      "The streetlights slide past. A new chapter waits beyond the gate."
+      "The streetlights slide past. A new chapter waits beyond the gate.",
+      "A late-night departure. The terminal lights disappear into the dark.",
+      "Rain streaks the glass as the engines turn toward the runway.",
+      "The first light of morning follows you to the gate."
     ][trip.variant];
     const previous=window.marketStreetStory.history().filter(b=>b.outcome!=='met').at(-1);
     const bridge=previous?.outcome==='win'?'Your last victory travels with you.':previous?.outcome==='loss'?'Leave the last setback behind.':'The next market is already moving.';
-    showPanel("FLIGHT OUT OF "+oldCity.toUpperCase(),cityBg[oldCity],
+    showPanel("FLIGHT OUT OF "+oldCity.toUpperCase(),trip.variant===0?cityBg[oldCity]:"extra-scenes/airport-terminal.webp",
       '<div class="travel-story-caption">YOUR STORY · CHAPTER '+trip.chapter+' · DEPARTURE</div><p>'+departure+' '+bridge+'</p><div class="travel-boarding"><span>'+oldCity+'</span><strong>FLIGHT TO</strong><span>'+next+'</span></div>',
       '<button class="btnGold" id="story-board-flight">Board flight</button><button id="story-cancel-flight">Cancel</button>',"Flight");
     const cancel=document.querySelector('#story-cancel-flight');cancel.onclick=()=>{travelInProgress=null;closePanel();renderAll()};
     document.querySelector('#story-board-flight').onclick=()=>{
       if(travelInProgress!==trip)return;
-      showPanel("IN FLIGHT","plane_depart.webp",
-       '<div class="travel-story-caption">CHAPTER '+trip.chapter+' · IN THE AIR</div><p>Above the city lights, the route looks simple. The decisions waiting on the ground are not.</p><div class="travel-boarding airborne"><span>'+oldCity+'</span><strong>✈</strong><span>'+next+'</span></div>',
+      const flightArt=["plane_depart.webp","extra-scenes/plane-dawn.webp","extra-scenes/plane-landing.webp","extra-scenes/plane-night-new.webp","extra-scenes/plane-rain.webp","extra-scenes/plane-sunrise-new.webp"][trip.variant]||"plane_depart.webp";
+      const flightLine=["Above the city lights, the route looks simple. The decisions waiting on the ground are not.","Morning creeps over the wing. A fresh market waits below.","The lights are coming into focus. You are almost on the ground.","The city below is a web of amber and neon. Tomorrow's chapter is waiting.","Rain trails across the window. The rumble settles as the plane climbs.","The clouds turn gold as the new city waits on the horizon."][trip.variant];
+      showPanel(trip.variant===2?"APPROACHING "+next.toUpperCase():"IN FLIGHT",flightArt,
+       '<div class="travel-story-caption">CHAPTER '+trip.chapter+' · IN THE AIR</div><p>'+flightLine+'</p><div class="travel-boarding airborne"><span>'+oldCity+'</span><strong>✈</strong><span>'+next+'</span></div>',
        '<button class="btnGold" id="story-land-flight">Land in '+next+'</button>',"Flight Cutscene");
       document.querySelector('#story-land-flight').onclick=()=>{
         if(travelInProgress!==trip)return;travelInProgress=null;
@@ -1307,9 +1612,9 @@
         window.marketStreetStory.completeTravel(trip);settleEmpireDay();
         log('Flew from '+oldCity+' to '+city+'.','info');renderAll();
         if(gameEnded)return;
-        showPanel("ARRIVED IN "+city.toUpperCase(),cityBg[city],
+        showPanel("ARRIVED IN "+city.toUpperCase(),trip.variant===2?"extra-scenes/airport-arrival.webp":currentCityArtwork(city),
           '<div class="travel-story-caption">CHAPTER '+trip.chapter+' · ARRIVAL</div><p>New streets. Different faces. '+strongestCityEdge(city)+'.</p>',
-          `<button class="btnGold" id="cab-arrival" onclick="hailCab(true)" ${cash<5?'disabled':''}>Cab · $5 · Drug Market</button><button onclick="finishTravelArrival()">Walk · Free</button>`+'<button onclick="showPriceHub()">Check Price Board</button><button class="btnGold" onclick="window.openMarketMagazine?.()">Market Times · $10</button>',"Arrival Cutscene");
+          `<button class="btnGold" id="cab-arrival" onclick="hailCab(true)" ${cash<5?'disabled':''}>Cab · $5 · Street tokens</button><button onclick="finishTravelArrival()">Walk · Free</button>`+'<button onclick="showPriceHub()">Check Price Board</button><button class="btnGold" onclick="window.openMarketMagazine?.()">Market Times · $10</button>',"Arrival Cutscene");
       };
     };
   };
@@ -1328,12 +1633,13 @@
   }
   function openStorage(fromCab=false){
     const stored=goodsCount(storage[city]||{}),held=goodsCount(inventory);
-    showPanel(city+' Storage',storageBg[city],
+    showPanel(city+' Storage','extra-scenes/storage-exterior.webp',
       `Carrying ${held} · In storage ${stored} / ${storageLimit()}<p>${!held&&!stored?'No items to store or retrieve.':held>=effectiveCarryLimit()?'Bag full. Store items before retrieving.':'Local storage is free. No day passes.'}</p>`,
       `<button onclick="storeGoods()" ${held?'':'disabled'}>Store all (${held})</button>
        <button onclick="takeGoods()" ${stored&&held<effectiveCarryLimit()?'':'disabled'}>Retrieve items</button>
-       ${beta.allStorage?'<button onclick="showStorageNetwork()">Storage network</button>':''}<button class="btnGold" onclick="closePanel()">${fromCab?'Back to Drug Market':'Back'}</button>`,fromCab?'Cab stop':'Local storage');
+       ${beta.allStorage?'<button onclick="showStorageNetwork()">Storage network</button>':''}<button class="btnGold" onclick="closePanel()">${fromCab?'Back to cab':'Back'}</button>`,fromCab?'Cab stop':'Local storage');
   }
+  window.openLocalStorage=function(){if(!gameEnded&&!travelInProgress&&!window.marketStreetStory?.pending()&&!document.querySelector('.overlay,.sf-overlay,dialog[open]'))openStorage();};
   window.hailCab=function(fromArrival=false){
     if(gameEnded||travelInProgress||window.marketStreetStory?.pending())return;
     if(fromArrival&&!document.getElementById('cab-arrival'))return;
@@ -1355,7 +1661,7 @@
     const high=item.price>=average(item.history.slice(-10));
     const call=Math.random()<.7?high:!high;
     cabTip={city,day,index:items.indexOf(item),high:call};
-    cash-=fare;
+    cash-=fare;heat=Math.min(Math.max(130,heat),heat+4);
     log('Cab fare −$'+fare+' · '+city+'. Driver: '+cabLine(),'info');
     chooseCabItem();
     jumpToGamePart('marketWrap');
@@ -1926,15 +2232,19 @@
       lastEventRollDay,
       lastDiceWeek,
       dicePoint,
+      ...(diceTableSession?{diceTableSession}:{}),
+      ...(ricoDerbySession?{ricoDerbySession}:{}),
       comicUnlocked,
       comicLastUnlockDay,
       ...(storyState?{streetStory:storyState}:{}),
+      ...(window.marketLegacy?{legacyLife:window.marketLegacy.saveState()}:{}),
       lastMarketManDay,
       nextMarketManDay,
       marketManPendingTip,
       marketManRouteLock,
       marketLedger,
       ...(streetRumor?{streetRumor}:{}),
+      ...(pokerSession?{pokerSession}:{}),
     };
 
     try {localStorage.setItem(SAVE_KEY,JSON.stringify(save));document.getElementById('autoSaveWarning')?.remove();if(manual)log("Game saved.","good");return true;}catch{
@@ -1952,12 +2262,13 @@
       bank = Number(save.bank ?? bank);
       day = Number(save.day ?? day);
       beta={...freshBeta(),...(save.beta||{})};
+      beta.gamePin=typeof beta.gamePin==='string'&&/^\d{4}$/.test(beta.gamePin)?beta.gamePin:'';
       beta.used=Array.isArray(beta.used)?[...new Set(beta.used.filter(k=>typeof k==='string'&&Object.hasOwn(codes,k)))]:[];
       beta.luckUntil=beta.used.includes('4289')&&Number.isSafeInteger(beta.luckUntil)&&beta.luckUntil>=0&&beta.luckUntil<=day+30?beta.luckUntil:0;
       applyRetro();
       city = cities.includes(save.city) ? save.city : city;
       const ride=save.cabTip;
-      cabTip=ride?.day===day&&ride.city===city&&Number.isInteger(ride.index)&&items[ride.index]&&typeof ride.high==='boolean'
+      cabTip=ride?.day===day&&ride.city===city&&Number.isInteger(ride.index)&&items[ride.index]?.fictionalContraband&&typeof ride.high==='boolean'
         ?{day,city,index:ride.index,high:ride.high,hidden:true}:null;
       health = clampValue(Number(save.health ?? health), 0, 100);
       heat = Math.max(0, Number(save.heat ?? heat));
@@ -1984,9 +2295,10 @@
       lastEventRollDay = Number(save.lastEventRollDay ?? -99);
       lastDiceWeek = Number.isSafeInteger(save.lastDiceWeek) && save.lastDiceWeek >= 0 ? save.lastDiceWeek : 0;
       dicePoint = [4,5,6,8,9,10].includes(save.dicePoint) ? save.dicePoint : 0;
+      diceTableSession=restoreDiceTable(save.diceTableSession);
       comicUnlocked = Number.isSafeInteger(save.comicUnlocked) && save.comicUnlocked >= 0 ? save.comicUnlocked : 0;
       comicLastUnlockDay = Number.isSafeInteger(save.comicLastUnlockDay) ? save.comicLastUnlockDay : -99;
-      storyState=sanitizeStory(save.streetStory);activeMini=null;activeRedemption=null;
+      storyState=sanitizeStory(save.streetStory);ricoDerbySession=restoreDerby(save.ricoDerbySession);pokerSession=restorePoker(save.pokerSession);pokerBeat=pokerSession?.beat||null;activeMini=null;activeRedemption=null;window.marketLegacy?.restoreState(save.legacyLife);
       lastMarketManDay = Number(save.lastMarketManDay ?? -99);
       nextMarketManDay = Number(save.nextMarketManDay ?? day + rand(6, 10));
       marketManPendingTip = save.marketManPendingTip || null;
@@ -2026,11 +2338,13 @@
     closePanel();
     const overlay = document.createElement("div");
     overlay.className = "overlay";
+    if(img&&["Flight","Flight Cutscene","Arrival Cutscene","Choose Your Route","Stash House","Cab stop","Local storage"].includes(tag))overlay.classList.add("world-scene-motion");
     overlay.setAttribute("role", "dialog");
     overlay.setAttribute("aria-modal", "true");
     overlay.setAttribute("aria-label", title);
     overlay.innerHTML = `<div class="comic"><div class="comicTag">${tag}</div>${img ? `<img src="${img}" alt="" onerror="this.classList.add('broken')">` : ""}<div class="comicTitle">${title}</div><div class="comicText">${text}</div><div>${buttons}</div></div>`;
     document.body.appendChild(overlay);
+    if(tag==="Stash House"&&title.endsWith(" Storage")){const image=overlay.querySelector(".comic img");if(image)image.src="extra-scenes/storage-interior.webp";}
     betaCutscene(overlay,title,tag);
     document.body.classList.add("modalOpen");
     document.body.style.animation = "shake .2s";
@@ -2174,13 +2488,13 @@
     bar.innerHTML=`<div class="route-row">
       <button type="button" id="stay-here"><strong>STAY</strong><small>Next day</small></button>
       <button type="button" id="hideout" hidden aria-haspopup="dialog"><strong>HIDEOUT</strong><small>−25 heat</small></button>
-      <button type="button" id="travel-anywhere" aria-haspopup="dialog"><strong>TRAVEL</strong><small>Local storage</small></button>
+      <button type="button" id="travel-anywhere" aria-haspopup="dialog"><strong>TRAVEL</strong><small>Cab or plane</small></button>
     </div><output id="hide-result" hidden role="status"></output>`;
     game.append(bar);
     const blocked=()=>gameEnded||travelInProgress||window.marketStreetStory?.pending()||
       document.getElementById('startScreen').style.display!=='none'||document.querySelector('.overlay,.sf-overlay,dialog[open]');
     bar.querySelector('#hideout').onclick=()=>{if(!blocked())openHideout()};
-    bar.querySelector('#travel-anywhere').onclick=()=>{if(!blocked())openStorage()};
+    bar.querySelector('#travel-anywhere').onclick=()=>{if(!blocked())showTravel(true)};
     bar.querySelector('#stay-here').onclick=event=>{
       if(blocked()||event.detail>1)return;
       stay();
@@ -2257,12 +2571,13 @@
     const names=[
       ['stay()','day','STAY','Next day · Same city'],
       ['showTravel()','day','PLANE','Change cities · 1 day'],
-      ['cab-action','day','CAB · $5','Drug Market · Tip & storage'],
+      ['cab-action','day','CAB · $5','Street tokens · local destinations'],
       ['hospital()','day','RECOVER','Restore condition'],
       ['atmBtn','money','ATM','Deposit, withdraw or enter PIN'],
       ['codeNote','read','HANDWRITTEN NOTE','Earned story document'],
       ['deposit()','money','BANK CASH','Move cash into bank'],
       ['withdraw()','money','WITHDRAW CASH','Move bank funds to cash'],
+      ['storage-action','money','STORAGE','Open local storage · free'],
       ['storeGoods()','money','STORE ITEMS','Put carried items in storage'],
       ['takeGoods()','money','RETRIEVE ITEMS','Take local stored items'],
       ['buyBlock()','empire','BUY A BLOCK','Property · game cash'],
@@ -2302,7 +2617,7 @@
       if (text.includes("THE MARKET")) {
         rule.innerHTML = `<b>THE MARKET</b><br>Every graph, trend label, price change, and Risk 1–5 score comes from the same live price history. Rising means the recent line is consistently climbing. Mixed swings show Choppy or Volatile instead of pretending to be Stable.`;
       } else if (text.includes("STAY / TRAVEL")) {
-        rule.innerHTML = `<b>STAY / TRAVEL</b><br>STAY advances one day. At 55 heat, HIDEOUT appears. Play Higher or Lower or Match Pairs for free. Finish the night to advance one day and lose 25 heat. Prices still move. TRAVEL opens storage in your current city for free, without advancing time. Under Actions, choose Plane to fly to another city or Cab for a local ride.`;
+        rule.innerHTML = `<b>STAY / TRAVEL</b><br>STAY advances one day. At 55 heat, HIDEOUT appears. Play Higher or Lower or Match Pairs for free. Finish the night to advance one day and lose 25 heat. Prices still move. TRAVEL offers a cab ride in your current city or a flight to another city. A flight advances one day; a cab does not. Actions → Money & Inventory → Storage opens local storage for free without advancing time. Use Actions → Cab for local destinations. Street tokens are cab-only and their simulated prices and Heat are volatile.`;
       } else if (text.includes("HEALTH / HOSPITAL")) {
         rule.innerHTML = `<b>CONDITION / RECOVERY</b><br>Condition drops only when something actually hurts you—fights, robberies, chases, and bad encounters. Low condition reduces carrying capacity. Lay low for free, use a clinic, or pay for a full hospital recovery.`;
       } else if (text.includes("THE STREETS")) {
@@ -2379,8 +2694,8 @@
 
       if(save.empire!==undefined){
         const e=save.empire;
-        if(!record(e)||!record(e.cityBlocks)||!cities.every(p=>count(e.cityBlocks[p])&&e.cityBlocks[p]<=5)||Object.keys(e.cityBlocks).some(p=>!cities.includes(p))||!count(e.legacy)||e.legacy+Object.values(e.cityBlocks).reduce((a,b)=>a+b,0)!==save.blocksOwned||
-          !count(e.lastIncomeDay)||e.lastIncomeDay<1||e.lastIncomeDay>save.day||!record(e.stock)||!cities.every(p=>goods(e.stock[p]))||Object.keys(e.stock).some(p=>!cities.includes(p))||
+        if(!record(e)||!record(e.cityBlocks)||!cities.every(p=>(expansionCities.has(p)&&e.cityBlocks[p]===undefined)||(count(e.cityBlocks[p])&&e.cityBlocks[p]<=5))||Object.keys(e.cityBlocks).some(p=>!cities.includes(p))||!count(e.legacy)||e.legacy+Object.values(e.cityBlocks).reduce((a,b)=>a+b,0)!==save.blocksOwned||
+          !count(e.lastIncomeDay)||e.lastIncomeDay<1||e.lastIncomeDay>save.day||!record(e.stock)||!cities.every(p=>(expansionCities.has(p)&&e.stock[p]===undefined)||goods(e.stock[p]))||Object.keys(e.stock).some(p=>!cities.includes(p))||
           Object.values(e.stock).some(items=>items['Million Dollar Mixtape']>0)||!['blockTotal','crewTotal','crewUnits','lastBlockIncome','lastCrewIncome'].every(k=>count(e[k])))return false;
       }
 
@@ -2390,13 +2705,13 @@
       if (save.comicLastUnlockDay !== undefined && !Number.isSafeInteger(save.comicLastUnlockDay)) return false;
       if (save.marketLedger !== undefined) {
         if (!record(save.marketLedger) || !cities.every(place =>
-          record(save.marketLedger[place]) && catalog.every(({name,addedCatalogItem}) => {
+          (expansionCities.has(place)&&save.marketLedger[place]===undefined)||(record(save.marketLedger[place]) && catalog.every(({name,addedCatalogItem}) => {
             const e = save.marketLedger[place][name];
             if(e===undefined&&addedCatalogItem)return true;
             return record(e) && finite(e.price) && e.price >= 25 && finite(e.last) &&
               finite(e.momentum) && Array.isArray(e.history) && e.history.length >= 4 &&
               e.history.length <= 10 && e.history.every(n => finite(n) && n >= 25);
-          }))) return false;
+          })))) return false;
       } else if (!Array.isArray(save.items) || !save.items.every(e => record(e) &&
         names.has(e.name) && finite(e.price) && finite(e.last) &&
         (e.trend === undefined || finite(e.trend)) &&
@@ -2594,7 +2909,7 @@
   window.marketManSafePlay = marketManSafePlay;
   window.marketManResolveChaos = marketManResolveChaos;
 
-  function freshBeta(){return {used:[],luckUntil:0,retro:false,hidden:false,doubleStorage:false,freeUntil:0,projection:false,chaosUntil:0,reverseUntil:0,allStorage:false,document:false,games:false,mode:false,sound:false,clueDay:-1};}
+  function freshBeta(){return {gamePin:'',used:[],luckUntil:0,retro:false,hidden:false,doubleStorage:false,freeUntil:0,projection:false,chaosUntil:0,reverseUntil:0,allStorage:false,document:false,games:false,mode:false,sound:false,clueDay:-1};}
   // The private one-use bonus lasts for 30 distinct in-game dates, including redemption day.
   function luckActive(){return Number.isSafeInteger(beta.luckUntil) && day < beta.luckUntil && beta.used.includes('4289');}
   function luckStreetRoll(roll){
@@ -2641,68 +2956,98 @@
   function applyTape(){if(beta.sound){const el=document.getElementById('audioBadge');if(el)el.textContent='♪ HIDDEN STREET TAPE';}}
   setAudioMode=function(){originalAudioMode();applyTape();};
   const codeDescriptions={'2589':'$10,000,000 bank','1989':'$5,000 cash','4289':'Good fortune · 30 days','7777':'Secret mode','0000':'Reset heat','1999':'Retro graphics','1313':'Secret hideout','4444':'Double storage','8080':'Secret soundtrack','2222':'Free travel · 7 days','5555':'Future projections','6666':'Market chaos','9999':'All storage','1234':'Mysterious document','8888':'ATM mini-games','4321':'Reverse market trends'};
-  function showATM(){
+  const atmKeys=(kind)=>['1','2','3','4','5','6','7','8','9','⌫','0','ENTER'].map(k=>'<button type="button" data-'+kind+'="'+k+'" aria-label="'+(k==='⌫'?'Backspace':k==='ENTER'?'Enter':k)+'">'+k+'</button>').join('');
+  function atmPanel(title,content,buttons){
+    showPanel(title,'','<div class="betaATM atm-face">'+content+'</div>',buttons,'Bank');
+    const box=document.querySelector('.overlay .comic');
+    if(box){box.classList.add('atm-closeup');box.closest('.overlay').classList.add('atm-overlay');box.querySelector(':scope > div:last-child').classList.add('atm-actions');}
+  }
+  function atmScreen(extra){
+    return '<div class="atm-crt"><div class="atm-crt-title">ACCOUNT TERMINAL</div><div class="atm-balances"><span>Balance '+money(bank)+'</span><span>Cash '+money(cash)+'</span></div>'+extra+'</div>';
+  }
+  function atmPress(){try{clickSound()}catch(e){}}
+  // Fictional game PIN is separate from ordinary bank amounts and from hidden in-game rewards.
+  function showATM(){showATMPin("menu");}
+  function showATMPin(destination="menu",reset=false){
     if(gameEnded||window.marketStreetStory?.pending())return;
-    showPanel('ATM','','<div class="betaATM"><div>Balance '+money(bank)+'</div><div>Cash '+money(cash)+'</div><input id="betaPin" inputmode="numeric" maxlength="4" pattern="[0-9]*" autocomplete="off" placeholder="Enter PIN" aria-label="Enter PIN" type="password"><div class="betaKeypad">'+['1','2','3','4','5','6','7','8','9','⌫','0','ENTER'].map(k=>'<button data-pin="'+k+'">'+k+'</button>').join('')+'</div><div id="betaATMStatus" role="status"></div></div>','<button onclick="deposit()">Deposit</button><button onclick="withdraw()">Withdraw</button>'+(beta.games?'<button onclick="betaMiniGame()">Games</button>':'')+(beta.document?'<button onclick="betaMystery()">Document</button>':'')+'<button onclick="closePanel()">Back</button>','Bank');
-    const input=document.getElementById('betaPin');
-    if(beta.games||beta.mode){const b=document.createElement('button');b.textContent='After hours';b.onclick=()=>{if(!gameEnded)openHideout(true)};input.closest('.comic').append(b)}
-    if(beta.document){const b=document.createElement('button');b.textContent='Read found note';b.onclick=betaMystery;input.closest('.comic').append(b)}
-    document.querySelectorAll('[data-pin]').forEach(el=>el.onclick=()=>{const k=el.dataset.pin;if(k==='ENTER')submitATM();else if(k==='⌫')input.value=input.value.slice(0,-1);else if(input.value.length<4)input.value+=k;});
-    input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submitATM();}});
+    const creating=reset||!beta.gamePin;
+    atmPanel(creating?'SET GAME PIN':'ATM · ENTER PIN',atmScreen('<label for="betaPin">'+(creating?'Choose four fictional digits (not your real PIN).':'Enter your four-digit game PIN.')+'</label><input id="betaPin" inputmode="none" maxlength="4" pattern="[0-9]*" autocomplete="off" placeholder="••••" aria-label="Game PIN" type="password"><div id="betaATMStatus" role="status" aria-live="polite"></div>')+'<div class="betaKeypad atm-keypad">'+atmKeys('pin')+'</div>',(!creating?'<button id="resetGamePin" type="button">Forgot game PIN?</button>':'')+'<button onclick="closePanel()">Back</button>');
+    document.querySelector('.overlay .comic')?.classList.add('atm-key-mode');
+    const input=document.getElementById('betaPin'),status=document.getElementById('betaATMStatus');
+    const submit=()=>{
+      const pin=input.value;
+      if(!/^\d{4}$/.test(pin)){status.textContent='Enter exactly four digits.';return;}
+      if(!creating&&pin!==beta.gamePin){input.value='';status.textContent='PIN does not match. Try again.';return;}
+      if(creating){beta.gamePin=pin;saveGame(false);}
+      if(destination==='deposit'||destination==='withdraw')showBankAmount(destination);else openATMMenu();
+    };
+    document.querySelectorAll('[data-pin]').forEach(el=>el.onclick=()=>{atmPress();const k=el.dataset.pin;if(k==='ENTER')submit();else if(k==='⌫')input.value=input.value.slice(0,-1);else if(input.value.length<4)input.value+=k;});
+    input.addEventListener('input',()=>{input.value=input.value.replace(/[^0-9]/g,'').slice(0,4)});
+    input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submit();}});
+    const forgot=document.getElementById('resetGamePin');if(forgot)forgot.onclick=()=>showATMPin(destination,true);
+  }
+  function openATMMenu(message=""){
+    if(gameEnded||window.marketStreetStory?.pending())return;
+    atmPanel('ATM',atmScreen('<div class="atm-menu-label">CHOOSE A TRANSACTION</div><div class="atm-menu"><button id="atm-deposit" type="button">DEPOSIT</button><button id="atm-withdraw" type="button">WITHDRAW</button></div><div id="betaATMStatus" role="status" aria-live="polite"></div>'),(beta.games?'<button onclick="betaMiniGame()">Games</button>':'')+(beta.document?'<button onclick="betaMystery()">Document</button>':'')+'<button onclick="closePanel()">Exit ATM</button>');
+    const box=document.querySelector('.overlay .comic');box?.classList.add('atm-menu-screen');
+    document.getElementById('betaATMStatus').textContent=typeof message==='string'?message:'';
+    document.getElementById('atm-deposit').onclick=()=>{atmPress();showBankAmount("deposit")};
+    document.getElementById('atm-withdraw').onclick=()=>{atmPress();showBankAmount("withdraw")};
+    if(beta.games||beta.mode){const b=document.createElement('button');b.textContent='After hours';b.onclick=()=>{if(!gameEnded)openHideout(true)};box.append(b)}
+    if(beta.document){const b=document.createElement('button');b.textContent='Read found note';b.onclick=betaMystery;box.append(b)}
   }
   function bankTransfer(kind, raw){
     if(kind!=="deposit" && kind!=="withdraw")return {ok:false,message:"Invalid transaction."};
     if(!/^\d+$/.test(raw))return {ok:false,message:"Enter a whole dollar amount."};
-    const amount=Number(raw);
-    if(!Number.isSafeInteger(amount)||amount<=0)return {ok:false,message:"Enter a positive whole dollar amount."};
+    const amount=Number(raw), reward=kind==='deposit'&&Object.hasOwn(codes,raw)&&!beta.used.includes(raw)?raw:null;
+    // The exact special zero amount is a one-time secret; normal $0 remains invalid.
+    if(!Number.isSafeInteger(amount)||amount<0||(amount===0&&reward!=='0000'))return {ok:false,message:"Enter a positive whole dollar amount."};
     const from=kind==="deposit"?cash:bank, to=kind==="deposit"?bank:cash;
     if(amount>from)return {ok:false,message:kind==="deposit"?"Not enough cash.":"Not enough in bank."};
-    if(!Number.isSafeInteger(to+amount))return {ok:false,message:"Amount exceeds the account limit."};
+    if(!Number.isSafeInteger(to+amount+(reward==='2589'?10000000:0))||(reward==='1989'&&!Number.isSafeInteger(cash-amount+5000)))return {ok:false,message:"Amount exceeds the account limit."};
     if(kind==="deposit"){cash-=amount;bank+=amount;}else{bank-=amount;cash+=amount;}
-    saveGame(false);
+    if(reward){beta.used.push(reward);codes[reward]();}
+    saveGame(false); // Persist the normal transfer and the one-use surprise in the very same save.
     log((kind==="deposit"?"Deposited ":"Withdrew ")+money(amount),"good");
-    return {ok:true,message:"Transaction complete."};
+    if(reward==='8080'){applyTape();const tape=document.getElementById('voicePlaya');if(tape){tape.currentTime=0;tape.play()?.catch(()=>{})}}
+    return {ok:true,message:"Transaction complete.",reward:!!reward};
   }
   function showBankAmount(kind){
-    if(gameEnded)return;
+    if(gameEnded||window.marketStreetStory?.pending()||!["deposit","withdraw"].includes(kind))return;
     const title=kind==="deposit"?"DEPOSIT":"WITHDRAW";
     const statusId="betaBankStatus";
     const available=kind==="deposit"?cash:bank;
-    showPanel(title,"",'<div class="betaATM"><div>Balance '+money(bank)+'</div><div>Cash '+money(cash)+'</div><p>Available '+money(available)+'</p><input id="betaAmount" inputmode="numeric" maxlength="15" autocomplete="off" placeholder="Enter amount" aria-label="Amount in dollars"><div class="betaKeypad">'+['1','2','3','4','5','6','7','8','9','⌫','0','ENTER'].map(k=>'<button type="button" data-amount-key="'+k+'">'+k+'</button>').join('')+'</div><div id="'+statusId+'" role="status" aria-live="polite"></div></div>','<button id="bankAll" type="button">All available</button><button onclick="showATM()">Back to ATM</button>','Bank');
+    atmPanel(title,atmScreen('<div class="atm-available">Available '+money(available)+'</div><label for="betaAmount">'+title+' AMOUNT</label><input id="betaAmount" type="text" inputmode="numeric" maxlength="15" autocomplete="off" placeholder="0" aria-label="'+title+' amount in game dollars"><div class="atm-transfer-buttons"><button type="button" id="bankAll">ALL AVAILABLE</button><button type="button" id="confirmBank">CONFIRM '+title+'</button></div><div id="'+statusId+'" role="status" aria-live="polite"></div>')+'<div class="betaKeypad atm-keypad">'+atmKeys('amount-key')+'</div>','<button id="bank-back" type="button">Cancel / Back to ATM</button>');
+    document.querySelector('.overlay .comic')?.classList.add('atm-key-mode');
     const input=document.getElementById("betaAmount"),status=document.getElementById(statusId);
     let completed=false;
     const submit=()=>{
       if(completed)return;
-      const result=bankTransfer(kind,input.value.trim());
+      const raw=input.value.trim();
+      const result=bankTransfer(kind,raw);
       if(!result.ok){status.textContent=result.message;return;}
       completed=true;input.value="";renderAll();
-      // Do not replace a milestone or game-over screen.
-      if(document.getElementById("betaAmount")){showATM();document.getElementById("betaATMStatus").textContent=result.message;}
+      if(document.getElementById("betaAmount")){openATMMenu((kind==='deposit'?'Deposited ':'Withdrew ')+money(Number(raw))+'. Transaction complete.'+(result.reward?' · Bonus received.':''));}
     };
     document.querySelectorAll("[data-amount-key]").forEach(button=>button.onclick=()=>{
-      const k=button.dataset.amountKey;status.textContent="";
+      atmPress();const k=button.getAttribute("data-amount-key");status.textContent="";
       if(k==="ENTER")submit();else if(k==="⌫")input.value=input.value.slice(0,-1);else if(input.value.length<15)input.value+=k;
     });
-    document.getElementById("bankAll").onclick=()=>{input.value=String(Math.floor(available));status.textContent="";};
+    input.addEventListener("input",()=>{status.textContent=/^\d*$/.test(input.value)?"":"Whole dollars only. Remove any punctuation.";});
+    document.getElementById("bankAll").onclick=()=>{atmPress();input.value=String(Math.floor(available));status.textContent="";};
+    document.getElementById("confirmBank").onclick=()=>{atmPress();submit();};
+    document.getElementById("bank-back").onclick=()=>openATMMenu();
     input.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();submit();}});
   }
-  deposit=function(){showBankAmount("deposit");};
-  withdraw=function(){showBankAmount("withdraw");};
-  function submitATM(){
-    const input=document.getElementById('betaPin');if(!input)return;
-    const pin=input.value;input.value='';
-    const status=document.getElementById('betaATMStatus');
-    if(!Object.hasOwn(codes,pin)||beta.used.includes(pin)){status.textContent='Transaction complete.';return;}
-    beta.used.push(pin);codes[pin]();
-    saveGame(false); // Store the reward and the redemption together before any navigation or new panel.
-    if(pin==='8080'){applyTape();const tape=document.getElementById('voicePlaya');if(tape){tape.currentTime=0;tape.play()?.catch(()=>{})}}
-    renderAll(); // may open the rank milestone; do not cover it
-    if(document.getElementById('betaPin')){showATM();document.getElementById('betaATMStatus').textContent='Transaction complete.';}
-  }
+  deposit=function(){showATMPin("deposit");};
+  withdraw=function(){showATMPin("withdraw");};
   function betaMystery(){showPanel('MYSTERIOUS DOCUMENT','','A torn note. Someone has been watching the markets.','<button onclick="showATM()">Back</button>','Cutscene');}
   function betaCutscene(overlay,title,tag){
     if(title==='YOU BECAME THE PU$HER'){
-      const btn=document.createElement('button');btn.textContent='ONE PU$HER TO ANOTHER';btn.onclick=showCodeDocument;overlay.querySelector('.comic').append(btn);return;
+      const btn=document.createElement('button');btn.textContent='ONE PU$HER TO ANOTHER';btn.onclick=showCodeDocument;overlay.querySelector('.comic').append(btn);
+      if(window.marketLegacy?.grantRestaurant()){const restaurant=document.createElement('button');restaurant.className='btnGold';restaurant.textContent='YOUR RESTAURANT · THE FIRST PLATE';restaurant.onclick=()=>window.marketLegacy.openFirstPlate();overlay.querySelector('.comic').append(restaurant);}
+      const poker=document.createElement('button');poker.className='btnGold';poker.textContent=cash>=250?'PERRKEY’S TABLE · TEXAS HOLD’EM':'PERRKEY’S TABLE · $250 minimum';poker.disabled=!window.marketPokerBridge.available();poker.onclick=()=>window.marketPokerBridge.openRankTable();overlay.querySelector('.comic').append(poker);
+      return;
     }
     window.marketTimes?.decorate(overlay,title,tag,day,city);
   }
@@ -2746,11 +3091,11 @@
   installATM();
   updateActionDeck();
   updateHandbook();
-  installComedianTestMode();
-  installMarketManTestMode();
+
   installKeyboardSupport();
   /* Saves automatically; no entrance management shortcuts. */
   document.querySelectorAll('[onclick="manualSave()"]').forEach(el=>el.remove());
   groupActionDeck();
   jumpToGamePart("marketWrap");
+  const renderBeforePoker=renderAll;renderAll=function(){const result=renderBeforePoker();if(ricoDerbySession&&!document.querySelector(".pusher-derby-overlay")&&document.getElementById("startScreen")?.style.display==="none")openRicoDerby(ricoDerbySession.beat);if(diceTableSession&&!document.querySelector(".pusher-dice-overlay")&&document.getElementById("startScreen")?.style.display==="none")openDiceTable();if(pokerSession&&!document.querySelector(".pusher-poker-overlay")&&document.getElementById("startScreen")?.style.display==="none")openPoker(pokerSession.beat);return result;};
 })();

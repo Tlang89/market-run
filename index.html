@@ -782,7 +782,7 @@ button:active{background:var(--gold);color:#000;transform:scale(.96)}
 }
 
 </style>
-<link rel="stylesheet" href="rebuild.css?v=github-release-10" />
+<link rel="stylesheet" href="rebuild.css?v=release-11" />
 <link rel="stylesheet" href="market-times.css?v=github-release-10">
 </head>
 
@@ -819,10 +819,10 @@ button:active{background:var(--gold);color:#000;transform:scale(.96)}
       <p>Build your bankroll and buy up blocks. Start with one trade.</p>
       <ol>
         <li><b>Buy low.</b> Try Buy 1 on Pagers. Your average cost appears above the buttons.</li>
-        <li><b>Move time forward.</b> Tap Stay to advance one day here. Tap Actions → Plane to fly to another city. Prices can change each day.</li>
+        <li><b>Move time forward.</b> Tap Stay to advance one day here. Tap Travel to fly to another city. Prices can change each day.</li>
         <li><b>Sell high.</b> Check your profit before selling. Sell All moves every unit of the selected item. Flying adds heat, and prices can change before you land.</li>
       </ol>
-      <p>Travel opens local storage for free. Actions → Cab costs $5 and includes a tip. Drivers can be wrong.</p>
+      <p>Travel offers a local cab ride or a flight; flying advances one day. Actions → Money & Inventory → Storage opens local storage for free. Actions → Cab costs $5 and includes a tip. Drivers can be wrong.</p>
     </div>
     <button type="button" class="startBtn" onclick="toggleGuide()">Back to menu</button>
     <details id="street-book"><summary>Full street handbook</summary>
@@ -948,6 +948,7 @@ button:active{background:var(--gold);color:#000;transform:scale(.96)}
     <div class="action" onclick="withdraw()">WITHDRAW</div>
     <div class="action" onclick="hospital()">HOSPITAL</div>
     <div class="action" onclick="buyBlock()">BUY BLOCK</div>
+    <button type="button" class="action" id="storage-action" onclick="openLocalStorage()">STORAGE</button>
     <div class="action" onclick="storeGoods()">STORE</div>
     <div class="action" onclick="takeGoods()">TAKE</div>
     <div class="action" onclick="manualSave()">SAVE</div>
@@ -1027,13 +1028,16 @@ let legacyWinSeen=false, empireWinSeen=false, lastHeatSaveDay=-99;
 let lastCrowDay=-99;
 let lastDonnieWeek=0;
 
-const cities=["New York","Chicago","Miami","Los Angeles","Atlanta"];
+const cities=["New York","Chicago","Miami","Los Angeles","Atlanta","Las Vegas","Dallas","Detroit"];
 const cityBg={
   "New York":"New York Street.png",
   "Chicago":"chicago_street.png",
   "Miami":"miami_neon.png",
   "Los Angeles":"la_sunset.png",
-  "Atlanta":"atlanta_street.png"
+  "Atlanta":"atlanta_street.png",
+  "Las Vegas":"extra-scenes/vegas-street.webp",
+  "Dallas":"extra-scenes/dallas-street.webp",
+  "Detroit":"extra-scenes/detroit-street.webp"
 };
 
 const storageBg={
@@ -1041,7 +1045,10 @@ const storageBg={
   "Chicago":"Chicago_storage.png",
   "Miami":"Miami_storage.png",
   "Los Angeles":"Los Angeles_storage.png",
-  "Atlanta":"Atlanta_storage.png"
+  "Atlanta":"Atlanta_storage.png",
+  "Las Vegas":"extra-scenes/storage-interior.webp",
+  "Dallas":"extra-scenes/storage-interior.webp",
+  "Detroit":"extra-scenes/storage-interior.webp"
 };
 
 const sceneBg={
@@ -1054,7 +1061,10 @@ const cityBias={
   "Chicago":{"Sneakers":1.25,"Bootleg Tapes":1.12},
   "Miami":{"Luxury Watches":1.30,"Jewelry":1.10},
   "Los Angeles":{"Electronics":1.26,"Luxury Watches":1.08},
-  "Atlanta":{"Bootleg Tapes":1.25,"Hot Merchandise":1.12}
+  "Atlanta":{"Bootleg Tapes":1.25,"Hot Merchandise":1.12},
+  "Las Vegas":{"Luxury Watches":1.20,"Jewelry":1.08,"Bootleg Tapes":0.94},
+  "Dallas":{"Kitchen Equipment":1.18,"Sneakers":0.93,"Cell Phones":1.07},
+  "Detroit":{"Car Rims":1.24,"Electronics":0.96,"Vintage Tees":1.09}
 };
 const items=[
   {name:"Pagers",base:120,risk:1,trend:0,last:120,price:120,history:[120,120,120,120]},
@@ -1433,7 +1443,7 @@ function luckyBreak(){
     log("Lucky break: odd job paid " + money(gain) + ".","good");
     showPanel("LUCKY BREAK","",`You caught a small job and got back on your feet.<br>+${money(gain)}`,`<button onclick="closePanel();renderAll()">Keep Moving</button>`,"Second Chance");
   }else if(roll < .62){
-    let item = items[rand(0, items.length-2)];
+    let pool=items.filter(it=>!it.fictionalContraband && it.name!=="Million Dollar Mixtape");let item=pool[rand(0,pool.length-1)];
     inventory[item.name] = (inventory[item.name] || 0) + 1;
     winSound();
     log("Lucky break: found 1x " + item.name + ".","good");
@@ -1944,12 +1954,11 @@ function maybeDonnieWeekly(){
   if(week>lastDonnieWeek && day>3){
     lastDonnieWeek=week;
 
-    // Mostly tickets, sometimes Donnie asks for $200 and reciprocates.
-    if(Math.random()<.25){
-      donnieAsk();
-    }else{
-      scratchTicketEvent();
-    }
+    // Three distinct visits, cycling over each three-week stretch.
+    const mode=(week-1)%3;
+    if(mode===0)scratchTicketEvent();
+    else if(mode===1)donnieAsk();
+    else donnieDiceInvite();
   }
 }
 
@@ -1967,6 +1976,35 @@ function randomDonnieTicket(){
   return DONNIE_REAL_TICKETS[index];
 }
 
+function donnieDiceInvite(){
+  showPanel("DONNIE · 7–11","",
+    `<div class="donnie-dice-invite"><img src="donnie-favor.webp" alt="Donnie on the street"><blockquote>“Got a hundred? Let's roll.”</blockquote><p>7–11 Street Dice · $100 game cash. Play one round or keep moving.</p></div>`,
+    '<button onclick="closePanel();renderAll()">Keep moving</button>',"Street Luck");
+}
+function bindDonnieScratch(){
+  const host=document.querySelector('.overlay .comic .donniePickRow');
+  if(!host)return;
+  let chosen=false;
+  const reveal=button=>{
+    if(chosen||!host.isConnected||gameEnded)return;
+    chosen=true;
+    host.querySelectorAll('button').forEach(b=>{b.disabled=true;});
+    button.classList.add('scratching');button.textContent='…';
+    scratchSound();
+    const finish=()=>{if(host.isConnected)scratchPick(Number(button.dataset.donnieScratch));};
+    if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)finish();
+    else setTimeout(finish,330);
+  };
+  host.querySelectorAll('button').forEach(b=>{
+    let start;
+    b.addEventListener('click',()=>reveal(b));
+    b.addEventListener('pointerdown',e=>{start={x:e.clientX,y:e.clientY};b.setPointerCapture?.(e.pointerId);});
+    b.addEventListener('pointermove',e=>{if(start&&Math.hypot(e.clientX-start.x,e.clientY-start.y)>16){start=null;reveal(b);}});
+    b.addEventListener('pointerup',()=>{start=null;});
+    b.addEventListener('pointercancel',()=>{start=null;});
+  });
+}
+
 function scratchTicketEvent(){
   scratchSound();
   warnSound();
@@ -1978,19 +2016,20 @@ function scratchTicketEvent(){
     `
     <img class="donnieRealTicket" src="${randomDonnieTicket()}" alt="Donnie Scratch Ticket">
     <div style="color:var(--soft);margin-bottom:8px;">
-      Week ${ticket.week}. Pick a covered spot. Donnie does not show the prize early.
+      Week ${ticket.week}. Tap or rub one silver spot to reveal your reward.
     </div>
     <div class="donniePickRow">
-      <div class="donniePickBtn" onclick="scratchPick(0)">1</div>
-      <div class="donniePickBtn" onclick="scratchPick(1)">2</div>
-      <div class="donniePickBtn" onclick="scratchPick(2)">3</div>
-      <div class="donniePickBtn" onclick="scratchPick(3)">4</div>
-      <div class="donniePickBtn" onclick="scratchPick(4)">5</div>
+      <button type="button" class="donniePickBtn" data-donnie-scratch="0" aria-label="Scratch spot 1">1</button>
+      <button type="button" class="donniePickBtn" data-donnie-scratch="1" aria-label="Scratch spot 2">2</button>
+      <button type="button" class="donniePickBtn" data-donnie-scratch="2" aria-label="Scratch spot 3">3</button>
+      <button type="button" class="donniePickBtn" data-donnie-scratch="3" aria-label="Scratch spot 4">4</button>
+      <button type="button" class="donniePickBtn" data-donnie-scratch="4" aria-label="Scratch spot 5">5</button>
     </div>
     `,
-    `<button onclick="closePanel()">Save it for later</button>`,
+    `<button onclick="closePanel()">Keep moving</button>`,
     "Street Luck"
   );
+  bindDonnieScratch();
 }
 
 function scratchPick(num){
@@ -2046,7 +2085,7 @@ function scratchPick(num){
     }
 
   }else if(spot.type==="item"){
-    let item = items[rand(0,items.length-1)];
+    let pool=items.filter(it=>!it.fictionalContraband);let item=pool[rand(0,pool.length-1)];
     inventory[item.name] = (inventory[item.name]||0)+1;
     winSound();
     showPanel("SCRATCH REVEAL", randomDonnieTicket(), `You scratched number ${num+1}.<br><br>Mystery item: 1x ${item.name}.`, `<button onclick="closePanel();renderAll()">Take It</button>`, "Street Luck");
@@ -2304,7 +2343,7 @@ function comedianGift(){
   let bonus="";
   carrying=goodsCount(inventory);
   if(Math.random()<.25 && carrying<carryLimit){
-    let item=items[rand(0,items.length-1)];
+    let pool=items.filter(it=>!it.fictionalContraband);let item=pool[rand(0,pool.length-1)];
     inventory[item.name]=(inventory[item.name]||0)+1;
     bonus=`<br>Bonus: 1x ${item.name}`;
     log("The Comedian gifted 1x "+item.name+".","good");
@@ -2408,7 +2447,7 @@ function cakePick(c){
   if(cash<cost){log("Not enough cash for Cake.","bad");closePanel();renderAll();return}
   cash-=cost;
   if(c===cakeWinner){
-    let it=items[rand(0,items.length-1)],q=rand(4,9);
+    let pool=items.filter(it=>!it.fictionalContraband);let it=pool[rand(0,pool.length-1)],q=rand(4,9);
     inventory[it.name]=(inventory[it.name]||0)+q;
     winSound();
     showPanel("GOOD BUY",ASSETS.cake,`Rare deal hit: ${q}x ${it.name}.`,`<button onclick="closePanel();renderAll()">Continue</button>`,"Deal Result");
@@ -2547,14 +2586,14 @@ function checkEndgame(){
   }
 
   if(yearNow()>=99){
-    gameEnded=true;clearSavedGame();stopMusic();
+    window.marketLegacy?.finalize();gameEnded=true;clearSavedGame();stopMusic();
     let v=voicePlaya;
     if(v){v.currentTime=0;v.volume=.9;v.play().catch(()=>{})}
     showPanel(
       "YEAR 99",
       ASSETS.comedian,
       "You lived through a lifetime of heat, bad deals, lucky breaks, Donnie's street luck, and the cards.<br><br>The Comedian laughs.<br><br>Almost nobody sees this ending.",
-      `<button onclick="location.reload()">LEGACY COMPLETE</button>`,
+      `<button onclick="window.marketLegacy?.openComic(true)">READ YOUR LIFETIME COMIC</button><button onclick="location.reload()">LEGACY COMPLETE</button>`,
       "Rare Easter Egg"
     );
   }
@@ -2778,9 +2817,12 @@ function stopStreetBeat(){
 
 </script>
 <div id="audioBadge" class="audioBadge">♪ 90s STREET TAPE</div>
-<script src="market-times.js?v=github-release-10"></script>
-<script src="rebuild.js?v=github-release-10"></script>
-<script src="street-fights-feature.js?v=github-release-10"></script>
+<script src="market-times.js?v=expansion-19"></script>
+<script src="run-moments.js?v=2"></script><script src="rebuild.js?v=release-11"></script>
+<script src="legacy-life.js?v=expansion-19"></script>
+<script src="cake-pinball.js?v=4"></script><script src="street-fights-feature.js?v=release-11"></script>
+
+<script src="game-foley.js?v=1"></script><script src="cab-foley.js?v=1"></script>
 
 </body>
 </html>

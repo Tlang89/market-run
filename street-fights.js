@@ -247,7 +247,7 @@
    const unlocked=comicUnlocked(), available=comicPages.filter(p=>p.page<=unlocked);
    const requested=typeof requestedPage==='number'?available.findIndex(p=>p.page===requestedPage):-1;
    let index=requested>=0?requested:Math.min(comicLastViewed,available.length-1),zoomed=false;
-   screen('<div class="sf-reader-top"><div><div class="sf-kicker">The PU$HER · Street comic</div><div class="sf-reader-title">STORY ARCHIVE</div></div><button data-close>Close</button></div><div class="sf-reader-status"><span id="sf-reader-unlocked"></span><button id="sf-reader-zoom" aria-pressed="false">Zoom</button><button id="sf-reader-cast">Meet the Cast</button><button id="sf-reader-latest">Latest edition</button></div><div class="sf-reader-stage" id="sf-reader-stage"><img id="sf-reader-image" alt="Comic page"></div><div class="sf-reader-controls"><button id="sf-reader-prev">◀ Previous</button><select id="sf-reader-select" aria-label="Choose an unlocked comic page"></select><button id="sf-reader-next">Next ▶</button></div><p class="sf-reader-hint" id="sf-reader-hint"></p>','sf-reader sf-book-reader');
+   screen('<div class="sf-reader-top"><div><div class="sf-kicker">The PU$HER · Street comic</div><div class="sf-reader-title">STORY ARCHIVE</div></div><button data-close>Close</button></div><div class="sf-reader-status"><span id="sf-reader-unlocked"></span><button id="sf-reader-zoom" aria-pressed="false">Zoom</button><button id="sf-reader-cast">Meet the Cast</button><button id="sf-reader-latest">Latest edition</button><button id="sf-reader-lifetime">Your lifetime comic</button></div><div class="sf-reader-stage" id="sf-reader-stage"><img id="sf-reader-image" alt="Comic page"></div><div class="sf-reader-controls"><button id="sf-reader-prev">◀ Previous</button><select id="sf-reader-select" aria-label="Choose an unlocked comic page"></select><button id="sf-reader-next">Next ▶</button></div><p class="sf-reader-hint" id="sf-reader-hint"></p>','sf-reader sf-book-reader');
    const stage=document.querySelector('#sf-reader-stage'),img=document.querySelector('#sf-reader-image'),select=document.querySelector('#sf-reader-select');
    available.forEach((entry,i)=>{const opt=document.createElement('option');opt.value=String(i);opt.textContent=entry.label;select.append(opt)});
    function frame(){const entry=available[index];comicLastViewed=index;img.src=entry.file;img.alt='The PU$HER — '+entry.label;select.value=String(index);document.querySelector('#sf-reader-prev').disabled=index===0;document.querySelector('#sf-reader-next').disabled=index===available.length-1;document.querySelector('#sf-reader-unlocked').textContent=entry.label+' · '+unlocked+' / '+comicMax()+' pages unlocked';document.querySelector('#sf-reader-hint').textContent=unlocked<comicMax()?'Meet characters during your run to unlock the next story page.':'All 12 approved pages discovered. More chapters will be added as the story continues.';stage.scrollTop=0;stage.scrollLeft=0;}
@@ -255,7 +255,7 @@
    document.querySelector('#sf-reader-next').onclick=()=>{if(index+1<available.length){index++;frame();bookTurn(stage,true)}};
    select.onchange=()=>{index=Number(select.value);frame()};
    document.querySelector('#sf-reader-zoom').onclick=()=>{zoomed=!zoomed;stage.classList.toggle('sf-reader-zoomed',zoomed);const b=document.querySelector('#sf-reader-zoom');b.textContent=zoomed?'Fit':'Zoom';b.setAttribute('aria-pressed',String(zoomed));stage.scrollLeft=0;stage.scrollTop=0};
-   document.querySelector('#sf-reader-cast').onclick=()=>openComicCast();document.querySelector('#sf-reader-latest').onclick=()=>editionDesk('comic');
+   document.querySelector('#sf-reader-cast').onclick=()=>openComicCast();document.querySelector('#sf-reader-latest').onclick=()=>editionDesk('comic');document.querySelector('#sf-reader-lifetime').onclick=()=>{dismiss();window.marketLegacy?.openComic()};
    document.querySelector('[data-close]').onclick=()=>{dismiss();resumeStoryConflict()};
    bookGestures(stage,$('#sf-reader-prev'),$('#sf-reader-next'));img.onclick=()=>$('#sf-reader-zoom').click();img.classList.add('sf-tap-art');
    frame();
@@ -285,12 +285,27 @@
    ['THE RECORD THAT PLAYED TWICE','At a club, a record ended. The needle lifted itself, returned to the beginning, and a roomful of dancers kept moving.','MISSING: PEACHES','Calico cat, small but loud. Last seen near a stack of blank cassette cases.','WANTED: COVER ART','Independent musician seeking a hand-drawn cassette cover. Payment: one meal and a thank-you.'],
    ['THE APPLAUSE BEFORE THE SHOW','The doors were still locked when the crowd heard applause from inside. By opening time the room was quiet.','LOST: BISCUIT','Golden-brown dog in a yellow bandana. Likes front porches and the smell of breakfast.','FOUND: MIXTAPE','A tape marked “Track 13.” It has only twelve songs. The owner may claim it at the Market Times desk.'],
    ['THE CLOCK ABOVE THE KITCHEN','A late-night diner insists its kitchen clock runs five minutes slow only when somebody tells a good story.','HAVE YOU SEEN JUNIPER?','Black cat with green eyes. Will not come when called, but follows anyone humming.','FOR TRADE: POSTER','Vintage club poster, signed by a singer even the club’s owner has never heard of.']
+  ],
+  'Las Vegas':[
+   ['THE SIGN THAT NEVER SLEEPS','A neon sign above a locked arcade stayed lit through an outage. The night attendant says it was waiting for one more player.','LOST: LUCKY','Black-and-white terrier with a silver collar. Last seen beside a diner jukebox.','CLASSIFIED: OLD PINBALL MACHINE','Glass polished, cabinet worn. The previous owner insists it remembers every high score.'],
+   ['THE HOTEL CLOCK','Three guests noticed a lobby clock ticking backward for exactly one minute. The desk clerk kept reading his newspaper.','MISSING: QUEENIE','Siamese cat with a gold bell. Likes warm windows.','FOR SALE: DECK OF CARDS','Worn leather case, all 52 cards present. One handwritten note tucked inside.'],
+   ['LAST CALL AT SUNRISE','An empty lounge played a quiet tune just as the last taxi left. No musician was on stage.','HAVE YOU SEEN JACK?','Golden dog with a green leash, friendly to anyone with a biscuit.','FOUND: THEATER PROGRAM','An unsigned program dated tomorrow. Claim it at the paper desk.']
+  ],
+  Dallas:[
+   ['THE LIGHT AT THE END OF THE STREET','A warehouse window lit up after everyone had gone home. The night watchman says someone left a small lamp burning.','LOST: BINGO','Brown dog with white paws, loves riding with the windows down.','WANTED: RECORD PLAYER','Old turntable needed for a quiet bar. Must be able to play a scratchy record.'],
+   ['A SECOND CUP','A diner regular left an unopened letter with his coffee. The next morning a different letter sat in exactly the same spot.','MISSING: BOOTS','Orange cat, white toes, very fond of chairs by the window.','FOR SALE: POCKET WATCH','Brass watch with a cracked face. Keeps surprisingly good time.'],
+   ['THE CARD TABLE AT MIDNIGHT','A back-room table was found neatly set for a game nobody remembers booking. Only the ashtray was used.','LOST: DUSTY','Gray terrier with a red kerchief. Answers to a whistle.','CLASSIFIED: USED FURNITURE','One oak card table, four mismatched chairs, and an unusually heavy box of chips.']
+  ],
+  Detroit:[
+   ['THE ENGINE THAT HUMMED','A mechanic heard a familiar song coming from a parked car with the radio off. The street was otherwise quiet.','MISSING: AXLE','Little brown mutt with an oil-stained bandana. Likes the smell of toast.','FOR SALE: OLD TOOLBOX','Brass latches intact. One drawer has an old concert ticket inside.'],
+   ['THE DISAPPEARING POSTER','A faded music poster appeared on a brick wall and vanished before morning. A record collector swears he recognized the band.','LOST: MOTOR','Big gray cat, tiny white chin. Last spotted near a laundromat.','FOUND: LEATHER GLOVE','One left-hand driving glove, owner unknown.'],
+   ['THE LAST SHIFT','Workers at a closed shop heard its bell ring at the end of a shift. Nobody had wound the clock in years.','HAVE YOU SEEN DOTTIE?','Spotted dog, loves warm porches. Reward offered.','WANTED: OLD VINYL','Collector looking for a well-loved record with a readable sleeve.']
   ]
  };
  const castBrief={
   donnie:'Quick hands, quicker counters. Donnie’s street luck comes alive at the dice table.',
-  perrkey:'Perrkey brings long reach and sharp timing to the fight, then sits down for a five-card poker hand.',
-  cake:'Cake Jaw Jesse hits hard. He tests up-and-coming challengers with his combo game.',
+  perrkey:'Perrkey brings long reach and sharp timing to the fight, then sits down for Texas Hold’em.',
+  cake:'Cake Jaw Jesse hits hard. He runs the back-room pinball machine and likes a close score.',
   comedian:'Cards, jokes and reversals. The Comedian keeps his mystery hand close.',
   connor:'The Market Man reads prices with technical precision and offers knowledge through his street encounters.',
   tommy:'Tommy Two Toe controls the block. His confrontations can become must-win story chapters.',
@@ -318,12 +333,28 @@
   const action=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='sf-primary';b.textContent=label;b.onclick=()=>{dismiss();fn()};page.append(b)};
   if(entry.ad==='front'){
    heading.textContent='MARKET TIMES · '+edition.city.toUpperCase();
-   summary.textContent='Day '+edition.day+' · Your latest city edition.';
+   summary.textContent='Day '+edition.day+' · '+edition.city+' · '+(edition.day===day&&edition.city===city?'TODAY’S EDITION':'SAVED EDITION');
    const art=document.createElement('img');art.className='sf-city-edition-art';art.src=cityBg[edition.city];art.alt=edition.city+' street';page.append(art);
    const headline=document.createElement('h3');headline.textContent=edition.journey?'ARRIVALS · '+edition.journey.from.toUpperCase()+' TO '+edition.journey.to.toUpperCase():'LOCAL EDITION · THE CITY MOVES';page.append(headline);
    const recent=edition.beats.filter(b=>b.outcome!=='met').at(-1);const p=document.createElement('p');p.textContent=recent?'Street desk: '+storyNames[recent.id]+' · '+recent.city+' · Day '+recent.day+' · Your encounter: '+recent.outcome.replaceAll('-',' ')+'.':'A fresh run begins. The street desk is watching for the next encounter.';page.append(p);
    const edge=marketRows.find(m=>m.place===edition.city);const price=document.createElement('p');price.textContent='Market snapshot: '+(edge?.edge||'Check local quotes.');page.append(price);
+   const quotes=edition.quotes||[];
+   const largest=quotes.slice().sort((a,b)=>Math.abs(b.price-b.previous)-Math.abs(a.price-a.previous))[0];
+   if(largest){const lead=document.createElement('article');lead.className='sf-daily-lead';const h=document.createElement('h3');h.textContent=edition.day===day&&edition.city===city?'TODAY’S BIGGEST PRICE MOVE':'THIS EDITION’S BIGGEST PRICE MOVE';const p=document.createElement('p');const diff=largest.price-largest.previous;p.textContent=largest.name+' · '+money(largest.price)+' per item · '+(diff>0?'UP '+money(diff):diff<0?'DOWN '+money(-diff):'UNCHANGED');lead.append(h,p);page.append(lead);}
+   const notice=document.createElement('small');notice.textContent='Turn the page for today’s actual in-game merchandise quotes.';page.append(notice);
    if(worldNews){const breaking=document.createElement('article');breaking.className='sf-world-headline';const h=document.createElement('h3');h.textContent=(worldNews.status==='active'?'BREAKING · SIMULATED WORLD NEWS':'WORLD DESK · RECOVERY')+' · '+worldNews.headline;const p=document.createElement('p');p.textContent=worldNews.explanation;breaking.append(h,p);page.append(breaking);}
+  }else if(entry.ad==='daily-quotes'){
+   top.textContent='THE MARKET TIMES · MARKET WATCH · DAY '+issueDay;
+   heading.textContent=edition.city.toUpperCase()+' · MARKET WATCH · DAY '+issueDay;
+   summary.textContent='Per-item prices from this edition’s game-day snapshot. Changes show today versus the previous day.';
+   const quotes=edition.quotes||[];
+   if(!quotes.length){const p=document.createElement('p');p.textContent='This older issue did not record exact prices. Its original headlines remain below. Buy the latest edition for current market quotes.';page.append(p)}
+   else{
+    const table=document.createElement('table');table.className='sf-daily-quotes';table.innerHTML='<thead><tr><th scope="col">ITEM</th><th scope="col">PRICE</th><th scope="col">CHANGE</th></tr></thead>';const tbody=document.createElement('tbody');
+    for(const q of quotes){const d=q.price-q.previous,row=document.createElement('tr');const name=document.createElement('th');name.scope='row';name.textContent=q.name;const value=document.createElement('td');value.textContent=money(q.price);const change=document.createElement('td');change.className=d>0?'sf-quote-up':d<0?'sf-quote-down':'sf-quote-flat';change.textContent=d>0?'+'+money(d):d<0?'−'+money(-d):'—';row.append(name,value,change);tbody.append(row)}table.append(tbody);page.append(table);
+   }
+   const footer=document.createElement('p');footer.textContent='Printed for Day '+issueDay+'. Prices change when the day advances. Open the market for today’s live game quote.';page.append(footer);
+   action('Back to current market',()=>{closePanel();renderAll();window.marketJump?.('marketWrap')});
   }else if(entry.ad==='world-news'){
    top.textContent='THE MARKET TIMES · WORLD DESK · GAME SIMULATION';
    heading.textContent=worldNews?worldNews.headline.toUpperCase():'WORLD DESK · QUIET MARKETS';
@@ -334,11 +365,11 @@
    const legal=document.createElement('p');legal.textContent='MARKET RUN · WORLD DESK · From the archives.';page.append(legal);
    action('Current World News',()=>window.openWorldDesk());
   }else if(entry.ad==='markets'){
-   heading.textContent='THE CITY PRICE BOARD';summary.textContent='Five cities. Five different opportunities. Markets move every game day.';
+   heading.textContent='THE CITY PRICE BOARD';summary.textContent='Eight cities. Different opportunities. Markets move every game day.';
    for(const {place,edge,art} of marketRows){const row=document.createElement('div');row.className='sf-ad-city';const image=document.createElement('img');image.src=art;image.alt=place+' street';const text=document.createElement('div');const title=document.createElement('strong');title.textContent=place;const detail=document.createElement('small');detail.textContent=edge;text.append(title,detail);row.append(image,text);page.append(row);}
    action('Open City Price Board',()=>showPriceHub());
   }else if(entry.ad==='flights'){
-   heading.textContent='NIGHTLINE · FLY THE CIRCUIT';summary.textContent='New York · Chicago · Miami · Los Angeles · Atlanta. New streets, new chapters. One game day per flight.';
+   heading.textContent='NIGHTLINE · FLY THE CIRCUIT';summary.textContent='New York · Chicago · Miami · Los Angeles · Atlanta · Las Vegas · Dallas · Detroit. New streets, new chapters. One game day per flight.';
    const img=document.createElement('img');img.src='plane_depart.webp';img.alt='Original nighttime view from the airplane window';img.className='sf-ad-flight';page.append(img);action('Visit Travel Desk',()=>showTravel());
   }else if(entry.ad==='street-watch'){
    heading.textContent='STREET WATCH · THE EIGHT';
@@ -356,7 +387,7 @@
    const market=document.createElement('small');market.className='sf-city-market-note';market.textContent='TODAY’S MARKET SNAPSHOT · '+(local?.edge||'Check the city price board.');page.append(market);
   }else{
    heading.textContent='AFTER HOURS · STREET GAMES';summary.textContent='A different character. A different challenge. The stakes are game cash.';
-   for(const [id,title] of [['donnie','7–11 Street Dice'],['perrkey','Five-Card Draw'],['comedian','Mystery Cards'],['cake','Combo Challenge'],['connor','Market Read'],['tommy','Block Grid'],['rico','Counter Test'],['eddy','Silent Signal']]){const row=document.createElement('div');row.className='sf-ad-game';const f=find(id);const im=document.createElement('img');im.src=f.image;im.alt=f.name;const label=document.createElement('span');label.textContent=f.name+' · '+title;row.append(im,label);page.append(row)}
+   for(const [id,title] of [['donnie','7–11 Street Dice'],['perrkey','Texas Hold’em · PU$HER rank'],['comedian','Mystery Cards'],['cake','Back Room Pinball'],['connor','Market Read'],['tommy','Block Grid'],['rico','Home Run Derby'],['eddy','Silent Signal']]){const row=document.createElement('div');row.className='sf-ad-game';const f=find(id);const im=document.createElement('img');im.src=f.image;im.alt=f.name;const label=document.createElement('span');label.textContent=f.name+' · '+title;row.append(im,label);page.append(row)}
    const teaser=document.createElement('p');teaser.className='sf-ad-tagline';teaser.textContent='Find them during your run. What happens next is your story.';page.append(teaser);
   }
   const footer=document.createElement('small');footer.textContent='THE MARKET TIMES · PEOPLE. PRODUCTS. PLACES. POWER.';page.append(footer);return page;
@@ -370,8 +401,8 @@
    <h3>Chicago to Atlanta: Tension builds as independent traders move</h3>
    <p>Chicago's street scene is changing as rival crews compete for territory. All eyes turn to Atlanta, where new players are making moves. The market never sleeps.</p>
    <blockquote>Different cities. Different rules. Same game.</blockquote>
-   <h3>MARKET WATCH</h3><p>Today’s market watch. Quotes change every day; see the market board for the latest.</p>
-   <ul class="sf-readable-goods"><li>Cannabis / Weed</li><li>Cocaine</li><li>Percs</li><li>Molly</li><li>Lean</li><li>Pressed Pills</li><li>Meth</li><li>Sneakers</li><li>Vintage Tees</li><li>Mixtapes</li></ul><h3>MORE ON THE MARKET</h3><p>Crack, Special K, Heroin and LSD have joined the market listings.</p>
+   <h3>MARKET WATCH</h3><p>Historic catalog from the original artwork. Not today’s prices. See the current edition’s Market Watch.</p>
+   <ul class="sf-readable-goods"><li>Cannabis / Weed</li><li>Cocaine</li><li>Percs</li><li>Molly</li><li>Lean</li><li>Pressed Pills</li><li>Meth</li><li>Sneakers</li><li>Vintage Tees</li><li>Mixtapes</li></ul><h3>MORE ON THE MARKET</h3><p>Original catalog announcement. This archived page does not reflect current quotes.</p>
    <h3>MARKET RUN AIRLINES</h3><p>Your next chapter is one flight away. See the Travel Desk for departures.</p>
    <h3>FEATURE: THE MILLION DOLLAR MIXTAPE</h3><p>One cassette. One million dollars. Nobody knows where it is. Rumor has it the tape contains unreleased tracks and secrets that could change everything.</p>
    <h3>REAL ESTATE · BLOCKS FOR SALE</h3><p>South Loop. West Side. Englewood. Atlanta. The property desk is watching all four neighborhoods. Check Empire for current listings.</p>
@@ -392,16 +423,17 @@
  function marketMagazine(edition){
    if(!edition||gameEnded||storyApi()?.pending())return;
    const pages=[
-    {label:'Today’s front page · Market Times',ad:'front'},
-    {label:'Original Market Times · Cover',file:'market-comic-07a.webp'},
-    {label:'Inside · Classifieds',file:'market-comic-07b.webp'},
-    {label:'Local classifieds · New edition',ad:'city',city:edition.city},
-    {label:'City markets · Live board',ad:'markets'},
+    {label:'Front page · Day '+edition.day,ad:'front'},
+    {label:'Market watch · Day '+edition.day,ad:'daily-quotes'},
+    {label:'Local classifieds · Day '+edition.day,ad:'city',city:edition.city},
+    {label:'City market snapshots',ad:'markets'},
     {label:'Travel · Nightline',ad:'flights'},
     {label:'After Hours · Street games',ad:'games'},
     ...Object.keys(cityClassifieds).map(place=>({label:place+' · Local tales & classifieds',ad:'city',city:place})),
     {label:'Street Watch · The eight characters',ad:'street-watch'},
-    {label:'World Desk · Simulated global news',ad:'world-news'}
+    {label:'World Desk · Simulated global news',ad:'world-news'},
+    {label:'ARCHIVE · Original Market Times cover',file:'market-comic-07a.webp'},
+    {label:'ARCHIVE · Original inside classifieds',file:'market-comic-07b.webp'}
    ];let index=0,readable=true;
    screen('<div class="sf-reader-top"><div><div class="sf-kicker">MARKET RUN · DAY '+edition.day+' · '+edition.city+'</div><div class="sf-reader-title">THE MARKET TIMES</div></div><button data-close>Close</button></div><div class="sf-reader-status"><span id="sf-magazine-label"></span><button id="sf-magazine-mode" hidden>View artwork</button><button id="sf-magazine-zoom" aria-pressed="false" hidden>Zoom</button></div><div class="sf-reader-stage" id="sf-magazine-stage"></div><div class="sf-reader-controls"><button id="sf-magazine-prev">◀ Previous</button><select id="sf-magazine-select" aria-label="Magazine sections"></select><button id="sf-magazine-next">Next ▶</button></div><p class="sf-reader-hint">Swipe to turn pages · Scroll to read · Tap artwork to zoom</p>','sf-reader sf-book-reader');
    const stage=$('#sf-magazine-stage'),select=$('#sf-magazine-select'),zoom=$('#sf-magazine-zoom'),mode=$('#sf-magazine-mode');mode.onclick=()=>{readable=!readable;frame()};zoom.onclick=()=>bookZoom(stage,zoom);
@@ -417,7 +449,7 @@
    $('#sf-buy-edition').onclick=()=>{const e=owned||api.buyEdition(kind);if(!e){$('#sf-edition-message').textContent='This edition is unavailable.';return}read(e)};
    const old=api.editions(kind).slice().reverse().filter(e=>!owned||e.day!==owned.day||e.city!==owned.city);
    const box=$('#sf-edition-archive');if(old.length){const label=document.createElement('h3');label.textContent='YOUR PREVIOUS EDITIONS';box.append(label);old.forEach(e=>{const b=document.createElement('button');b.type='button';b.textContent=e.city+' · Day '+e.day;b.onclick=()=>read(e);box.append(b)})}
-   if(kind==='comic'){const b=document.createElement('button');b.type='button';b.textContent='Original comic preview';b.onclick=()=>openComicReader();box.append(b)}
+   if(kind==='comic'){const b=document.createElement('button');b.type='button';b.textContent='Original comic preview';b.onclick=()=>openComicReader();box.append(b);const lifetime=document.createElement('button');lifetime.type='button';lifetime.textContent='Your lifetime comic';lifetime.onclick=()=>{dismiss();window.marketLegacy?.openComic()};box.append(lifetime)}
    $('[data-close]').onclick=()=>{dismiss();resumeStoryConflict();if(!document.querySelector('.overlay'))renderAll()};
  }
  function generatedComic(edition,requested=0){
@@ -454,28 +486,39 @@
  function showDonnieDice(button){
    const dice=window.donnieStreetDice;
    if (!dice?.available()) return;
+   if(!dice.legacyPending?.()&&window.marketDonnieBridge?.open()){return;}
    const point=dice.point(),stake=money(dice.stake);
-   screen('<div class="sf-res sf-dice"><div class="sf-kicker">Donnie · Street Luck</div><h2>7–11 STREET DICE</h2><p>One round per in-game week · Stake '+stake+' game cash only.</p><div class="sf-dice-pair" aria-label="Two dice"><span class="sf-die" aria-hidden="true">?</span><span class="sf-die" aria-hidden="true">?</span></div><p id="sf-dice-outcome" role="status">'+(point?'POINT '+point+' · Roll it again before a 7.':'First throw: 7 or 11 wins; 2, 3 or 12 loses. Any other total sets your point.')+'</p><button class="sf-primary" id="sf-dice-roll">'+(point?'Roll for point '+point:'Roll · '+stake)+'</button><button id="sf-dice-back">Back to Donnie</button></div>','sf-dice-shell');
-   const roll=$('#sf-dice-roll'), outcome=$('#sf-dice-outcome'), pair=root.querySelectorAll('.sf-die');
+   screen('<div class="sf-res sf-dice"><div class="sf-kicker">Donnie · Street Luck</div><h2>7–11 STREET DICE</h2><div class="donnie-dice-table"><img src="donnie-favor.webp" alt="Donnie at the corner"><div class="sf-dice-pair" aria-label="Two dice"><span class="sf-die" aria-hidden="true">?</span><span class="sf-die" aria-hidden="true">?</span></div></div><p id="sf-dice-outcome" role="status">'+(point?'POINT '+point+' · Roll it again before a 7.':'One round per in-game week · Stake '+stake+' game cash.')+'</p><details class="donnie-dice-help"><summary>HOW TO PLAY</summary><p>First throw: 7 or 11 wins. 2, 3 or 12 loses. Any other total becomes your point. Roll that point again before a 7 to win. A win returns your stake plus the same amount; a loss costs the stake.</p></details><button class="sf-primary" id="sf-dice-roll">'+(point?'Roll for point '+point:'Roll · '+stake)+'</button><button id="sf-dice-back">Back to Donnie</button></div>','sf-dice-shell');
+   const roll=$('#sf-dice-roll'), outcome=$('#sf-dice-outcome'), pair=root.querySelectorAll('.sf-die'), scene=root;
+   const dicePair=scene.querySelector('.sf-dice-pair'), back=$('#sf-dice-back');
+   const faces=['','⚀','⚁','⚂','⚃','⚄','⚅'];
    roll.onclick=()=>{
-     roll.disabled=true;
+     if(roll.disabled)return;
+     roll.disabled=true;back.disabled=true;
      const result=dice.roll();
-     if(!result){outcome.textContent='The round is unavailable.';return;}
-     const faces=['','⚀','⚁','⚂','⚃','⚄','⚅'];
+     if(!result){outcome.textContent='The round is unavailable.';back.disabled=false;return;}
+     outcome.textContent='Dice rolling…';
+     dicePair.classList.add('rolling');
      pair[0].textContent=faces[result.a];pair[1].textContent=faces[result.b];
-     root.querySelector('.sf-dice-pair').setAttribute('aria-label','Rolled '+result.a+' and '+result.b);
-     outcome.textContent=result.a+' + '+result.b+' = '+result.total+' · '+result.result;
-     outcome.dataset.outcome=result.outcome;
-     if(result.outcome==='point'){
-       roll.textContent='Roll for point '+result.point;roll.disabled=false;
-       button.textContent='Continue 7–11 · Point '+result.point;
-     }else{
-       roll.textContent=result.outcome==='win'?'WIN':'LOSS';button.disabled=true;button.textContent='Dice played this week';
-       const beat=lastBeatById.get('donnie');if(beat)storyApi()?.choose(beat,'dice-'+result.outcome);
-       if(result.outcome==='loss'){addRedemptionButton(root.querySelector('.sf-dice'),'donnie',beat);window.offerRedemptionFor('donnie');}
-     }
+     try{scratchSound()}catch(e){}
+     const settle=()=>{
+       if(root!==scene||!scene.isConnected)return;
+       dicePair.classList.remove('rolling');back.disabled=false;
+       dicePair.setAttribute('aria-label','Rolled '+result.a+' and '+result.b);
+       outcome.textContent=result.a+' + '+result.b+' = '+result.total+' · '+result.result;
+       outcome.dataset.outcome=result.outcome;
+       if(result.outcome==='point'){
+         roll.textContent='Roll for point '+result.point;roll.disabled=false;
+         button.textContent='Continue 7–11 · Point '+result.point;
+       }else{
+         roll.textContent=result.outcome==='win'?'WIN':'LOSS';button.disabled=true;button.textContent='Dice played this week';
+         const beat=lastBeatById.get('donnie');if(beat)storyApi()?.choose(beat,'dice-'+result.outcome);
+         if(result.outcome==='loss'){addRedemptionButton(scene.querySelector('.sf-dice'),'donnie',beat);window.offerRedemptionFor('donnie');}
+       }
+     };
+     if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)settle();else setTimeout(settle,950);
    };
-   $('#sf-dice-back').onclick=()=>{dismiss();renderAll()};
+   back.onclick=()=>{dismiss();renderAll()};
  }
  function addRedemptionButton(host,id,beat){
    if(!host||host.querySelector('[data-redemption="'+id+'"]'))return;
@@ -493,7 +536,7 @@
  // all new narrative belongs to the game run, not the fixed comic book canon.
  const storyLines={
   donnie:['A pair of dice rolls across the counter. Donnie watches your face.','Donnie makes room at the table. Luck has a price, and so does pride.','The corner goes quiet. Donnie asks whether you trust your luck or your feet.'],
-  perrkey:['Perrkey studies the rhythm of your steps before he says a word.','A familiar silhouette blocks the streetlight. Perrkey wants to see what you learned.','Perrkey taps his shoe against the pavement. The whole block is listening.'],
+  perrkey:['Perrkey studies the rhythm of your steps before she says a word.','A familiar silhouette blocks the streetlight. Perrkey wants to see what you learned.','Perrkey taps her shoe against the pavement. The whole block is listening.'],
   cake:['Cake Jaw Jesse leans back, waiting for you to make the first move.','The pavement seems to narrow as Jesse takes his place in the crowd.','Jesse grins at the commotion. Muscle is only one way to make an impression.'],
   comedian:['The Comedian turns over a card. The punchline is yours to write.','A laugh cuts through the noise. The Comedian knows how quickly fortunes turn.','There is a joke in every bad decision, the Comedian says. He waits for yours.'],
   connor:['Connor watches the market board. Every move has another side.','The Market Man slides a note across the counter. Opportunity never waits.','Connor studies the street like a ledger. The numbers have changed since last time.'],
@@ -542,7 +585,7 @@
  function recordNativeChoices(comic,beat){
    if(!comic||!beat||beat.mandatory)return;
    for(const button of comic.querySelectorAll('button')){
-     if(button.matches('[data-redemption],[data-pressure-spar],[data-donnie-dice],[data-character-game],.sf-story-unlocked,.sf-story-page')||button.textContent.trim()==='Friendly spar')continue;
+     if(button.matches('[data-redemption],[data-pressure-spar],[data-donnie-dice],[data-donnie-scratch],[data-character-game],.sf-story-unlocked,.sf-story-page')||button.textContent.trim()==='Friendly spar')continue;
      let label=button.textContent.trim().toLowerCase();
      if(/^(fight|stand ground)$/.test(label))continue;
      const outcome=/pay respect/.test(label)?'pay':/run|walk away|slip away|keep moving|decline|ignore|leave/.test(label)?'leave':/play a hand/.test(label)?'play':/deal|buy|sell/.test(label)?'deal':'talk';
@@ -569,19 +612,20 @@
    $('[data-close]').onclick=()=>{dismiss();resumeStoryConflict()};
  }
  // Character mini-games use fictional in-game cash only; friendly spar is still free.
- const miniTitles={perrkey:'Five-Card Draw',cake:'Cake Jaw Combo',connor:'Market Man’s Read',tommy:'Tommy’s Block Grid',rico:'Rico’s Counter Test',eddy:'Eddy’s Silent Signal'};
+ const miniTitles={perrkey:'Texas Hold’em',cake:'Cake Jaw’s Pinball',connor:'Market Man’s Read',tommy:'Tommy’s Block Grid',rico:'Rico’s Home Run Derby',eddy:'Eddy’s Silent Signal'};
  function miniButton(comic,beat){
    if(!comic||!beat||beat.mandatory||!miniTitles[beat.id])return;
-   const b=document.createElement('button');b.className='btnGold';b.type='button';b.dataset.characterGame=beat.id;const stake=storyApi()?.miniStake(beat.id)||0;b.textContent=miniTitles[beat.id]+' · '+money(stake)+' game cash';
+   const b=document.createElement('button');b.className='btnGold';b.type='button';b.dataset.characterGame=beat.id;if(beat.id==='perrkey'&&window.marketPokerBridge){b.textContent='PLAY POKER · TEXAS HOLD’EM';b.disabled=!window.marketPokerBridge.available();if(b.disabled)b.textContent=window.marketPokerBridge.unlocked()?'POKER · $250 minimum':'POKER · Unlock at PU$HER rank';b.onclick=()=>window.marketPokerBridge.open(beat);comic.append(b);return;}const stake=storyApi()?.miniStake(beat.id)||0;b.textContent=miniTitles[beat.id]+' · '+money(stake)+' game cash';
    if(!storyApi()?.miniAvailable(beat.id)){b.disabled=true;b.textContent=miniTitles[beat.id]+' · '+(storyApi()?.miniUnavailableReason(beat.id)||'Unavailable')}
    b.onclick=()=>openCharacterGame(beat,b);comic.append(b);
  }
  function openCharacterGame(beat,originButton){
-   const f=find(beat.id);if(!f||!miniTitles[beat.id])return;
+   if(beat.id==='rico'&&window.marketRicoDerbyBridge){window.marketRicoDerbyBridge.open(beat);return;}
+   if(beat.id==='perrkey'&&window.marketPokerBridge){window.marketPokerBridge.open(beat);return;}const f=find(beat.id);if(!f||!miniTitles[beat.id])return;
    let ended=false,started=false,stake=storyApi()?.miniStake(beat.id)||0,safetyTimer=0;
    const rules={
      perrkey:'Five cards each. Choose up to three cards to discard. Better poker hand wins. Tie returns the stake. One hand per in-game week.',
-     cake:'Repeat Cake Jaw’s three-move combo in the exact order. Three rounds, one mistake ends the challenge.',
+     cake:'Three balls. Pull and release the plunger, then use LEFT and RIGHT flippers. Hit the center spinner for 100 per revolution. Light all four diamond corners on one ball for a 5,000-point bonus; then repeat. Play all three balls, then beat Jesse’s final score to win. Keyboard: A/D or arrows; hold and release Space to launch.',
      connor:'Read the market ticker. Choose whether the latest quote moved up, down or stayed flat. Three correct reads win.',
      tommy:'Remember the marked tiles on Tommy’s grid, then tap those tiles. A test of concentration.',
      rico:'Wait for the OPEN signal, then counter. A tap before the signal loses. Three clean counters win.',
@@ -604,7 +648,7 @@
    start.onclick=()=>{
     if(started||!storyApi()?.miniStart(beat.id)){setStatus('This round is not available.');return}
     started=true;start.remove();stage.replaceChildren();
-    ({perrkey:poker,cake:combo,connor:readMarket,tommy:blockGrid,rico:counter,eddy:silentSignal}[beat.id])();
+    ({perrkey:poker,cake:pinball,connor:readMarket,tommy:blockGrid,rico:counter,eddy:silentSignal}[beat.id])();
    };
    // Rank 5-card poker including ace-low straight, with all tie breakers.
    function rankHand(hand){
@@ -624,11 +668,7 @@
      const p=document.createElement('p');p.className='sf-poker-result';p.textContent='You: '+hand.map(label).join('  ')+' · '+names[a[0]]+' | Perrkey: '+dealer.map(label).join('  ')+' · '+names[b[0]];stage.append(p);finishMini(cmp>0?'win':cmp<0?'loss':'draw');
     },'sf-primary');
    }
-   function combo(){
-    const labels=['JAB','HOOK','KICK'];let round=0;
-    function next(){if(ended)return;stage.replaceChildren();if(round===3){finishMini('win');return}const seq=Array.from({length:3},()=>labels[rnd(3)]);let pos=0;setStatus('Round '+(round+1)+' / 3 · Memorize: '+seq.join(' • '));button('READY',()=>{stage.replaceChildren();setStatus('Repeat the combo');for(const label of labels)button(label,()=>{if(label!==seq[pos++])finishMini('loss');else if(pos===3){round++;next()}},'sf-arcade-mini')},'sf-primary')}
-    next();
-   }
+   function pinball(){if(!window.CakePinball){finishMini('draw');return;}const shell=stage.closest('.sf-character-mini');const paragraphs=[...shell.querySelectorAll(':scope > p:not(#sf-mini-status)')];const help=document.createElement('details');help.className='cake-compact-help';const summary=document.createElement('summary');summary.textContent='HOW TO PLAY · '+money(stake)+' stake';help.append(summary,...paragraphs);shell.insertBefore(help,stage);shell.classList.add('cake-playing');window.CakePinball.mount(stage,{finish:finishMini,beat,stake});}
    function readMarket(){
     let round=0;function next(){if(ended)return;stage.replaceChildren();if(round===3){finishMini('win');return}const base=80+rnd(30),delta=rnd(3)-1,newQuote=base+delta*(2+rnd(6));setStatus('Read '+(round+1)+' / 3');const q=document.createElement('div');q.className='sf-mini-indicator';q.textContent='Previous quote: $'+base+' · Latest: $'+newQuote;stage.append(q);for(const [i,label] of ['DOWN','FLAT','UP'].entries())button(label,()=>{if(i-1!==delta)finishMini('loss');else{round++;next()}},'sf-arcade-mini')}
     next();
@@ -648,7 +688,7 @@
     next();
    }
  }
- const pressureDialogue={donnie:'Word travels fast. Want to sharpen your moves?',perrkey:'The block is hot. Show me your footwork.',cake:'Time to see who can stand their ground.',comedian:'The street is loud. Care for a different kind of hand?',connor:'Markets are moving. Keep your footing.',tommy:'Things are getting tense out here.',rico:'You holding your own on this block?',eddy:'No speech. Just a nod.'};
+ const pressureDialogue={donnie:'Word travels fast. Want to sharpen your moves?',perrkey:'The block is hot. Show me your footwork.',cake:'Come on. I’ve got a machine in the back. Beat my score.',comedian:'The street is loud. Care for a different kind of hand?',connor:'Markets are moving. Keep your footing.',tommy:'Things are getting tense out here.',rico:'You holding your own on this block?',eddy:'No speech. Just a nod.'};
  let pressureBag=[];
  function nextPressureCharacter(){
   if(!pressureBag.length){pressureBag=roster.slice();for(let i=pressureBag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pressureBag[i],pressureBag[j]]=[pressureBag[j],pressureBag[i]]}}
@@ -687,7 +727,7 @@
   const mustWin=heat>=70&&['tommy','rico','eddy'].includes(id);
   const beat=storyApi()?.begin(id,mustWin);decorateStory(comic,beat);
   if(beat?.mandatory)requireVictory(comic,beat);
-  if(!beat?.mandatory){if(id==='donnie')addDonnieDice(comic);miniButton(comic,beat);addRedemptionButton(comic,id,beat);}
+  if(!beat?.mandatory){if(id==='donnie'&&(t.includes('7–11')||(!comic.querySelector('.donniePickRow')&&!comic.querySelector('.favor-scene'))))addDonnieDice(comic);miniButton(comic,beat);addRedemptionButton(comic,id,beat);}
   recordNativeChoices(comic,beat);
   if(comic.querySelector('.favor-scene')){
     comic.classList.add('favor-card');

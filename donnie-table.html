@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Donnie · Market Run</title>
+<link rel="stylesheet" href="donnie-practice.css?v=3">
+</head>
+<body>
+<main class="room">
+ <header><div><span class="kicker">MARKET RUN · DONNIE</span><h1>7–11 STREET DICE</h1></div><button class="sound" id="sound" aria-pressed="true" aria-label="Toggle dice sound">SOUND ON</button></header>
+ <div class="modes" role="group" aria-label="Choose dice game"><button id="headsup" aria-pressed="true">YOU &amp; DONNIE</button><button id="circle" aria-pressed="false">STREET CIRCLE</button></div>
+ <div class="table">
+  <img class="donnie" src="donnie-favor.webp" alt="Donnie at the corner">
+  <div class="line" id="line">“High roll gets the dice.”</div>
+  <div class="felt">
+   <div class="totals"><span>YOUR CASH <b id="wallet">$3,000</b></span><span>POINT <b id="point">—</b></span><span>POT <b id="stake">$0</b></span></div><div class="shooter" id="shooter">ROLL FOR SHOOTER</div><div class="seats" id="seats" aria-label="Players"></div>
+   <div class="dice" id="dice" role="img" aria-label="Ready to roll"><div class="die" id="die1"><b>?</b></div><div class="die" id="die2"><b>?</b></div><div class="die" id="die3" hidden><b>?</b></div><div class="die" id="die4" hidden><b>?</b></div></div>
+   <div id="result" class="result" role="status" aria-live="polite">Each player rolls one die; highest shoots.</div>
+  </div>
+ </div>
+ <div class="actions">
+  <button class="gold" id="roll">ROLL FOR SHOOTER</button><div class="bet-options" id="bet-options" hidden><button data-wager="fade">FADE · $50</button><button data-wager="do">DO · $50</button><button data-wager="dont">DON’T · $50</button><button data-wager="sit">SIT OUT</button></div>
+  <button id="next" hidden>PLAY AGAIN</button>
+  <details><summary>HOW TO PLAY</summary><p>High die chooses the shooter. A $100 shooter bet is matched by one or more players. First throw: <b>7 or 11 wins; 2, 3 or 12 loses.</b> Any other total sets a point. Roll the point before a 7 to win. Only a seven-out passes the dice clockwise. No extra bet on point rolls.</p><p>Street circle: fade $50 to match part of another player’s bet, or take a separate $50 Do (with shooter) / Don’t (against shooter) side bet. Sit out to watch without spending game cash.</p></details>
+  <div class="foot"><span>WINS <b id="wins">0</b> · LOSSES <b id="losses">0</b></span><button id="reset">BACK TO MARKET RUN</button></div>
+ </div>
+ <p class="disclosure">Fictional game cash · your run saves automatically.</p>
+</main>
+<script src="donnie-table.js?v=1"></script>
+</body></html>

@@ -1,0 +1,130 @@
+.comic-tools{display:grid;grid-template-columns:1fr auto;gap:7px;margin:6px 0}.comic-tools .button{font-size:12px;min-height:42px;padding:7px 9px}
+#comicScene{width:min(94vw,565px);max-width:565px;max-height:94dvh;margin:auto;padding:9px;background:#e6d3a8;color:#1b170e;border:4px double #7d5d32;border-radius:3px;box-shadow:0 14px 60px #000c;overflow:auto;overscroll-behavior:contain}
+#comicScene::backdrop{background:#090703ed}.comic-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 3px 6px;font-size:11px;letter-spacing:1px;font-weight:950}.comic-head .button{min-height:38px;font-size:12px;padding:6px 10px}
+#comicPage{border:2px solid #24140d;box-shadow:2px 3px 0 #806338;overflow:hidden;background:#eddbb8;padding:6px;font-family:Georgia,serif}#comicTitle{font-family:Georgia,serif;font-size:clamp(26px,6vw,36px);line-height:1.02;color:#22140e;margin:3px 3px 5px;font-weight:900}#comicMeta{font:bold 11px system-ui;letter-spacing:1.3px;padding:2px 4px 6px}
+.comic-panel{position:relative;border:3px solid #221710;overflow:hidden;background:#17120c;isolation:isolate}.comic-portrait{aspect-ratio:1.7;min-height:160px}.comic-portrait .comic-art{position:absolute;inset:-4%;background:url('perrkey-real-grip.webp') 14% 4%/178% auto no-repeat;transform-origin:25% 25%;filter:contrast(1.12) saturate(.83)}.comic-portrait::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent 0 3px,#09060220 4px 5px);pointer-events:none;mix-blend-mode:multiply;z-index:1}
+.comic-speech{position:absolute;right:4%;bottom:6%;max-width:61%;padding:10px 11px;background:#fff1c9;border:2px solid #25190d;border-radius:50% 40% 42% 37%/30% 30% 30% 30%;color:#22160d;line-height:1.2;font-size:clamp(15px,4.3vw,21px);font-weight:bold;box-shadow:3px 4px 0 #26190cbf;z-index:2;text-align:center}.comic-speech:after{content:'';position:absolute;left:-11px;bottom:23%;width:12px;height:15px;background:#fff1c9;border-left:2px solid #25190d;border-bottom:2px solid #25190d;transform:skew(-30deg) rotate(15deg);z-index:-1}.comic-question{padding:7px 8px;border:2px solid #312215;margin:6px 0;background:#f8ecca;font-size:16px;font-weight:700}
+.comic-action{margin-top:7px;min-height:152px;padding:6px 8px 8px;background:#183321 url('perrkey-table-down.webp') center 57%/110% auto no-repeat;color:#fff1c8}.comic-action::before{content:'';position:absolute;inset:0;background:#102719c4;z-index:-1}.comic-action .card-row{gap:4px;padding:0;position:relative;z-index:2}.comic-action .card{width:clamp(29px,8vw,46px);aspect-ratio:.72;border-radius:3px}.comic-label{text-align:center;font:bold 11px system-ui;letter-spacing:1px;text-shadow:0 1px 2px #000;margin:4px 0}.comic-handrow{display:flex;align-items:flex-end;justify-content:space-around;gap:8px}.comic-handrow>div{flex:1}.comic-split{width:1px;align-self:stretch;opacity:.45;background:#d4ba82}.comic-resultbar{display:flex;gap:8px;align-items:center;justify-content:space-between;background:#21160fe0;padding:5px 7px;margin:0 0 5px;font:bold 12px system-ui;color:#ffe1a1;border:1px solid #ad884b}.comic-chips{position:absolute;inset:0;pointer-events:none}.comic-chip{position:absolute;width:25px;height:25px;top:45%;left:50%;border-radius:50%;background:radial-gradient(circle,#963633 50%,#e9ce8c 54%,#963633 62%);border:3px dashed #f7e8b8;box-shadow:1px 3px 0 #40311c;opacity:0;z-index:3}.comic-chip:nth-child(2){--dx:-12px;--delay:.10s;background:radial-gradient(circle,#242323 50%,#f0dc9a 54%,#242323 62%)}.comic-chip:nth-child(3){--dx:12px;--delay:.20s}.comic-action[data-outcome="0"] .comic-chip{--end:83%}.comic-action[data-outcome="1"] .comic-chip{--end:10%}.comic-action[data-outcome="-1"] .comic-chip{--end:13%}.comic-action[data-outcome="-1"] .comic-chip:nth-child(2){--end:83%}.comic-action[data-outcome="talk"] .comic-chips{display:none}
+#comicCaption{font:bold 16px/1.3 Georgia,serif;color:#25190d;margin:8px 2px 3px}.comic-nav{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;margin-top:8px}.comic-nav .button{font-size:12px;min-height:44px;padding:6px}
+.play-motion .comic-art{animation:comicCamera 2.5s ease-out both}.play-motion .comic-speech{animation:comicSpeech .55s .35s cubic-bezier(.18,.9,.25,1.2) both}.play-motion .comic-action{animation:comicPanel .65s .45s ease-out both}.play-motion .comic-action .card{animation:comicDeal .65s .6s ease-out both}.play-motion .comic-chip{animation:comicChips 1.15s calc(.9s + var(--delay,0s)) ease-in-out both}
+@keyframes comicCamera{from{transform:scale(1.04) translate(2%,2%)}to{transform:scale(1.13) translate(-2%,-1%)}}@keyframes comicSpeech{from{opacity:0;transform:translate(16px,10px) scale(.88)}to{opacity:1;transform:none}}@keyframes comicPanel{from{clip-path:inset(100% 0 0)}to{clip-path:inset(0)}}@keyframes comicDeal{from{opacity:0;transform:translateY(-22px) rotate(-8deg)}to{opacity:1;transform:none}}@keyframes comicChips{0%{opacity:0;top:43%;transform:translateX(var(--dx,0px)) rotate(-18deg)}20%{opacity:1}85%{opacity:1;top:var(--end);transform:translateX(var(--dx,0px)) rotate(12deg)}100%{opacity:0;top:var(--end)}}
+@media(prefers-reduced-motion:reduce){.play-motion *{animation:none!important}.comic-chip{display:none}}
+/* In-world story: never cover the cards, turn controls or chip animations. */
+.table-moment{position:absolute;z-index:6;top:3%;right:1.8%;width:35%;max-width:210px;padding:6px 8px;background:#f5e6c9ed;color:#21160d;border:2px solid #4d3523;border-radius:8px 8px 9px 3px;box-shadow:1px 3px 0 #130d076b;font:bold clamp(11px,2.6vw,15px)/1.2 Georgia,serif;pointer-events:none}
+.moment-label{display:block;font:800 10px/1.2 system-ui;letter-spacing:.9px;color:#75432b;margin-bottom:3px}
+.table-moment::after{content:'';position:absolute;left:-7px;bottom:9px;border:6px solid transparent;border-right-color:#f5e6c9;transform:rotate(-16deg)}
+.moment-active{animation:momentIn .35s cubic-bezier(.2,.85,.25,1) both}
+#tableMomentGlow{position:absolute;inset:0;z-index:0;background:radial-gradient(ellipse at 50% 2%,#f5bf6340,transparent 45%);opacity:0;pointer-events:none}
+#tableMomentGlow.glow-active{animation:roomLight 5s ease-in-out both}
+@keyframes momentIn{from{opacity:0;transform:translateY(-5px) translateX(5px)}to{opacity:1;transform:none}}
+@keyframes roomLight{0%,100%{opacity:0}25%,70%{opacity:.55}50%{opacity:.3}}
+@media(prefers-reduced-motion:reduce){.moment-active,#tableMomentGlow.glow-active{animation:none!important}}
+/* Mechanical actions instead of a camera cut. */
+.newly-dealt{animation:dealOntoFelt .38s cubic-bezier(.18,.74,.26,1) var(--deal-delay,0s) both}
+@keyframes dealOntoFelt{0%{opacity:0;transform:translateY(-44%) rotate(-8deg) scale(.82)}100%{opacity:1;transform:none}}
+.scene.seated .player{transition:top .45s cubic-bezier(.22,.65,.2,1),left .45s ease,width .45s ease,height .45s ease,opacity .35s ease}
+.scene.seated.mucked .player{transition:top .5s ease-in,left .5s ease-in,width .5s ease-in,height .5s ease-in,opacity .2s .3s linear}
+#soundToggle{margin-left:auto;white-space:nowrap;font-size:11px;min-height:42px;padding:5px 7px}
+@media(prefers-reduced-motion:reduce){.newly-dealt{animation:none}.scene.seated .player{transition:none}}
+/* The room is the focal point, not a table-picker menu. */
+.scene:not(.seated){background-image:url('perrkey-table-down.webp');background-size:100% 100%;background-position:center;aspect-ratio:3/4;max-width:590px;margin:0 auto;padding:0;min-height:0}
+main:not(.in-game){max-width:640px}
+.scene:not(.seated)::after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 45% 0%,#f7b54a22,transparent 35%);pointer-events:none;animation:roomLight 6s ease-in-out infinite}
+.entry{border:0;padding:7px 3px;background:none;gap:5px}
+.entry-line{font-size:15px;background:#21180fd9;padding:7px 10px;border-left:2px solid #d0a45f;color:#f9e2ad}
+.entry .seat-form{display:grid;gap:3px}.seat-form label{font-weight:800;color:#e6c078;font-size:13px}
+.buyin-row{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;padding:3px 0}.buyin-row>span{font-size:25px;font-weight:900;color:#e5c17a}
+#buyin{width:100%;min-width:0;min-height:47px;border:1px solid #b79a5b;border-radius:5px;background:#20190f;color:#fff0c9;font-size:23px;font-weight:900;padding:7px 9px}
+#blinds,#walletLine{font-size:12px;color:#e7ca8b;line-height:1.3}
+.comic-tools{display:flex;justify-content:center;margin:12px 0 5px}.comic-tools .button{font-size:12px;min-height:39px}
+.inline-chat{border:1px solid #b18b43;background:#21170d;border-radius:8px;padding:8px;margin:4px 0 9px;color:#fbedc7}.inline-chat p{margin:0 0 8px;font-weight:750}.inline-chat .talk-options{display:grid;grid-template-columns:1fr 1fr;gap:5px}.inline-chat button{font-size:13px;min-height:43px;padding:8px;white-space:normal}
+@media (max-width:759px){.scene:not(.seated){width:100%;aspect-ratio:3/4;max-height:56dvh;background-size:contain;background-color:#100c08}.entry{margin:0 4px}.controls{padding-top:3px}.status:empty{display:none}}
+@media(prefers-reduced-motion:reduce){.scene:not(.seated)::after{animation:none}}
+/* Real separated artwork layers: the grip, card ink, thumbs and wrist travel together. */
+.scene.seated{background-image:url('perrkey-clean-plate.webp');overflow:hidden}
+.scene.seated::before,.scene.seated.cards-down::before,.scene.seated.mucked::before{background:url('perrkey-real-grip.webp') center/100% 100% no-repeat;clip-path:polygon(0 0,100% 0,100% 55%,0 55%);opacity:1;transition:none;z-index:0}
+#motionRig{position:absolute;inset:0;z-index:2;pointer-events:none;transform-origin:50% 100%;will-change:transform}
+#motionRig #hand{pointer-events:auto}
+#physicalGrip,.resting-hand{position:absolute;inset:0;background:url('perrkey-real-grip.webp') center/100% 100% no-repeat;pointer-events:none}
+#physicalGrip{clip-path:polygon(0 100%,0 94%,5% 90%,9% 85%,11% 80%,14% 76%,18% 72%,24% 69%,31.6% 68%,31.3% 60.2%,31.9% 58.3%,49.4% 56.9%,50.4% 57.1%,68.8% 59.3%,70.4% 61.2%,68.7% 69.2%,74.8% 71%,80.3% 74.7%,85% 79.5%,89% 86%,95% 92%,100% 96%,100% 100%);z-index:0}
+.resting-hand{display:none;background-image:url('perrkey-table-down.webp');z-index:1;transform-origin:50% 100%}
+#restLeft{clip-path:polygon(0 100%,0 97%,3% 94%,7% 92%,10% 88%,13% 85%,17% 82.8%,22.8% 82.3%,27% 82.8%,32% 83%,36% 84.9%,39.8% 87.2%,39.8% 88.5%,36.2% 88.2%,34.7% 89.2%,38.7% 90%,38.8% 91.6%,34.7% 93.4%,28% 95.3%,21% 96.8%,17% 100%)}
+#restRight{clip-path:polygon(100% 100%,100% 96%,95% 93%,89% 89%,85% 85%,81% 83.8%,75% 82.5%,68% 82.2%,63% 84%,59.8% 86.9%,59.8% 88.4%,63.6% 88.1%,65.1% 89.1%,61.1% 90.6%,61.2% 92%,65% 93.6%,71% 95.5%,80% 97%,85% 100%)}
+.scene.seated.cards-down #physicalGrip,.scene.seated.mucked #physicalGrip{opacity:0}
+.scene.seated.cards-down .resting-hand,.scene.seated.mucked .resting-hand{display:block}
+.scene.seated .hand-prompt{z-index:7}
+.scene.seated .table-layout{z-index:1}
+.scene.seated #motionRig .player .card{transition:transform .38s ease,background .2s}
+.scene.seated.motion-lowering #motionRig{animation:lowerHands .76s cubic-bezier(.24,.64,.19,1) both}
+.scene.seated.motion-lifting #motionRig{animation:liftHands .76s cubic-bezier(.24,.64,.19,1) both}
+.scene.seated.motion-fold-held #motionRig{animation:pushHeld .76s ease-in-out both}
+.scene.seated.motion-fold-down #motionRig{animation:pushDown .76s ease-in-out both}
+.scene.seated.motion-fold-down .resting-hand,.scene.seated.chip-reach #restRight{animation:reachForward .76s ease-in-out both}
+@keyframes lowerHands{0%{transform:none}28%{transform:translateY(-3%) scale(1.025)}66%{transform:translateY(4%) scale(.95) rotateX(9deg)}100%{transform:translateY(0) scale(.91) rotateX(13deg)}}
+@keyframes liftHands{0%{transform:translateY(0) scale(.91) rotateX(13deg)}38%{transform:translateY(3%) scale(.95)}75%{transform:translateY(-3%) scale(1.025)}100%{transform:none}}
+@keyframes pushHeld{0%{transform:none;opacity:1}63%{transform:translateY(-15%) scale(.87) rotateX(12deg);opacity:1}100%{transform:translateY(-19%) scale(.8);opacity:0}}
+@keyframes pushDown{0%{transform:none;opacity:1}65%{transform:translateY(-20%) scale(.86);opacity:1}100%{transform:translateY(-24%) scale(.78);opacity:0}}
+@keyframes reachForward{0%,100%{transform:none}45%,65%{transform:translateY(-12%) scale(.96)}}
+.scene:not(.seated){width:100%;aspect-ratio:3/4;max-height:none;background-size:100% 100%;position:relative}
+.scene:not(.seated) #motionRig,.scene:not(.seated) .resting-hand{display:none}
+.scene>.entry{position:absolute;z-index:8;left:7%;right:7%;top:47%;background:linear-gradient(#12170edb,#0b1812e0);border:1px solid #baa06a;border-radius:8px;box-shadow:0 4px 14px #0009;padding:9px;gap:5px}
+.scene>.entry .entry-line{background:none;border:0;padding:0;font-size:14px;margin:0 0 5px;font-family:Georgia,serif;line-height:1.25}
+.scene>.entry .seat-form label,.scene>.entry #walletLine,.scene>.entry #blinds{color:#edd8a4}
+.scene>.entry .buyin-row{gap:5px}
+@media(max-width:360px){.scene>.entry{top:43%;left:4%;right:4%;padding:7px}.scene>.entry #sit{padding:8px 6px;font-size:12px}.scene>.entry #buyin{font-size:20px}}
+@media(prefers-reduced-motion:reduce){#motionRig,.resting-hand{animation:none!important}}
+.scene:not(.seated) .hand-prompt{display:none}
+.scene.seated{scroll-margin-top:66px}
+@keyframes lowerHands{0%{transform:none}30%{transform:translateY(-7%) scale(.98)}66%{transform:translateY(2%) scale(.95) rotateX(9deg)}100%{transform:translateY(0) scale(.91) rotateX(13deg)}}
+@keyframes liftHands{0%{transform:translateY(0) scale(.91) rotateX(13deg)}36%{transform:translateY(3%) scale(.95)}70%{transform:translateY(-7%) scale(.99)}100%{transform:none}}
+/* Dialogue belongs to the same dark, smoky game world, rather than an ivory page. */
+.table-moment{background:#120e0be6;color:#f0d398;border:1px solid #987343;box-shadow:2px 4px 9px #0009}
+.table-moment::after{border-right-color:#120e0b}
+.moment-label{color:#ceac6c}
+
+/* Real poker: visible piles, dealt backs, an accessible conversation at the table. */
+#noWhiskey{position:absolute;inset:0;pointer-events:none;z-index:0;background:url('perrkey-no-whiskey.webp') center/100% 100% no-repeat;clip-path:polygon(83% 25%,100% 25%,100% 45%,83% 45%)}
+#tableChips{position:absolute;inset:0;z-index:2;pointer-events:none}.felt-chip-pile{position:absolute;width:27px;height:30px;filter:drop-shadow(2px 3px 2px #0009)}
+#chipPileHer{left:16%;top:37%}#chipPilePot{left:50%;top:36.5%;transform:translateX(-50%)}#chipPileYou{right:9%;top:68%}
+.felt-chip{position:absolute;width:clamp(17px,5.2vw,28px);height:clamp(8px,2.6vw,14px);border-radius:50%;border:2px dashed #d2bd83;box-shadow:0 2px 0 #211107;left:0;bottom:calc(var(--chip-index)*3px);background:#84332d}
+.felt-chip.ivory{background:#d7c59e;border-color:#8d342f}.felt-chip.black{background:#25211c}
+.scene:not(.seated) #tableChips,.scene:not(.seated) #talk,.scene:not(.seated) #chat{display:none}
+.scene.seated #talk{position:absolute;right:2%;top:19.8%;z-index:8;min-height:42px;padding:7px 9px;color:#f1d799;border:1px solid #b78d48;background:#14100dea;font-weight:850;font-size:13px}
+.scene.seated #chat{position:absolute;right:2%;top:29%;width:min(90%,380px);z-index:12;box-shadow:0 7px 25px #000a}
+#chat .say-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px}
+#sayInput{min-width:0;width:100%;font:16px system-ui;padding:8px;background:#0f0b07;color:#fff0c9;border:1px solid #a78a53;border-radius:5px}
+#sayForm label{display:block;margin:3px 0 5px;font-size:13px;font-weight:800}
+#chat details{margin:6px 0;padding:4px}#chat details summary{font-size:12px;min-height:23px}
+.scene.seated.cards-down .player .card.back{background:repeating-linear-gradient(45deg,#702522,#702522 5px,#87332d 5px,#87332d 10px)!important;border:2px solid #d1af70;box-shadow:inset 0 0 0 4px #ad794c,2px 4px 8px #0009;color:#f4d799;font-size:12px}
+.scene.seated .player .card.hole-deal{animation:privateDeal .55s cubic-bezier(.18,.74,.24,1) var(--deal-delay,0s) both}
+@keyframes privateDeal{0%{opacity:0;transform:translateY(-135%) scale(.6) rotate(-10deg)}100%{opacity:1;transform:none}}
+@media(max-width:759px){.scene.seated,.scene:not(.seated){aspect-ratio:4/5}.scene.seated .table-layout{padding:0}.controls{padding-top:2px}.dialogue{padding:4px 7px;margin:3px 0;min-height:0;font-size:13px}.dialogue #conversation{line-height:1.2}.status{min-height:24px;padding:3px;line-height:1.15}.in-game .controls{padding-bottom:calc(18dvh + env(safe-area-inset-bottom))}.in-game #handNumber{font-size:12px}.scene.seated .stage-tag{left:68%;top:38.6%}}
+@media(prefers-reduced-motion:reduce){.scene.seated .player .card.hole-deal{animation:none}}
+
+/* Friction-eased individual card slides. They cross the felt from the dealer, not from behind the browser UI. */
+#feltMotion{position:absolute;inset:0;pointer-events:none;z-index:8;overflow:hidden}
+.felt-hidden{visibility:hidden!important}
+.scene.seated .player .card.hole-deal,.newly-dealt{animation:none!important}
+#feltMotion .felt-flight{position:absolute;display:flex;justify-content:center;align-items:center;margin:0;min-width:0;min-height:0;aspect-ratio:auto;border-radius:4px;box-shadow:2px 5px 8px #0009;border:1px solid #d2bb8b;filter:drop-shadow(1px 2px 2px #0006);transform-origin:center;will-change:transform,opacity}
+#feltMotion .felt-flight.back{background:repeating-linear-gradient(45deg,#6a2523,#6a2523 5px,#7d302c 5px,#7d302c 10px);border:2px solid #ddc289;box-shadow:inset 0 0 0 3px #a76a46,3px 5px 6px #0008;font:bold clamp(8px,2vw,13px) Georgia;color:#f6dca4}
+#feltMotion .felt-deal{animation:slideAcrossFelt .78s cubic-bezier(.12,.55,.22,1) var(--delay,0ms) both}
+#feltMotion .felt-toss{animation:muckAcrossFelt .78s cubic-bezier(.15,.55,.26,1) var(--delay,0ms) both}
+@keyframes slideAcrossFelt{0%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--spin)) scale(.69)}7%{opacity:1}43%{opacity:1;transform:translate(calc(var(--dx)*.34 + var(--drift)),calc(var(--dy)*.32)) rotate(calc(var(--spin)*-.38)) scale(.94)}82%{opacity:1;transform:translate(1px,2px) rotate(2deg) scale(1)}100%{opacity:1;transform:translate(0,0) rotate(0) scale(1)}}
+@keyframes muckAcrossFelt{0%{opacity:1;transform:translate(0,0) rotate(0) scale(1)}45%{opacity:1;transform:translate(calc(var(--dx)*.68 + var(--drift)),calc(var(--dy)*.68)) rotate(var(--spin)) scale(.85)}85%{opacity:.95;transform:translate(var(--dx),var(--dy)) rotate(calc(var(--spin)*1.4)) scale(.64)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(calc(var(--spin)*1.6)) scale(.6)}}
+@media(prefers-reduced-motion:reduce){#feltMotion{display:none}}
+
+/* The stack and fingers share the same motion until the chips are released. */
+#chipHandsMotion{position:absolute;inset:0;pointer-events:none;z-index:7;overflow:hidden}
+.chip-hand-pair{position:absolute;inset:0;pointer-events:none}
+.chip-hand{position:absolute;width:58%;height:auto;aspect-ratio:3/2;max-width:none;object-fit:contain;pointer-events:none;opacity:0;transform-origin:10% 12%}
+.chip-hand.empty{clip-path:polygon(17% 0,100% 0,100% 100%,0 100%,0 31%,10% 31%,13% 25%,17% 20%)}
+.scene.chip-hand-active.cards-down #restRight{opacity:0;transition:opacity .12s}
+.chip-hand-pair.push .carrying{animation:handPush .69s cubic-bezier(.15,.58,.23,1) var(--hand-delay,0ms) both}
+.chip-hand-pair.push .empty{animation:handWithdraw .42s cubic-bezier(.3,.7,.25,1) calc(var(--hand-delay,0ms) + .64s) both}
+.chip-hand-pair.collect .empty{animation:handReach .44s ease-out var(--hand-delay,0ms) both}
+.chip-hand-pair.collect .carrying{animation:handCollect .64s cubic-bezier(.15,.55,.23,1) calc(var(--hand-delay,0ms) + .42s) both}
+@keyframes handPush{0%{left:94%;top:73%;opacity:0;transform:rotate(5deg)}12%{left:79%;top:65%;opacity:1}65%{left:45%;top:35%;opacity:1;transform:rotate(-2deg)}91%{left:43%;top:33%;opacity:1}100%{left:43%;top:33%;opacity:0}}
+@keyframes handWithdraw{0%{left:43%;top:33%;opacity:1;transform:rotate(-2deg)}75%{left:79%;top:65%;opacity:1}100%{left:98%;top:75%;opacity:0;transform:rotate(5deg)}}
+@keyframes handReach{0%{left:95%;top:73%;opacity:0;transform:rotate(5deg)}20%{opacity:1}94%{left:43%;top:33%;opacity:1;transform:rotate(-2deg)}100%{left:43%;top:33%;opacity:0}}
+@keyframes handCollect{0%{left:43%;top:33%;opacity:1;transform:rotate(-2deg)}75%{left:79%;top:65%;opacity:1}100%{left:95%;top:73%;opacity:0;transform:rotate(5deg)}}
+@media(prefers-reduced-motion:reduce){#chipHandsMotion{display:none}}

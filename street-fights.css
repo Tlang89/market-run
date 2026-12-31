@@ -275,3 +275,100 @@
 .sf-readable-original blockquote{background:#e4b44f;color:#261a0a;border:2px solid #77532f;margin:12px 0;padding:12px;font:900 clamp(20px,5vw,27px)/1.25 Georgia,serif;text-align:center}
 .sf-readable-original .sf-readable-goods{columns:2;column-gap:18px;list-style:none;padding:0;line-height:1.65;font-size:clamp(17px,4.6vw,21px);font-weight:bold}
 .sf-readable-original .sf-readable-goods li{break-inside:avoid;border-bottom:1px solid #a58c57}
+
+/* Cake Jaw's old-school cabinet, fitted to the game scene. */
+.sf-mini-shell:has(.cake-pinball-stage){max-width:510px!important;padding:6px 10px max(12px,env(safe-area-inset-bottom));}
+.sf-character-mini:has(.cake-pinball-stage)>h2{display:none}
+.sf-character-mini:has(.cake-pinball-stage)>p:not(#sf-mini-status){font-size:13px;margin:4px 0;}
+.sf-character-mini #sf-mini-stage.cake-pinball-stage{display:block;max-width:460px;width:100%;margin:4px auto;padding:5px 6px 7px;border:2px solid #ac8543;border-radius:9px;background:linear-gradient(110deg,#2d1d13,#15100d 47%,#301e15);box-shadow:inset 0 0 0 3px #100d09,0 8px 24px #000}
+.cake-pinball-marquee{display:flex;align-items:center;justify-content:center;text-align:left;gap:10px;height:65px;background:#100d09;color:#cba960;border-bottom:2px ridge #886132}
+.cake-pinball-marquee img{object-fit:cover;object-position:center 22%;height:59px;width:67px;border:1px solid #bc9759}
+.cake-pinball-marquee strong,.cake-pinball-marquee b,.cake-pinball-marquee small{display:block;line-height:1.15}.cake-pinball-marquee strong{font:700 19px Georgia,serif;color:#f7d38d;letter-spacing:.07em}.cake-pinball-marquee b{font-size:11px;letter-spacing:.1em}.cake-pinball-marquee small{font-size:11px;margin-top:4px;color:#d4c6a5}
+.cake-pinball-score{display:flex;justify-content:space-evenly;text-align:center;background:#080908;color:#c0aa72;padding:3px 0;font:700 10px monospace}.cake-pinball-score b{display:block;color:#ffc564;font-size:19px;font-variant-numeric:tabular-nums;text-shadow:0 0 7px #bb5922}
+.cake-playfield{display:block;width:auto;max-width:100%;height:min(51vh,590px);height:min(51dvh,590px);aspect-ratio:360/580;margin:0 auto;background:#132619;border:2px solid #9d7848;border-radius:3px;touch-action:none}
+.cake-pinball-controls{display:flex;gap:5px;justify-content:center;margin-top:5px;touch-action:none}.cake-pinball-controls button{margin:0!important;flex:1;min-width:0;min-height:47px;padding:3px!important;font-size:13px!important;touch-action:none;user-select:none}.cake-pinball-controls #cake-left,.cake-pinball-controls #cake-right{background:linear-gradient(#c9a565,#705024)!important;color:#160f09;font-weight:900}.cake-pinball-controls #cake-launch{background:#46331b!important;color:#ffe5a2;font-weight:900}
+#cake-pinball-message{font-size:12px;margin:4px 0 0!important;text-align:center;min-height:16px;color:#e3c991}
+/* Entire live cabinet and tactile controls stay within the mobile viewport. */
+.sf-mini-shell:has(.cake-playing){padding:4px 7px max(9px,env(safe-area-inset-bottom));}
+.cake-playing>.sf-kicker{display:none}
+.cake-compact-help{font-size:12px;text-align:left;margin:2px auto 3px;background:#16110b;color:#dcc79b;border:1px solid #594633;border-radius:4px;padding:4px 8px;}
+.cake-compact-help summary{cursor:pointer;font-weight:800;text-align:center}
+.cake-compact-help p{margin:5px 0!important;line-height:1.3;font-size:12px}
+.cake-playing .cake-pinball-marquee{height:51px}
+.cake-playing .cake-pinball-marquee img{height:46px;width:54px}
+.cake-playing .cake-playfield{height:min(56vh,590px);height:min(56dvh,590px)}
+.cake-playing .cake-pinball-controls{position:sticky;bottom:max(4px,env(safe-area-inset-bottom));z-index:5;background:#1b120c;padding:4px 2px 1px;box-shadow:0 -6px 16px #0009;}
+.cake-playing .cake-pinball-controls button{min-height:52px;font-size:15px!important}
+.cake-playing #cake-left,.cake-playing #cake-right{flex:1.2}
+.cake-playing #cake-launch{position:relative;isolation:isolate;overflow:hidden;--pull:0%;border:1px solid #a57c43}
+.cake-power{position:absolute;left:0;bottom:0;height:var(--pull);width:100%;background:linear-gradient(#b68746,#6b4821);z-index:-1;pointer-events:none}
+.cake-playing #sf-mini-status:empty{display:none;min-height:0}
+.cake-playing #sf-mini-status:not(:empty){min-height:0;font-size:14px;margin:4px}
+.cake-playing #sf-mini-back{min-height:42px;padding:4px 8px;margin:4px 0 0}
+
+/* Edition-stamped, readable market table in the vintage newspaper. */
+.sf-daily-quotes{border-collapse:collapse;width:100%;margin:12px 0;font:700 clamp(13px,3.7vw,17px)/1.25 Georgia,serif;font-variant-numeric:tabular-nums}
+.sf-daily-quotes th,.sf-daily-quotes td{border-bottom:1px solid #927e57;padding:7px 3px;text-align:right}
+.sf-daily-quotes th:first-child{text-align:left;overflow-wrap:anywhere}
+.sf-daily-quotes thead{background:#725635;color:#fff0c9}
+.sf-daily-quotes .sf-quote-up{color:#12552e}.sf-daily-quotes .sf-quote-down{color:#8e241f}.sf-daily-quotes .sf-quote-flat{color:#655941}
+.sf-daily-lead{border-block:2px solid #927748;padding:5px 0}.sf-daily-lead h3{margin:4px 0}.sf-daily-lead p{margin:5px 0!important}
+/* Two physical-looking dice tumble on the felt; result comes from the saved engine. */
+.donnie-dice-table{position:relative;overflow:hidden;border:1px solid #b18a4f;border-radius:7px;background:radial-gradient(ellipse at 50% 100%,#2c3d26,#121b13 75%);box-shadow:inset 0 0 25px #000;padding:4px 5px 12px}
+.donnie-dice-table>img{display:block;width:100%;max-height:20dvh;object-fit:cover;object-position:center 36%;opacity:.9;border-radius:5px}
+.donnie-dice-table .sf-dice-pair{min-height:100px;align-items:center;perspective:420px;margin:2px 0}
+.donnie-dice-table .sf-die{background:linear-gradient(155deg,#ded8cd,#bdb8aa);border-color:#a19682;border-radius:13px;color:#201e19;box-shadow:0 6px 0 #6c6659,0 11px 14px #0008}
+.donnie-dice-table .rolling .sf-die:first-child{animation:donnieDieLeft .64s cubic-bezier(.18,.65,.38,1)}
+.donnie-dice-table .rolling .sf-die:last-child{animation:donnieDieRight .64s cubic-bezier(.18,.65,.38,1)}
+@keyframes donnieDieLeft{0%{transform:translate(68px,-56px) rotate(-160deg) rotateY(180deg);opacity:.3}45%{transform:translate(-22px,5px) rotate(45deg) rotateY(90deg)}77%{transform:translate(4px,-8px) rotate(-14deg)}100%{transform:none;opacity:1}}
+@keyframes donnieDieRight{0%{transform:translate(-55px,-66px) rotate(160deg) rotateX(180deg);opacity:.3}45%{transform:translate(20px,5px) rotate(-45deg) rotateX(90deg)}77%{transform:translate(-5px,-7px) rotate(10deg)}100%{transform:none;opacity:1}}
+.donnie-dice-help{text-align:left;background:#151410;border:1px solid #725b37;border-radius:4px;padding:9px;margin:7px 0;color:#e7cf99}
+.donnie-dice-help summary{font-weight:800;min-height:28px;cursor:pointer}
+@media(prefers-reduced-motion:reduce){.donnie-dice-table .rolling .sf-die{animation:none!important}}
+
+/* Street roll: dice meet the wall at the mortar line, rebound, then settle. */
+.donnie-dice-table .sf-dice-pair{
+ --tray-height:clamp(166px,25dvh,205px);
+ --die-size:clamp(76px,23vw,100px);
+ --wall-edge:36px;
+ --wall-travel:calc((var(--tray-height) - var(--wall-edge) - var(--die-size))/2);
+ position:relative;isolation:isolate;overflow:hidden;
+ height:var(--tray-height);min-height:var(--tray-height);padding:var(--wall-edge) 0 0;
+ align-items:center;justify-content:center;
+ border:1px solid #48433a;border-radius:5px;
+ background:
+  radial-gradient(ellipse at 48% 83%,#5a5650aa,#232422 85%),
+  repeating-linear-gradient(135deg,#323331 0 2px,#2a2b29 2px 5px);
+ box-shadow:inset 0 -10px 32px #0009;
+}
+.donnie-dice-table .sf-dice-pair::before{
+ content:"";position:absolute;top:0;left:0;right:0;height:var(--wall-edge);
+ z-index:-1;border-bottom:3px solid #111111;
+ background-color:#544740;
+ background-image:linear-gradient(180deg,#15131144,#130f0e77),repeating-linear-gradient(0deg,transparent 0 13px,#2c2824 13px 16px),repeating-linear-gradient(90deg,transparent 0 49px,#282521 49px 52px);
+ box-shadow:0 4px 8px #090907a8,inset 0 -3px 4px #0005;
+}
+.donnie-dice-table .sf-dice-pair .sf-die{
+ width:var(--die-size);height:var(--die-size);position:relative;
+}
+.donnie-dice-table .sf-dice-pair.rolling .sf-die:first-child{animation:streetWallLeft .95s linear both}
+.donnie-dice-table .sf-dice-pair.rolling .sf-die:last-child{animation:streetWallRight .95s linear both}
+@keyframes streetWallLeft{
+ 0%{transform:translate(21px,var(--wall-travel)) rotate(-135deg) rotateX(60deg) scale(.84);opacity:.75}
+ 22%{transform:translate(7px,7px) rotate(-78deg) rotateY(80deg) scale(.95);opacity:1}
+ 39%{transform:translate(-12px,calc(0px - var(--wall-travel))) rotate(-12deg)}
+ 44%{transform:translate(-18px,calc(2px - var(--wall-travel))) rotate(-5deg) scaleY(.91)}
+ 64%{transform:translate(-27px,calc(var(--wall-travel)*.72)) rotate(42deg) rotateX(34deg)}
+ 81%{transform:translate(-8px,-6px) rotate(-12deg) scale(.99)}
+ 100%{transform:none;opacity:1}
+}
+@keyframes streetWallRight{
+ 0%{transform:translate(-24px,var(--wall-travel)) rotate(145deg) rotateX(-65deg) scale(.84);opacity:.75}
+ 24%{transform:translate(-2px,9px) rotate(70deg) rotateY(-80deg) scale(.95);opacity:1}
+ 42%{transform:translate(16px,calc(0px - var(--wall-travel))) rotate(12deg)}
+ 47%{transform:translate(20px,calc(3px - var(--wall-travel))) rotate(6deg) scaleY(.91)}
+ 67%{transform:translate(26px,calc(var(--wall-travel)*.75)) rotate(-40deg) rotateX(-35deg)}
+ 84%{transform:translate(9px,-4px) rotate(12deg)}
+ 100%{transform:none;opacity:1}
+}
+@media(prefers-reduced-motion:reduce){.donnie-dice-table .sf-dice-pair.rolling .sf-die{animation:none!important}}

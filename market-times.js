@@ -37,7 +37,7 @@
  ['CLOCK & WATCH REPAIR','Winding keys, replacement straps and cleanings. Collect work order 4289.']
  ];
  const mixtape=['WANTED — RARE CASSETTES','Private collector seeking an original pressing of the legendary Million Dollar Mixtape. Condition unimportant. Authenticity essential. Reply to Box 5555.'];
- const locations=['New York','Chicago','Miami','Los Angeles','Atlanta'];
+ const locations=cities.slice();
  const mod=(n,m)=>((n%m)+m)%m;
  const listing=([heading,body])=>'<article class="mt-listing"><b>'+heading+'</b><p>'+body+'</p></article>';
  function classifieds(day,city,local=false){
