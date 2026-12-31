@@ -1382,3 +1382,9 @@ button:focus-visible,
 .gameBarTools{display:flex;align-items:center;gap:6px;flex-shrink:0}
 .gameBarTools #global-atm{min-width:58px;min-height:44px;font-weight:1000;background:linear-gradient(#f5d96e,#c89a26);color:#181004;border:1px solid #ffdf80}
 @media(max-width:520px){.gameBar{gap:5px}.gameBarTitle{font-size:clamp(17px,4.8vw,24px);white-space:nowrap}.gameBarTools{gap:4px}.gameBarTools button{padding-inline:7px;min-height:44px;font-size:11px}.gameBarTools #global-atm{min-width:52px;font-size:13px}}
+
+/* A discovered location is a real destination, never a repeated reward. */
+#blue-destination{display:flex;align-items:center;justify-content:space-between;gap:9px;width:100%;min-height:54px;padding:10px 12px;border:1px solid #78c1d2;background:linear-gradient(105deg,#0f3545,#101c24);color:#defaff}
+#blue-destination[hidden]{display:none!important}#blue-destination strong{font-size:16px;color:#bdefff}#blue-destination small{font-size:12px;color:#c8e4ea}
+.atm-closeup #atm-blue-lantern{width:100%;min-height:48px;margin:9px 0 4px;background:linear-gradient(#143a48,#0d2632);color:#d8f5ff;border:1px solid #84bccd;font-weight:900;letter-spacing:.5px}
+.atm-closeup #repeat-blue-lantern{display:block;width:100%;margin:8px 0;min-height:48px}

@@ -2803,6 +2803,7 @@
     const deck=document.querySelector('.bottom');if(!deck)return;
     deck.id='game-actions';deck.classList.add('grouped-actions');
     const heading=document.createElement('div');heading.className='action-deck-heading';heading.innerHTML=`<strong>WHAT DO YOU WANT TO DO?</strong><button type="button" onclick="marketJump('marketWrap')">Back to market</button>`;deck.prepend(heading);
+    const blue=document.createElement('button');blue.type='button';blue.id='blue-destination';blue.className='blue-destination';blue.hidden=true;blue.innerHTML='<strong>BLUE LANTERN</strong><small>Unlocked · Enter the arcade</small>';blue.onclick=()=>{if(blue.isConnected)openBlueLantern()};heading.after(blue);updateBlueDestination();
     const sections={};let actionCategory='day';const tabs=document.createElement('div');tabs.className='action-category-tabs';deck.append(tabs);
     for(const [key,title] of [['day','Time & rides'],['money','Money & inventory'],['empire','Property & market'],['read','News & story'],['save','Save & continue'],['extra','Other']]){
       const section=document.createElement('section');section.className='action-group';section.dataset.group=key;const h=document.createElement('h3');h.textContent=title;const grid=document.createElement('div');grid.className='action-group-grid';section.append(h,grid);deck.append(section);const tab=document.createElement('button');tab.type='button';tab.dataset.actionTab=key;tab.textContent=title;tab.onclick=()=>{actionCategory=key;updateCategory()};tabs.append(tab);sections[key]={section,grid,tab};
@@ -3214,7 +3215,7 @@
     showPanel('SECRET UNLOCKED','',rewardReceipt(code)+'<p class="secret-confirmation"><strong>CODE '+code+' CONFIRMED</strong><br>Reward saved. No money deducted.'+(code==='8888'&&!isPusher()?'<br>Extra games open when you earn PU$HER.':'')+'</p>',
       '<button id="secret-continue" class="btnGold">Continue</button>','ATM reward');
     if(code==='8080'){const box=document.querySelector('.overlay .comic');if(tapeAvailable())appendTapeButton(box);else box.querySelector('.secret-confirmation').insertAdjacentHTML('beforeend','<br>Play the original instrumental after earning PU$HER.');}
-    document.getElementById('secret-continue').onclick=()=>{const ranked=isPusher(),legend=legacyWinSeen;closePanel();renderAll();if((!ranked&&isPusher())||(!legend&&legacyWinSeen)||gameEnded)return;if(code==='7312')posseIntro();else if(code==='6037')openBlueLantern();else openATMMenu();};
+    document.getElementById('secret-continue').onclick=()=>{if(code==='6037'){updateBlueDestination();openBlueLantern(true);return;}const ranked=isPusher(),legend=legacyWinSeen;closePanel();renderAll();if((!ranked&&isPusher())||(!legend&&legacyWinSeen)||gameEnded)return;if(code==='7312')posseIntro();else openATMMenu();};
   }
   window.marketDonnieCodeClue=function(){
     // A ticket clue is a registered, still-unused code with its actual reward;
@@ -3256,33 +3257,32 @@
     input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submit();}});
     const forgot=document.getElementById('resetGamePin');if(forgot)forgot.onclick=()=>showATMPin(destination,true);
   }
+  function updateBlueDestination(){const b=document.getElementById('blue-destination');if(b)b.hidden=gameEnded||!beta.used.includes('6037');}
   function openATMMenu(message=""){
     if(gameEnded||window.marketStreetStory?.pending())return;
-    atmPanel('ATM',atmScreen('<div class="atm-menu-label">CHOOSE A TRANSACTION</div><div class="atm-menu"><button id="atm-deposit" type="button">DEPOSIT</button><button id="atm-withdraw" type="button">WITHDRAW</button></div><div id="betaATMStatus" role="status" aria-live="polite"></div>'),(beta.games&&isPusher()?'<button id="atm-games" type="button">Games</button>':'')+(beta.document?'<button id="atm-document" type="button">Document</button>':'')+'<button onclick="closePanel()">Exit ATM</button>');
+    atmPanel('ATM',atmScreen('<div class="atm-menu-label">CHOOSE A TRANSACTION</div><div class="atm-menu"><button id="atm-deposit" type="button">DEPOSIT</button><button id="atm-withdraw" type="button">WITHDRAW</button></div>'+(beta.used.includes('6037')?'<button type="button" id="atm-blue-lantern" class="atm-blue-lantern">BLUE LANTERN · ENTER</button>':'')+'<div id="betaATMStatus" role="status" aria-live="polite"></div>'),(beta.games&&isPusher()?'<button id="atm-games" type="button">Games</button>':'')+(beta.document?'<button id="atm-document" type="button">Document</button>':'')+'<button onclick="closePanel()">Exit ATM</button>');
     const box=document.querySelector('.overlay .comic');box?.classList.add('atm-menu-screen');
     document.getElementById('betaATMStatus').textContent=typeof message==='string'?message:'';
     document.getElementById('atm-deposit').onclick=()=>{atmPress();showBankAmount("deposit")};
     document.getElementById('atm-withdraw').onclick=()=>{atmPress();showBankAmount("withdraw")};
     const games=document.getElementById('atm-games');
     if(games)games.onclick=()=>openPracticeArcade(games,'ATM');
-    if(beta.used.includes('6037')){
-      const b=document.createElement('button');b.textContent='Blue Lantern';b.onclick=openBlueLantern;box.append(b);
-    }
+    const slot=document.getElementById('atm-blue-lantern');if(slot)slot.onclick=()=>openBlueLantern(true);
     appendTapeButton(box);
     const note=document.getElementById('atm-document');
     if(note)note.onclick=betaMystery;
     if(beta.mode&&isPusher()){const b=document.createElement('button');b.textContent='After hours';b.onclick=()=>{if(!gameEnded)openHideout(true)};box.append(b)}
 
   }
-  function openBlueLantern(){
+  function openBlueLantern(fromATM=false){
     if(!beta.used.includes('6037')||gameEnded||window.marketStreetStory?.pending())return;
     showPanel('BLUE LANTERN','',
       '<section class="blue-lantern-machine"><div class="blue-lantern-marquee"><small>AFTER HOURS · SECRET ARCADE</small><b>THE BLUE LANTERN</b></div><div class="blue-lantern-cabinet"><img src="extra-scenes/blue-lantern.webp" alt="Vintage mechanical slot cabinet at the Blue Lantern"><div class="blue-lantern-reels" id="blue-reels" aria-label="Three reels"><span>7</span><span>★</span><span>◆</span></div></div><div class="blue-lantern-wallet"><small>GAME CASH</small><strong id="blue-cash">'+money(cash)+'</strong></div><p id="blue-result" role="status" aria-live="polite">Stake $100 game cash per spin.</p><button class="blue-lantern-spin" id="blue-spin">PULL LEVER · $100</button><details><summary>HOW TO PLAY</summary><p>Three 7s return $2,000; any other three matching symbols return $800; exactly two matched symbols return $100. No match loses the $100 stake. All amounts are fictional game cash. Every spin is independent.</p></details></section>',
-      '<button id="blue-exit">Back to ATM</button>','Secret arcade');
+      '<button id="blue-exit">Back to ATM</button><button id="blue-back-market">Back to Market Run</button>','Secret arcade');
     const spin=document.getElementById('blue-spin'),exit=document.getElementById('blue-exit'),reelBox=document.getElementById('blue-reels'),result=document.getElementById('blue-result'),wallet=document.getElementById('blue-cash');
-    const scene=spin.closest('.comic');scene.classList.add('blue-lantern-room');
+    const scene=spin.closest('.comic'),back=document.getElementById('blue-back-market');scene.classList.add('blue-lantern-room');
     let busy=false;
-    exit.onclick=()=>{if(!busy){renderAll();openATMMenu()}};
+    exit.onclick=()=>{if(!busy){renderAll();if(fromATM===true)openATMMenu();else showATM()}};back.onclick=()=>{if(!busy){closePanel();renderAll();}};
     spin.disabled=cash<100;
     spin.onclick=()=>{
       if(busy||!spin.isConnected||gameEnded||!beta.used.includes('6037')||cash<100)return;
@@ -3291,11 +3291,11 @@
       const prior=cash;cash+=payout-100;
       if(!saveGame(false)){cash=prior;result.textContent='Save unavailable. No game cash moved.';return;}
       window.marketLegacy?.slotMoment('Blue Lantern spin: '+(payout>100?'won '+money(payout-100):payout===100?'broke even':'lost $100')+'.');saveGame(false);
-      busy=true;spin.disabled=true;exit.disabled=true;result.textContent='Reels spinning…';
+      busy=true;spin.disabled=true;exit.disabled=true;back.disabled=true;result.textContent='Reels spinning…';
       const faces=[...reelBox.children];
       const settle=()=>{if(!scene.isConnected)return;faces.forEach((el,i)=>{el.textContent=reels[i];el.classList.remove('spinning')});reelBox.setAttribute('aria-label','Result '+reels.join(', '));wallet.textContent=money(cash);
         result.textContent=payout>100?'Win '+money(payout-100):payout===100?'Break even':'Lost $100';
-        busy=false;spin.disabled=cash<100;exit.disabled=false;try{payout>100?winSound():clickSound()}catch(e){};
+        busy=false;spin.disabled=cash<100;exit.disabled=false;back.disabled=false;try{payout>100?winSound():clickSound()}catch(e){};
 };
       if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){settle();return;}
       faces.forEach((el,i)=>{el.classList.add('spinning');el.style.animationDelay=(i*80)+'ms'});try{scratchSound()}catch(e){};setTimeout(settle,780);
@@ -3339,6 +3339,7 @@
       const raw=input.value.trim();
       const result=bankTransfer(kind,raw,ordinary);
       if(!result.ok){status.textContent=result.message;
+        if(kind==='deposit'&&raw==='6037'&&beta.used.includes(raw)&&!ordinary){const slot=document.createElement('button');slot.type='button';slot.className='btnGold';slot.id='repeat-blue-lantern';slot.textContent='Open Blue Lantern';slot.onclick=()=>openBlueLantern(true);status.append(document.createElement('br'),slot);}
         if(kind==='deposit'&&beta.used.includes(raw)&&!ordinary){const b=document.createElement('button');b.type='button';b.textContent='Deposit '+money(Number(raw))+' as ordinary funds';b.onclick=()=>{ordinary=true;submit()};status.append(document.createElement('br'),b)}
         return;}
       completed=true;input.value="";
@@ -3403,7 +3404,7 @@
     if(!deck)return;
     const btn=document.createElement('button');btn.type='button';btn.id='atmBtn';btn.className='action';btn.textContent='ATM';btn.onclick=showATM;deck.append(btn);
     const note=document.createElement('button');note.type='button';note.id='codeNote';note.className='action';note.textContent='HANDWRITTEN NOTE';note.onclick=()=>{if(empireWinSeen)showCodeDocument()};note.hidden=true;deck.append(note);
-    const prev=renderAll;renderAll=function(){prev();note.hidden=!isPusher()||gameEnded;};
+    const prev=renderAll;renderAll=function(){prev();note.hidden=!isPusher()||gameEnded;updateBlueDestination();};
   }
   Object.assign(window,{showATM,showCodeDocument,showStorageNetwork,remoteTake,betaMystery});
 
