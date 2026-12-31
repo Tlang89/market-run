@@ -15,12 +15,12 @@
  ['LIVE JAZZ','Friday night at the Blue Lantern. $5 cover. Doors at 8.'],
  ['TAILORING','Suit alterations. Same-day hems. Reasonable prices.'],
  ['MIDNIGHT MOTORS','Used cars. Honest prices. Open until midnight.'],
- ['PAPER ROUTE','Morning delivery. Route 6037. Bicycle preferred.'],
+ ['BLUE LANTERN','Private mechanical arcade. Admission reference 6037. Even before the PU$HER.'],
  ['CORNER MARKET','Fresh bread at 6. Coffee all day.'],
  ['RECORD FAIR','Sunday, 10 to 4. Traders welcome.'],
  ['PHOTO LAB','One-hour developing. Album prints available.'],
  ['MUSIC LESSONS','Piano, guitar and drums. Beginners welcome.'],
- ['MENDING','Coats, zippers and work boots. Ticket 7312.']
+ ['THE POSSE','Nightline referral 7312. Daily in-game bank deposits.']
  ];
  const editions=[
  ['COIN COLLECTION','Estate sale. Rare coins and old currency. Collection reference 1989.'],
@@ -50,7 +50,7 @@
  function cassette(){return '<div class="mt-cassette"><div class="mt-cassette-label">MILLION DOLLAR<br>MIXTAPE <small>VOL. 01 · SIDE A</small></div><div class="mt-reels"><i></i><span></span><i></i></div><div class="mt-cassette-foot">GOLDEN ERA RECORDS · STEREO</div></div>';}
  function insert(){return '<div class="mt-comic-insert"><header>GOLDEN ERA RECORDS</header><strong>THE SOUND OF THE STREETS.</strong>'+cassette()+'<h3>MILLION DOLLAR MIXTAPE</h3><p>Original pressing wanted. Send collector inquiries to Box 5555.</p><hr><div class="mt-smallprint">Also buying vinyl, sleeves and vintage stereo gear. Catalogues available. Prices subject to change.</div><footer>INDEPENDENT MUSIC EXCHANGE · EST. 1974</footer></div>';}
  const props=[
- ['NIGHTLINE CAB','UNIT 7312','cab'],['GOLDEN ERA RECORDS','CAT. 8080','record'],['MIDNIGHT MOTORS','WORK ORDER 4321','ticket'],['CITY PARKING','PERMIT 0000','ticket'],['NIGHTLINE CAB','UNIT 2222','cab'],['BLUE LANTERN','ADMIT ONE · 6037','ticket'],['LATE SHOW VIDEO','CAT. 1999','record'],['STREET POST','DELIVERY 1234','ticket'],['PUBLIC PARKING','TICKET 0000','ticket'],['STORAGE SERVICE','UNIT 9999','cab'],['MARKET EXCHANGE','LOT 6666','ticket']
+ ['THE POSSE','REF. 7312 · DAILY BANK','cab'],['GOLDEN ERA RECORDS','CAT. 8080','record'],['MIDNIGHT MOTORS','WORK ORDER 4321','ticket'],['CITY PARKING','PERMIT 0000','ticket'],['NIGHTLINE CAB','UNIT 2222','cab'],['BLUE LANTERN','6037 · SECRET SLOTS','ticket'],['LATE SHOW VIDEO','CAT. 1999','record'],['STREET POST','DELIVERY 1234','ticket'],['PUBLIC PARKING','TICKET 0000','ticket'],['STORAGE SERVICE','UNIT 9999','cab'],['MARKET EXCHANGE','LOT 6666','ticket']
  ];
  function decorate(overlay,title,tag,day,city){
   const image=overlay.querySelector('.comic > img');

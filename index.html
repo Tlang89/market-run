@@ -782,8 +782,8 @@ button:active{background:var(--gold);color:#000;transform:scale(.96)}
 }
 
 </style>
-<link rel="stylesheet" href="rebuild.css?v=release-15" />
-<link rel="stylesheet" href="market-times.css?v=github-release-10">
+<link rel="stylesheet" href="rebuild.css?v=release-17-test" />
+<link rel="stylesheet" href="market-times.css?v=release-17-test">
 </head>
 
 <body>
@@ -2014,7 +2014,7 @@ function scratchTicketEvent(){
     "DONNIE'S WEEKLY SCRATCH",
     "",
     `
-    <img class="donnieRealTicket" src="${randomDonnieTicket()}" alt="Donnie Scratch Ticket">
+    <img class="donnieRealTicket" src="${randomDonnieTicket()}" alt="Donnie Scratch Ticket. Printed serials are not necessarily ATM clues.">
     <div style="color:var(--soft);margin-bottom:8px;">
       Week ${ticket.week}. Tap or rub one silver spot to reveal your reward.
     </div>
@@ -2102,6 +2102,8 @@ function scratchPick(num){
     log("Donnie scratch: nothing this time.","info");
   }
 
+  const reveal=document.querySelector('.overlay .comicText');
+  if(reveal&&Math.random()<.35&&window.marketDonnieCodeClue){const clue=window.marketDonnieCodeClue();if(clue)reveal.insertAdjacentHTML('beforeend',clue);}
   renderAll();
 }
 
@@ -2329,7 +2331,8 @@ function showComedianHand(){
 }
 
 function playHiddenComedianCard(i){
-  const card=(window.__comedianHiddenDeck||[])[i] || {key:"lesson", title:"THE LESSON"};
+  if(!Number.isInteger(i)||i<0||i>2||!Array.isArray(window.__comedianHiddenDeck)||!document.querySelector(".comedianMysteryTable"))return;
+  const card=window.__comedianHiddenDeck[i];window.__comedianHiddenDeck=null;
   if(card.key==="mixtape") legendaryMillionDollarMixtape("The Comedian");
   else if(card.key==="gift") comedianGift();
   else if(card.key==="trade") comedianTrade();
@@ -2836,12 +2839,12 @@ function stopStreetBeat(){
 
 </script>
 <div id="audioBadge" class="audioBadge">♪ 90s STREET TAPE</div>
-<script src="market-times.js?v=expansion-19"></script>
-<script src="run-moments.js?v=2"></script><script src="tommy-domino-engine.js?v=1"></script><script src="eddy-gallery-engine.js?v=2"></script><script src="rebuild.js?v=release-16"></script>
-<script src="ending-door.js?v=2"></script><script src="plate-engine.js"></script><script src="legacy-life.js?v=release-15"></script>
-<script src="cake-pinball.js?v=4"></script><script src="street-fights-feature.js?v=release-15"></script>
+<script src="market-times.js?v=release-17-test"></script>
+<script src="run-moments.js?v=release-17-test"></script><script src="tommy-domino-engine.js?v=release-17-test"></script><script src="eddy-gallery-engine.js?v=release-17-test"></script><script src="rebuild.js?v=release-17-test"></script>
+<script src="ending-door.js?v=release-17-test"></script><script src="plate-engine.js"></script><script src="legacy-life.js?v=release-17-test"></script>
+<script src="cake-pinball.js?v=release-17-test"></script><script src="street-fights-feature.js?v=release-17-test"></script>
 
-<script src="game-foley.js?v=1"></script><script src="cab-foley.js?v=1"></script>
-<script src="pool-room.js?v=release-15"></script>
+<script src="game-foley.js?v=release-17-test"></script><script src="cab-foley.js?v=release-17-test"></script>
+<script src="pool-room.js?v=release-17-test"></script>
 </body>
 </html>

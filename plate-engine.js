@@ -19,7 +19,8 @@ window.Plate=(()=>{
  }
  function service(r,d,index,input){
   const m=clean(r.ops),q=plan(r,d,index);
-  const order=int(input.order,0,60-m.stock,0),book=int(input.book,0,Math.min(q.bookings,q.seats),0);
+  input=input||{};
+  const order=int(input.order,0,60-m.stock,0),requested=int(input.book,0,Math.min(q.bookings,q.seats),0),book=q.e===3?(requested===20&&q.seats>=20?20:0):requested;
   const prepared=m.stock+order,limit=Math.min(prepared,q.seats,q.kitchen);
   const demand=book+Math.max(0,q.walk+int(input.noise,-3,3,0));
   const served=Math.min(limit,demand),miss=Math.max(0,book-served);
@@ -46,13 +47,13 @@ window.Plate=(()=>{
   if(!Array.isArray(op))return null;
   const [key,delta,bound,cost]=op;
   if(cost>funds||!delta||(delta>0?m[key]>=bound:m[key]<=bound))return null;
-  m[key]+=delta;r.profit-=cost;return cost
+  m[key]=delta>0?Math.min(bound,m[key]+delta):Math.max(bound,m[key]+delta);r.profit-=cost;return cost
  }
  function passive(r,d,index){
   if(!r?.ops?.auto||d<=r.lastServiceDay||d<=r.ops.lastAuto)return 0;
   const m=r.ops;m.lastAuto=d;
   const q=plan(r,d,index);
-  const served=Math.min(q.seats,q.kitchen,q.walk+q.bookings);
+  const served=Math.min(q.seats,q.kitchen,q.walk+(q.e===3&&q.seats<20?0:q.bookings));
   const repair=q.broken?q.repair:0;
   const net=Math.floor((served*(m.price-q.cost)-q.rent-q.pay-repair)*.7);
   if(net<=0)return 0;

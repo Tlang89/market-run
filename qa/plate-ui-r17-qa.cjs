@@ -1,0 +1,8 @@
+const {JSDOM,VirtualConsole}=require('jsdom'),fs=require('fs'),assert=require('node:assert/strict');
+let html=fs.readFileSync('plate.html','utf8').replace(/<script[^>]+src[^>]+><\/script>/g,'');
+for(const f of ['plate-engine.js','plate.js'])html=html.replace('</html>',()=>'<script>'+fs.readFileSync(f,'utf8')+'</script></html>');
+const errors=[],vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e.message+': '+e.cause));
+const dom=new JSDOM(html,{url:'https://plate-qa.invalid/',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:vc,beforeParse(w){const t=w.setTimeout.bind(w);w.setTimeout=(fn,ms,...a)=>t(fn,Math.min(ms,10),...a);const p=w.HTMLDialogElement.prototype;if(!p.showModal)p.showModal=function(){this.setAttribute('open','')};if(!p.close)p.close=function(){this.removeAttribute('open')}}});
+const w=dom.window,d=w.document,read=()=>JSON.parse(w.localStorage.getItem('firstPlate.practice.1'));
+const go=sel=>{const b=d.querySelector(sel);assert(b,sel);assert(!b.disabled,'disabled '+sel);b.click()};
+(async()=>{go('[data-tab="Team"]');go('[data-act="staff+"]');assert.equal(read().r.ops.staff,3);go('[data-tab="Room"]');go('[data-act="expand"]');assert.equal(read().r.ops.room,1);go('[data-tab="Service"]');go('[data-act="serve"]');await new Promise(r=>setTimeout(r,30));assert.equal(read().day,2);assert.equal(read().r.services,1);go('#ok');go('[data-tab="Books"]');assert(d.querySelector('#panel').textContent.includes('Day 1'));go('[data-tab="Team"]');go('[data-act="auto"]');assert.equal(read().day,3);assert(!errors.length,errors.join(';'));console.log('PASS actual restaurant UI hire, expansion, service, receipt, ledger and manager day.')} )().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>dom.window.close())

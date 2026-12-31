@@ -1348,3 +1348,32 @@ button:focus-visible,
 .pusher-domino-overlay{padding:0!important;inset:0;display:block!important;background:#0a0907;z-index:9999!important;overflow:hidden}.pusher-domino-overlay iframe{display:block;width:100%;height:100%;height:100dvh;border:0;background:#0a0907}
 
 .pusher-eddy-overlay{padding:0!important;inset:0;display:block!important;background:#0a0907;z-index:9999!important;overflow:hidden}.pusher-eddy-overlay iframe{display:block;width:100%;height:100%;height:100dvh;border:0;background:#0a0907}
+
+/* Release 17: ATM reward receipts, ticket clues and mechanical Blue Lantern.
+   Existing entrance, street art and menu identity are unchanged. */
+.secret-reward-card{margin:0 0 12px;border:2px solid #ac8a47;border-radius:8px;overflow:hidden;position:relative;background:#16100a;min-height:140px}
+.secret-reward-card img{display:block;width:100%;height:clamp(150px,30vh,270px);object-fit:cover;filter:brightness(.78)}
+.secret-reward-card figcaption{padding:10px;background:linear-gradient(#251d10,#0c0a07);display:grid;grid-template-columns:42px 1fr;gap:2px 8px;align-items:center;color:#f6deb0}
+.secret-reward-card figcaption span{grid-row:1/3;color:#efc66b;font-size:34px;text-align:center}
+.secret-reward-card figcaption b{font-size:18px}.secret-reward-card figcaption small{font-size:14px;color:#e1c58e}
+.secret-confirmation{color:#b4e0ae;text-align:center;line-height:1.5}.secret-ticket-clue{display:grid;gap:5px;margin:12px 0 0;padding:12px;background:#241d12;color:#f4d391;border:1px dashed #b08b53;border-radius:6px;text-align:left}
+.secret-ticket-clue small{color:#cfb48b}.secret-ticket-clue strong{font-size:19px;letter-spacing:.2px}.secret-ticket-clue span{font-size:13px;color:#e3ceb0}
+.blue-lantern-room{background:linear-gradient(#070d12,#040709)!important}
+.blue-lantern-machine{width:min(100%,420px);margin:auto;padding:12px;border:4px ridge #9b7642;border-radius:26px 26px 10px 10px;background:linear-gradient(130deg,#322519,#100e0b 43%,#33251a);box-shadow:0 0 20px #000b;text-align:center;color:#fff1c3}
+.blue-lantern-marquee{background:linear-gradient(#0b2f41,#12202c);border:2px solid #8fbcbb;border-radius:12px;padding:12px 4px 10px;box-shadow:inset 0 0 15px #4acadf44;font:700 clamp(18px,6vw,28px) Georgia,serif;text-shadow:0 0 12px #77e8f0;color:#ceffff}
+.blue-lantern-marquee small{display:block;font:700 10px system-ui;letter-spacing:2px;color:#b3e5e9}
+.blue-lantern-reels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:8px;margin:12px 0;border:4px ridge #b7a077;background:#080707;border-radius:8px;overflow:hidden}
+.blue-lantern-reels span{background:linear-gradient(#9d927e,#f3eedb 22%,#fffbe9 50%,#f2e9d5 75%,#958675);border:1px solid #756846;border-radius:3px;min-height:82px;display:grid;place-items:center;font:900 clamp(32px,12vw,62px) Georgia,serif;color:#982925;text-shadow:0 1px #fff}
+.blue-lantern-reels span.spinning{animation:slotRoll .12s linear infinite}
+@keyframes slotRoll{0%{transform:translateY(-24%);filter:blur(2px)}50%{transform:translateY(12%);filter:blur(4px)}100%{transform:translateY(24%);filter:blur(2px)}}
+.blue-lantern-wallet{border:1px solid #6b744f;background:#0c120b;border-radius:5px;padding:8px;margin:10px 0;color:#acf3a2}
+.blue-lantern-wallet small{display:block;font-size:11px;letter-spacing:1px}.blue-lantern-wallet strong{font:700 24px monospace}
+.blue-lantern-machine #blue-result{min-height:2.7em;font-weight:700}
+.blue-lantern-machine .blue-lantern-spin{width:100%;min-height:52px;background:linear-gradient(#ffe1a3,#bb873e);color:#1b1005;font-weight:900;border:2px solid #bf945d}
+.blue-lantern-machine details{margin-top:12px;text-align:left;font-size:13px;color:#ece0c6}.blue-lantern-machine details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:center;font-weight:700}
+@media(prefers-reduced-motion:reduce){.blue-lantern-reels span.spinning{animation:none}}
+
+.blue-lantern-cabinet{position:relative;width:min(100%,360px);margin:8px auto 0;overflow:hidden;border-radius:8px;aspect-ratio:1122/1402}
+.blue-lantern-cabinet img{display:block!important;width:100%!important;height:100%!important;max-height:none!important;object-fit:fill!important;border:0!important;margin:0!important}
+.blue-lantern-cabinet .blue-lantern-reels{position:absolute;top:37.7%;left:27.3%;width:50.6%;height:19.6%;gap:7%;margin:0;padding:0;background:transparent;border:0;overflow:hidden;border-radius:0;grid-template-columns:repeat(3,minmax(0,1fr))}
+.blue-lantern-cabinet .blue-lantern-reels span{min-height:0;font-size:clamp(21px,9vw,38px);border-radius:3px;border:1px solid #705d47}

@@ -613,10 +613,11 @@
    $('[data-close]').onclick=()=>{dismiss();resumeStoryConflict()};
  }
  // Character mini-games use fictional in-game cash only; friendly spar is still free.
- const miniTitles={perrkey:'Texas Hold’em',cake:'Cake Jaw’s Pinball',connor:'Market Man’s Read',tommy:'Tommy’s Dominoes',rico:'Rico’s Home Run Derby',eddy:'Eddy’s Shoot & Find'};
+ const miniTitles={perrkey:'Texas Hold’em',cake:'Cake Jaw’s Pinball',connor:'Restaurant Management',tommy:'Tommy’s Dominoes',rico:'Rico’s Home Run Derby',eddy:'Eddy’s Shoot & Find'};
  function miniButton(comic,beat){
    if(!empireWinSeen)return;
    if(!comic||!beat||beat.mandatory||!miniTitles[beat.id])return;
+   if(beat.id==='connor'){if(!comic.querySelector('[data-character-game=connor]')&&!comic.querySelector('[onclick*="marketLegacy.openFirstPlate"]')){const b=document.createElement('button');b.type='button';b.className='btnGold';b.dataset.characterGame='connor';b.textContent='Manage The First Plate';b.onclick=()=>window.marketLegacy?.openFirstPlate();comic.append(b)}return;}
    const b=document.createElement('button');b.className='btnGold';b.type='button';b.dataset.characterGame=beat.id;if(beat.id==='perrkey'&&window.marketPokerBridge){b.textContent='PLAY POKER · TEXAS HOLD’EM';b.disabled=!window.marketPokerBridge.available();if(b.disabled)b.textContent=window.marketPokerBridge.unlocked()?'POKER · $250 minimum':'POKER · Unlock at PU$HER rank';b.onclick=()=>window.marketPokerBridge.open(beat);comic.append(b);return;}const stake=storyApi()?.miniStake(beat.id)||0;b.textContent=beat.id==='eddy'&&window.marketEddyGalleryBridge?'Shoot & Find · Risk cash or one carried item':miniTitles[beat.id]+' · '+money(stake)+' game cash';
    if(!storyApi()?.miniAvailable(beat.id)){b.disabled=true;b.textContent=miniTitles[beat.id]+' · '+(storyApi()?.miniUnavailableReason(beat.id)||'Unavailable')}
    b.onclick=()=>openCharacterGame(beat,b);comic.append(b);
@@ -730,10 +731,10 @@
  // original characters. It does not reset weekly limits or change street encounters.
  window.openPusherWorld=function(){
    if(!empireWinSeen||gameEnded||!window.marketPokerBridge?.unlocked()||storyApi()?.pending())return false;
-   const names={donnie:'7–11 Street Dice',perrkey:'Texas Hold’em',cake:'Back Room Pinball',comedian:'Eight Ball',connor:'Market Read',tommy:'Dominoes',rico:'Home Run Derby',eddy:'Shoot & Find'};
+   const names={donnie:'7–11 Street Dice',perrkey:'Texas Hold’em',cake:'Back Room Pinball',comedian:'Eight Ball',connor:'Restaurant Management',tommy:'Dominoes',rico:'Home Run Derby',eddy:'Shoot & Find'};
    oldShow('THE PU$HER’S WORLD','hideout-pool-hall.webp','<p>You earned your place. Choose a character below to enter their story and game. Your run continues with the same clock and game cash.</p><div id="pusher-game-grid" class="pusher-game-grid"></div><div class="pusher-world-links"><button id="club-restaurant">THE FIRST PLATE</button><button id="club-empire">EMPIRE / CREWS</button><button id="club-comic">LIFETIME COMIC</button></div>','<button onclick="closePanel();renderAll()">Back to Market Run</button>','The next chapter');
    const host=document.querySelector('#pusher-game-grid');if(!host)return false;
-   const available=id=>id==='donnie'?!!window.donnieStreetDice?.available():id==='comedian'?!!storyApi()?.clubComedianAvailable():id==='perrkey'?!!window.marketPokerBridge?.available():!!storyApi()?.miniAvailable(id);
+   const available=id=>id==='donnie'?!!window.donnieStreetDice?.available():id==='comedian'?!!storyApi()?.clubComedianAvailable():id==='perrkey'?!!window.marketPokerBridge?.available():id==='connor'?!!window.marketLegacy:!!storyApi()?.miniAvailable(id);
    const imgFor=f=>f.id==='donnie'?'donnie-favor.webp':f.image;
    for(const f of roster){
      const b=document.createElement('button');b.type='button';b.dataset.clubCharacter=f.id;b.className='pusher-game-card';
@@ -767,7 +768,7 @@
   const mustWin=heat>=70&&['tommy','rico','eddy'].includes(id);
   const beat=storyApi()?.begin(id,mustWin);decorateStory(comic,beat);
   if(beat?.mandatory)requireVictory(comic,beat);
-  if(!beat?.mandatory){if(id==='donnie'&&(t.includes('7–11')||(!comic.querySelector('.donniePickRow')&&!comic.querySelector('.favor-scene'))))addDonnieDice(comic);miniButton(comic,beat);addRedemptionButton(comic,id,beat);}
+  if(!beat?.mandatory){if(id==='comedian'&&empireWinSeen&&comic.querySelector('.comedianMysteryImg')&&typeof openPoolRoom==='function'){const b=document.createElement('button');b.type='button';b.className='btnGold';b.textContent='Play Eight Ball';b.disabled=!storyApi()?.clubComedianAvailable();b.onclick=()=>openPoolRoom(true);comic.append(b)}if(id==='donnie'&&(t.includes('7–11')||(!comic.querySelector('.donniePickRow')&&!comic.querySelector('.favor-scene'))))addDonnieDice(comic);miniButton(comic,beat);addRedemptionButton(comic,id,beat);}
   recordNativeChoices(comic,beat);
   if(comic.querySelector('.favor-scene')){
     comic.classList.add('favor-card');

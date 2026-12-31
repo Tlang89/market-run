@@ -27,7 +27,8 @@ function rack(){
  turn=0;groups=[0,0];round=botTurns=0;shot=null;angle=-Math.PI/2;placing=false;ended=false;
 }
 function launch(a,p){
- if(!live||shot||placing)return;
+ if(!live||shot||placing||!Number.isFinite(a)||!Number.isFinite(p))return;
+ p=clamp(p,0,1180);if(p<1)return;
  shot={first:0,rail:false,sunk:[],target:target(turn),break:round++===0};
  white.vx=Math.cos(a)*p;white.vy=Math.sin(a)*p;pull=0;fx(370,.18,.06);update();
 }
@@ -119,8 +120,8 @@ const C=ctx,pi=Math.PI;
 let scale,ox,oy;
 function pt(x,y){const k=.82+.18*y/H;return [ox+(x-180)*scale*k,oy+y*scale*k]}
 function world(e){
- const box=canvas.getBoundingClientRect(),v=(e.clientY-box.top-oy)/scale;
- const y=2*v/(.82+Math.sqrt(.82**2+.72*v/H));
+ const box=canvas.getBoundingClientRect(),v=(e.clientY-box.top-oy)/Math.max(scale,.001);
+ const y=clamp(2*v/(.82+Math.sqrt(Math.max(0,.82**2+.72*v/H))),-R,H+R);
  return [(e.clientX-box.left-ox)/scale/(.82+.18*y/H)+180,y]
 }
 function poly(points,color,width=0){
@@ -131,7 +132,7 @@ function dot(x,y,r,color){C.beginPath();C.arc(x,y,r,0,2*pi);C.fillStyle=color;C.
 function resize(){
  let w=canvas.clientWidth,h=canvas.clientHeight,d=Math.min(2,devicePixelRatio);
  canvas.width=w*d;canvas.height=h*d;C.setTransform(d,0,0,d,0,0);
- scale=Math.min(w/442,h/814);ox=w/2;oy=(h-H*scale)/2;
+ scale=Math.max(.001,Math.min(w/442,h/814));ox=w/2;oy=(h-H*scale)/2;
 }
 new ResizeObserver(resize).observe(canvas);
 function draw(){
@@ -189,7 +190,7 @@ function finish(winner,reason){
  $('status').textContent=(winner?'You lost':'You won')+' · '+reason+(stake?' · '+(winner?'−':'+')+'$'+stake:'');
  say(winner?'That’s why I always let you break.':'You sure you’re new around here?');
  if(!paid){$('status').textContent='Could not save winnings. Retry before leaving.';$('start').textContent='Retry save';$('start').onclick=()=>finish(winner,reason)}
- else if(run)$('start').onclick=()=>run.close();
+ else if(run){$('start').textContent='Back to run';$('start').onclick=()=>run.close();}
 }
 function aim(e){
  const [x,y]=world(e),dx=x-white.x,dy=y-white.y;
@@ -201,7 +202,7 @@ canvas.onpointerdown=e=>{
  if(!live||turn||shot||drag)return;
  const [x,y]=world(e);
  if(placing){if(free(x,y,white)){spot(white,x,y);placing=false;angle=bestShot().a;update()}return}
- drag={id:e.pointerId,back:dist(x-white.x,y-white.y)<26};canvas.setPointerCapture(e.pointerId);aim(e)
+ drag={id:e.pointerId,back:dist(x-white.x,y-white.y)<26};canvas.setPointerCapture?.(e.pointerId);aim(e)
 };
 canvas.onpointermove=e=>{if(drag?.id===e.pointerId)aim(e)};
 canvas.onpointerup=e=>{

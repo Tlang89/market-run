@@ -29,7 +29,10 @@ function msg(title,desc,chef=false){
  return '<aside><img alt="" src="'+(chef?'comedian-combat-portrait.png':'market_man.png')+'"><div><b>'+title+'</b><p>'+desc+'</p></div></aside>'
 }
 function display(){
- const {day,r,cash,index}=state,m=r.ops,q=quote(),t=Plate.service(r,day,index,{order,book});
+ const {day,r,cash,index}=state,m=r.ops,q=quote();
+ book=Math.min(Math.max(0,book),Math.min(q.bookings,q.seats));if(q.e===3&&book!==20)book=0;
+ order=Math.min(Math.max(0,order),60-m.stock);
+ const t=Plate.service(r,day,index,{order,book});
  $('place').textContent=(host?r.city:'Practice')+' • Day '+day;
  $('back').textContent=host?'Exit':'Help';
  $('metrics').innerHTML='<span>'+money(cash)+' cash</span><span>Rep '+r.reputation+'/100</span><span>'+m.satisfaction+'% happy</span>';
@@ -75,7 +78,7 @@ $('back').onclick=()=>host?host.close():report('<h2>Owner’s desk</h2><p>This p
 function serve(){
  const {r,day,index}=state;
  let t;
- if(host)t=host.serve({order,book},day);
+ if(host){t=host.serve({order,book},day);if(!document.defaultView?.frameElement?.isConnected)return}
  else{
  t=Plate.service(r,day,index,{order,book,noise:Math.floor(Math.random()*7)-3});
  if(t.expense>state.cash)return;
