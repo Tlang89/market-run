@@ -1,7 +1,9 @@
 'use strict';
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
 const run=new URLSearchParams(location.search).has('run')&&parent!==window?parent.poolRoom:null;
-const W=360,H=720,R=10,holes=[[0,0],[W,0],[0,H/2],[W,H/2],[0,H],[W,H]];
+// 9-foot table: 100:50 playing surface, 2.25-inch balls. World units are 7.2 per inch.
+const W=360,H=720,R=8.1,D=2*R,holes=[[0,0],[W,0],[0,H/2],[W,H/2],[0,H],[W,H]];
+const pocketRadius=y=>y===H/2?18.2:16.5; // visual/capture approximations of 5 and 4.5 inch mouths
 const colors=['#fff9e6','#f9b91c','#1665bc','#cf3023','#6b3996','#f17319','#168956','#8a2028','#121114'];
 let balls,white,turn,groups,shot,angle,pull=0,round=0,live=false,stake=0,tier=0,botTurns=0,placing=false,drag=null,ended=false;
 let sound=true,audio,lastSound=0,spinX=0,spinY=0;
@@ -22,9 +24,9 @@ function fx(freq,gain,duration){
 }
 function rack(){
  balls=[];function add(n,x,y){balls.push({n,x,y,vx:0,vy:0,out:false})}
- add(0,180,548);white=balls[0];
+ add(0,W/2,H*3/4);white=balls[0];
  const order=[1,10,3,4,8,13,12,7,15,2,6,11,5,14,9];
- for(let row=0;row<5;row++)for(let j=0;j<=row;j++)add(order.shift(),180+(j-row/2)*20.2,204-row*17.5);
+ for(let row=0;row<5;row++)for(let j=0;j<=row;j++)add(order.shift(),W/2+(j-row/2)*(D+.14),H/4-row*(D+.14)*Math.sqrt(3)/2);
  turn=0;groups=[0,0];round=botTurns=0;shot=null;angle=-Math.PI/2;placing=false;ended=false;spinX=spinY=0;
 }
 function launch(a,p){
@@ -42,7 +44,7 @@ function step(dt){
  for(const b of balls){
   if(b.out)continue;
   b.x+=b.vx*dt;b.y+=b.vy*dt;
-  if(holes.some(([x,y])=>dist(b.x-x,b.y-y)<(y===360?19:22))){
+  if(holes.some(([x,y])=>dist(b.x-x,b.y-y)<pocketRadius(y))){
    b.out=true;b.vx=b.vy=0;shot.sunk.push(b.n);fx(115,.22,.19);continue
   }
   for(const [key,v,max] of [['x','vx',W],['y','vy',H]]){
@@ -83,7 +85,7 @@ function step(dt){
  if(!moving)resolveShot();
 }
 function free(x,y,skip){
- return x>=R&&x<=W-R&&y>=R&&y<=H-R&&holes.every(([a,b])=>dist(x-a,y-b)>24)&&balls.every(b=>b===skip||b.out||dist(b.x-x,b.y-y)>20.1)
+ return x>=R&&x<=W-R&&y>=R&&y<=H-R&&holes.every(([a,b])=>dist(x-a,y-b)>pocketRadius(b)+R*.55)&&balls.every(b=>b===skip||b.out||dist(b.x-x,b.y-y)>D+.1)
 }
 function spot(b,x,y){
  if(!free(x,y,b))outer:for(let j=40;j<700;j+=23)for(let i=42;i<340;i+=23)if(free(i,j,b)){x=i;y=j;break outer}
@@ -93,7 +95,7 @@ function resolveShot(){
  const s=shot;shot=null;spinX=spinY=0;
  const scratch=s.sunk.includes(0),eight=s.sunk.includes(8);
  const foul=scratch?'Scratch':!s.first?'No contact':!legal(s.first,s.target)?'Wrong ball first':!s.rail&&!s.sunk.length?'No rail':'';
- if(eight&&s.break&&!scratch)spot(balls.find(b=>b.n===8),180,204);
+ if(eight&&s.break&&!scratch)spot(balls.find(b=>b.n===8),W/2,H/4);
  else if(eight){finish(s.target===8&&!foul?turn:1-turn,scratch?'Scratch on the eight':s.target!==8?'Early eight':foul||'Eight down');return}
  let made=s.sunk.filter(n=>n&&n!==8);
  if(!foul&&!groups[turn]&&made.length&&!s.break){groups[turn]=group(made[0]);groups[1-turn]=3-groups[turn]}
@@ -111,7 +113,7 @@ function pathClear(x,y,u,v,ignore){
  return balls.every(b=>{
   if(!b.n||b.out||b===ignore)return true;
   const t=clamp(((b.x-x)*dx+(b.y-y)*dy)/(dx*dx+dy*dy||1),0,1);
-  return dist(b.x-x-t*dx,b.y-y-t*dy)>20.1;
+  return dist(b.x-x-t*dx,b.y-y-t*dy)>D+.1;
  })
 }
 function bestShot(){
@@ -122,7 +124,7 @@ function bestShot(){
   if(cost<best){best=cost;answer={a:Math.atan2(b.y-white.y,b.x-white.x),p:590}}
   for(const [x,y] of holes){
    let d=dist(x-b.x,y-b.y),nx=(x-b.x)/d,ny=(y-b.y)/d;
-   let gx=b.x-20*nx,gy=b.y-20*ny,dx=gx-white.x,dy=gy-white.y,l=dist(dx,dy);
+   let gx=b.x-D*nx,gy=b.y-D*ny,dx=gx-white.x,dy=gy-white.y,l=dist(dx,dy);
    let dot=(dx*nx+dy*ny)/(l||1);
    if(dot<.46||gx<R||gx>W-R||gy<R||gy>H-R||!pathClear(white.x,white.y,gx,gy,b)||!pathClear(b.x,b.y,x,y,b))continue;
    let score=l+d+400*(1-dot);
@@ -138,12 +140,32 @@ function bot(){
  pull=50;setTimeout(()=>{if(live&&turn&&!shot)launch(angle,plan.p)},490)
 }
 const C=ctx,pi=Math.PI;
-let scale,ox,oy;
+let scale,ox,oy,viewZoom=1,viewX=0,viewY=0;
+let pointers=new Map(),pinch=null,pinchConsumed=false;
+function limitView(){
+ const w=canvas.clientWidth,h=canvas.clientHeight;
+ viewX=clamp(viewX,w*(1-viewZoom),0);viewY=clamp(viewY,h*(1-viewZoom),0);
+}
+function zoomLabel(){$('zoom-pool').textContent='Zoom '+Number(viewZoom.toFixed(1))+'×';$('zoom-pool').setAttribute('aria-label','Zoom table view, '+Number(viewZoom.toFixed(1))+' times')}
+function zoomTo(z,x,y,bx,by){
+ viewZoom=clamp(z,1,2.5);viewX=x-bx*viewZoom;viewY=y-by*viewZoom;limitView();zoomLabel();
+}
+function centerZoom(z){const [x,y]=pt(white.x,white.y);zoomTo(z,canvas.clientWidth/2,canvas.clientHeight*.55,x,y)}
+function pointerPos(e){const b=canvas.getBoundingClientRect();return {x:e.clientX-b.left,y:e.clientY-b.top}}
+function beginPinch(){
+ const [a,b]=[...pointers.values()];if(!a||!b)return;
+ if(drag){angle=drag.angleBefore;drag=null;pull=0}
+ const cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;
+ pinch={baseZoom:viewZoom,d:Math.max(1,dist(a.x-b.x,a.y-b.y)),bx:(cx-viewX)/viewZoom,by:(cy-viewY)/viewZoom};
+ pinchConsumed=true;
+}
+function movePinch(){const [a,b]=[...pointers.values()];if(!pinch||!a||!b)return;zoomTo(pinch.baseZoom*dist(a.x-b.x,a.y-b.y)/pinch.d,(a.x+b.x)/2,(a.y+b.y)/2,pinch.bx,pinch.by)}
+
 function pt(x,y){const k=.82+.18*y/H;return [ox+(x-180)*scale*k,oy+y*scale*k]}
 function world(e){
- const box=canvas.getBoundingClientRect(),v=(e.clientY-box.top-oy)/Math.max(scale,.001);
+ const box=canvas.getBoundingClientRect(),sy=(e.clientY-box.top-viewY)/viewZoom,sx=(e.clientX-box.left-viewX)/viewZoom,v=(sy-oy)/Math.max(scale,.001);
  const y=clamp(2*v/(.82+Math.sqrt(Math.max(0,.82**2+.72*v/H))),-R,H+R);
- return [(e.clientX-box.left-ox)/scale/(.82+.18*y/H)+180,y]
+ return [(sx-ox)/scale/(.82+.18*y/H)+W/2,y]
 }
 function poly(points,color,width=0){
  C.beginPath();points.forEach(([x,y],i)=>C[i?'lineTo':'moveTo'](...pt(x,y)));
@@ -153,11 +175,30 @@ function dot(x,y,r,color){C.beginPath();C.arc(x,y,r,0,2*pi);C.fillStyle=color;C.
 function resize(){
  let w=canvas.clientWidth,h=canvas.clientHeight,d=Math.min(2,devicePixelRatio);
  canvas.width=w*d;canvas.height=h*d;C.setTransform(d,0,0,d,0,0);
- scale=Math.max(.001,Math.min(w/442,h/814));ox=w/2;oy=(h-H*scale)/2;
+ scale=Math.max(.001,Math.min(w/442,h/814));ox=w/2;oy=(h-H*scale)/2;limitView();
 }
 new ResizeObserver(resize).observe(canvas);
+function railDistance(x,y,dx,dy){
+ const a=dx>1e-9?(W-R-x)/dx:dx<-1e-9?(R-x)/dx:Infinity;
+ const b=dy>1e-9?(H-R-y)/dy:dy<-1e-9?(R-y)/dy:Infinity;
+ return Math.max(0,Math.min(a,b));
+}
+function aimContact(){
+ const dx=Math.cos(angle),dy=Math.sin(angle);
+ let distance=railDistance(white.x,white.y,dx,dy),hit=null;
+ for(const b of balls){
+  if(b===white||b.out)continue;
+  const x=b.x-white.x,y=b.y-white.y,along=x*dx+y*dy;
+  const off=x*x+y*y-along*along;
+  if(along<=0||off>D*D)continue;
+  const d=Math.max(0,along-Math.sqrt(Math.max(0,D*D-off)));
+  if(d<distance){distance=d;hit=b;}
+ }
+ return {distance,hit};
+}
 function draw(){
  C.clearRect(0,0,canvas.clientWidth,canvas.clientHeight);
+ C.save();C.translate(viewX,viewY);C.scale(viewZoom,viewZoom);
  const wood=C.createLinearGradient(0,0,canvas.clientWidth,0);
  ['#2c1108','#944621','#36150a','#713117','#32180d','#a75726','#341109'].forEach((c,i)=>wood.addColorStop(i/6,c));
  const felt=C.createRadialGradient(ox,oy+scale*280,10,ox,oy+scale*300,470*scale);
@@ -166,15 +207,16 @@ function draw(){
  poly([[-k,-k],[W+k,-k],[W+k,H+k],[-k,H+k]],c);
  for(let i=1;i<8;i++)if(i!==4)for(const x of [-19,W+19])dot(...pt(x,i*90),2*scale,'#fbe2a7');
  for(let i=1;i<4;i++)for(const y of [-19,H+19])dot(...pt(90*i,y),2*scale,'#fbe2a7');
- for(const [x,y] of holes){dot(...pt(x,y),18*scale,'#73502a');dot(...pt(x,y),15*scale,'#080705')}
- poly([[0,548],[360,548]],'#ffffff24',1);dot(...pt(180,204),2*scale,'#ffffff55');
+ for(const [x,y] of holes){const r=pocketRadius(y)*scale*(.82+.18*y/H);dot(...pt(x,y),r+2*scale,'#73502a');dot(...pt(x,y),r,'#080705')}
+ poly([[0,H*3/4],[W,H*3/4]],'#ffffff24',1);dot(...pt(W/2,H/4),2*scale,'#ffffff55');
  if(!shot&&!ended&&!placing){
   const point=d=>[white.x+d*Math.cos(angle),white.y+d*Math.sin(angle)];
   if(!turn){
-   let n=0,hit;
-   for(;n<850;n++){let [x,y]=point(n);hit=balls.find(b=>b.n&&!b.out&&dist(x-b.x,y-b.y)<20);if(hit||x<R||x>W-R||y<R||y>H-R)break}
-   C.setLineDash([4,5]);poly([point(10),point(n)],'#ffffeacc',1.6);C.setLineDash([]);
-   dot(...pt(...point(n)),9*scale,hit&&!legal(hit.n,target(0))?'#fd534790':'#fff8cf55')
+   const {distance:n,hit}=aimContact();
+   C.setLineDash([4,5]);poly([point(R),point(n)],'#ffffeacc',1.35);C.setLineDash([]);
+   const [gx,gy]=point(n);
+   dot(...pt(gx,gy),R*scale*(.82+.18*gy/H),hit&&!legal(hit.n,target(0))?'#fd534790':'#fff8cf55');
+   if(hit){const v=dist(hit.x-gx,hit.y-gy);if(v>0){const nx=(hit.x-gx)/v,ny=(hit.y-gy)/v;const len=Math.min(55,railDistance(hit.x,hit.y,nx,ny));if(len>R){C.setLineDash([3,5]);poly([[hit.x+nx*R,hit.y+ny*R],[hit.x+nx*len,hit.y+ny*len]],'#f5d99890',1);C.setLineDash([])}}}
   }
   const k=-15-pull;
   poly([point(k),point(k-340)],'#2b140a',8);poly([point(k),point(k-165)],'#ebcc94',5);
@@ -191,6 +233,7 @@ function draw(){
   const g=C.createRadialGradient(-r*.37,-r*.4,0,0,0,r);
   g.addColorStop(0,'#ffffffc9');g.addColorStop(.42,'#ffffff00');g.addColorStop(1,'#0007');dot(0,0,r,g);C.restore()
  }
+ C.restore();
 }
 let last=0,acc=0;
 function loop(now){
@@ -200,11 +243,11 @@ function loop(now){
 function update(){
  $('you').textContent='You · '+label(0);$('him').textContent='House · '+label(1);
  $('play').hidden=!live;$('entry').hidden=live;
- for(const e of document.querySelectorAll('#play button,input'))e.disabled=!!(turn||shot||placing);
+ for(const e of document.querySelectorAll('#play button,input'))e.disabled=!!(turn||shot||placing);$('zoom-pool').disabled=!live;zoomLabel();
  $('spin-open').textContent='Spin: '+spinLabels[spinX+','+spinY];
  document.querySelectorAll('[data-spin]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.spin===spinX+','+spinY)));
  $('shoot').textContent=(round?'Shoot':'Break')+' · '+$('power').value+'%';
- $('status').textContent=shot?'Balls moving…':turn?'The Comedian is lining up.':placing?'Ball in hand · tap an empty spot for the cue ball.':!round?'Your break · pull back from white or tap Break.':'Your shot · tap to aim, then set power and shoot.';
+ $('status').textContent=shot?'Balls moving…':turn?'The Comedian is lining up.':placing?'Ball in hand · tap an empty spot for the cue ball.':!round?'Your break · pull back from white or tap Break.':'Your shot · tap to aim, then set power and shoot. Pinch to zoom.';
 }
 function finish(winner,reason){
  live=false;ended=true;update();
@@ -222,17 +265,28 @@ function aim(e){
  }else angle=Math.atan2(dy,dx)
 }
 canvas.onpointerdown=e=>{
- if(!live||turn||shot||drag)return;
+ if(!live)return;
+ pointers.set(e.pointerId,pointerPos(e));canvas.setPointerCapture?.(e.pointerId);
+ if(pointers.size>=2){beginPinch();return}
+ if(turn||shot||drag||pinchConsumed)return;
  const [x,y]=world(e);
- if(placing){if(free(x,y,white)){spot(white,x,y);placing=false;angle=bestShot().a;update()}return}
- drag={id:e.pointerId,back:dist(x-white.x,y-white.y)<26};canvas.setPointerCapture?.(e.pointerId);aim(e)
+ drag={id:e.pointerId,back:!placing&&dist(x-white.x,y-white.y)<Math.max(R*2.5,18),place:placing,angleBefore:angle};
+ if(!drag.place)aim(e);
 };
-canvas.onpointermove=e=>{if(drag?.id===e.pointerId)aim(e)};
+canvas.onpointermove=e=>{
+ if(pointers.has(e.pointerId))pointers.set(e.pointerId,pointerPos(e));
+ if(pinchConsumed){movePinch();return}
+ if(drag?.id===e.pointerId&&!drag.place)aim(e);
+};
 canvas.onpointerup=e=>{
- if(drag?.id!==e.pointerId)return;aim(e);
- const fire=drag.back&&pull>12;drag=null;if(fire)launch(angle,130+pull*10);pull=0
+ pointers.delete(e.pointerId);
+ if(pinchConsumed){if(pointers.size===0){pinchConsumed=false;pinch=null;}else if(pointers.size<2)pinch=null;return}
+ if(drag?.id!==e.pointerId)return;
+ if(drag.place){const [x,y]=world(e);drag=null;if(free(x,y,white)){spot(white,x,y);placing=false;angle=bestShot().a;update()}return}
+ aim(e);const fire=drag.back&&pull>12;drag=null;if(fire)launch(angle,130+pull*10);pull=0
 };
-canvas.onpointercancel=()=>{drag=null;pull=0};
+canvas.onpointercancel=e=>{pointers.delete(e.pointerId);drag=null;pull=0;if(!pointers.size){pinch=null;pinchConsumed=false}};
+$('zoom-pool').onclick=()=>centerZoom(viewZoom<1.2?1.5:viewZoom<1.8?2:1);
 $('left').onclick=()=>angle-=.008;$('right').onclick=()=>angle+=.008;
 $('power').oninput=update;$('shoot').onclick=()=>launch(angle,130+Number($('power').value)*10);
 $('spin-open').onclick=()=>{if(live&&!turn&&!shot&&!placing)$('spin-picker').showModal()};
@@ -248,7 +302,7 @@ function info(title,content,leave){
  $('ok').textContent=leave?'Forfeit':'Got it';$('cancel').hidden=!leave;
  $('ok').onclick=()=>{d.close();if(leave)run.close()};$('cancel').onclick=()=>d.close();d.showModal()
 }
-$('rules').onclick=()=>info('House rules','<p>Tap to aim. Fine tune with arrows. Set power and shoot, or drag back from white and release. Tap Spin to choose where your cue hits the white ball: top follows, bottom draws back, left or right changes the cushion rebound. Spin resets after each shot.</p><p>The break leaves the table open. An eight on the break is spotted again unless you scratch. Your first legal pot after the break sets solids or stripes. Keep shooting when you sink your own.</p><p>Hit your group first, then pocket a ball or reach a rail. A foul gives ball in hand. Clear your group before sinking the eight. An early eight or a scratch while pocketing it loses.</p>');
+$('rules').onclick=()=>info('House rules','<p>Tap to aim. Fine tune with arrows. Set power and shoot, or drag back from white and release. Pinch to zoom and move the table with two fingers, or tap Zoom for 1×, 1.5× and 2× views. Tap Spin to choose where your cue hits the white ball: top follows, bottom draws back, left or right changes the cushion rebound. Spin resets after each shot.</p><p>The break leaves the table open. An eight on the break is spotted again unless you scratch. Your first legal pot after the break sets solids or stripes. Keep shooting when you sink your own.</p><p>Hit your group first, then pocket a ball or reach a rail. A foul gives ball in hand. Clear your group before sinking the eight. An early eight or a scratch while pocketing it loses.</p>');
 $('exit').hidden=!run;$('exit').onclick=()=>live?info('Leave the rack?','<p>You lose your game cash stake.</p>',true):run.close();
 const levels=run?run.levels:[0,1,2];
 levels.forEach((n,i)=>$('level').add(new Option(run?'$'+n+' stake':['Low stakes','Mid stakes','High stakes'][i],i)));
@@ -261,6 +315,6 @@ $('start').onclick=()=>{
  tier=Number($('level').value);stake=run?levels[tier]:0;
  if(run&&!run.start(stake)){$('status').textContent='Could not start. Check cash and save availability.';return}
  try{audio??=new AudioContext();audio.resume()}catch{}
- rack();live=true;$('stakes').textContent=stake?'Pot $'+stake*2:'Practice';say('I’ve got a good feeling about your chances.');update()
+ rack();viewZoom=1;viewX=viewY=0;zoomLabel();live=true;$('stakes').textContent=stake?'Pot $'+stake*2:'Practice';say('I’ve got a good feeling about your chances.');update()
 };
 rack();resize();requestAnimationFrame(loop);
