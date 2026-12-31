@@ -233,6 +233,58 @@ function aimContact(){
 }
 // Art Deco blackened walnut and brushed brass, inspired by the user's
 // 1930s table reference. Decorative furniture does not enter the solver.
+// Ray geometry for a non-binding guide, using the same ball size, pocket
+// capture radius, cloth friction and cushion response as the actual solver.
+function rayCircle(x,y,dx,dy,cx,cy,r){
+ const a=cx-x,b=cy-y,along=a*dx+b*dy,off=a*a+b*b-along*along;
+ if(along<=0||off>r*r)return Infinity;
+ return Math.max(0,along-Math.sqrt(Math.max(0,r*r-off)));
+}
+function traceGuide(x,y,vx,vy,skip,side=0,bounces=2){
+ const segments=[];let end=null;
+ for(let k=0;k<=bounces;k++){
+  const speed=dist(vx,vy);if(speed<1)break;
+  const dx=vx/speed,dy=vy/speed,stopping=speed*speed/340;
+  const tx=dx>1e-9?(W-R-x)/dx:dx<-1e-9?(R-x)/dx:Infinity;
+  const ty=dy>1e-9?(H-R-y)/dy:dy<-1e-9?(R-y)/dy:Infinity;
+  const rail=Math.max(0,Math.min(tx,ty));
+  let d=Math.min(stopping,rail),kind=stopping<=rail?'stop':'rail',hit=null,pocket=null;
+  for(const [px,py] of holes){const t=rayCircle(x,y,dx,dy,px,py,pocketRadius(py));if(t<=d+1e-6){d=t;kind='pocket';pocket=[px,py]}}
+  for(const b of balls){if(b.out||skip.includes(b))continue;const t=rayCircle(x,y,dx,dy,b.x,b.y,D);if(t<d-.0001){d=t;kind='ball';hit=b;pocket=null}}
+  const X=x+dx*d,Y=y+dy*d,after=Math.sqrt(Math.max(0,speed*speed-340*d));
+  segments.push({x,y,X,Y,d,kind,hit,pocket});
+  end={kind,x:X,y:Y,hit,pocket,vx:dx*after,vy:dy*after};
+  if(kind!=='rail'||after<1||k===bounces)break;
+  side*=Math.exp(-.52*(speed-after)/170);
+  x=X;y=Y;vx=dx*after;vy=dy*after;
+  if(tx<=ty+1e-8){const impact=Math.abs(vx),normal=x<=R+.01?1:-1;vx*=-.8;vy+=normal*side*impact*.23;side*=.62;}
+  if(ty<=tx+1e-8){const impact=Math.abs(vy),normal=y<=R+.01?1:-1;vy*=-.8;vx-=normal*side*impact*.23;side*=.62;}
+ }
+ return {segments,end};
+}
+function predictGuide(){
+ const speed=clamp(130+(pull>12?pull:Number($('power').value))*10,0,1180),side=spinX/Math.max(1,Math.hypot(spinX,spinY));
+ const cue=traceGuide(white.x,white.y,Math.cos(angle)*speed,Math.sin(angle)*speed,[white],side,2);
+ let object=null;const e=cue.end;
+ if(e?.kind==='ball'&&e.hit){
+  const b=e.hit,d=dist(b.x-e.x,b.y-e.y)||1,nx=(b.x-e.x)/d,ny=(b.y-e.y)/d;
+  const impulse=Math.max(0,.975*(e.vx*nx+e.vy*ny));
+  if(impulse>0)object=traceGuide(b.x,b.y,nx*impulse,ny*impulse,[white,b],0,2);
+ }
+ return {cue,object};
+}
+function markGuidePocket(pocket,color){
+ if(!pocket)return;
+ const [x,y]=pocket,[px,py]=pt(x,y),r=(pocketRadius(y)+3)*scale*(camera.name==='classic'?.82+.18*y/H:1);
+ C.beginPath();if(camera.name==='classic')C.arc(px,py,r,0,2*pi);else C.ellipse(px,py,r,Math.max(.1,r*cameraBasis().h),0,0,2*pi);
+ C.lineWidth=2.3*scale;C.strokeStyle=color;C.stroke();
+}
+function drawTrajectory(path,color,guideWidth){
+ if(!path)return;
+ C.setLineDash([4,5]);
+ for(const seg of path.segments){if(seg.d>.01)poly([[seg.x,seg.y,R],[seg.X,seg.Y,R]],color,guideWidth)}
+ C.setLineDash([]);
+}
 function drawCabinet(ebony,brass){
  if(camera.name==='classic')return;
  const q=cameraBasis();if(q.z<.02)return;
@@ -299,11 +351,15 @@ function draw(){
  if(!shot&&!ended&&!placing){
   const point=d=>[white.x+d*Math.cos(angle),white.y+d*Math.sin(angle),R];
   if(!turn){
-   const {distance:n,hit}=aimContact();
-   C.setLineDash([4,5]);poly([point(R),point(n)],'#ffffeacc',1.35);C.setLineDash([]);
-   const [gx,gy]=point(n);
-   dot(...pt(gx,gy,R),R*scale*(camera.name==='classic'?.82+.18*gy/H:1),hit&&!legal(hit.n,target(0))?'#fd534790':'#fff8cf55');
-   if(hit){const v=dist(hit.x-gx,hit.y-gy);if(v>0){const nx=(hit.x-gx)/v,ny=(hit.y-gy)/v;const len=Math.min(55,railDistance(hit.x,hit.y,nx,ny));if(len>R){C.setLineDash([3,5]);poly([[hit.x+nx*R,hit.y+ny*R,R],[hit.x+nx*len,hit.y+ny*len,R]],'#f5d99890',1);C.setLineDash([])}}}
+   const {cue,object}=predictGuide(),e=cue.end;
+   // White dots show the cue ball including cushion banks; gold dots show
+   // the projected object-ball route after the first contact.
+   drawTrajectory(cue,'#ffffeacc',1.45);
+   if(e){const hit=e.hit,r=R*scale*(camera.name==='classic'?.82+.18*e.y/H:1);dot(...pt(e.x,e.y,R),r,hit&&!legal(hit.n,target(0))?'#fd534790':'#fff8cf55')}
+   drawTrajectory(object,'#ffe18a',1.9);
+   if(e?.kind==='pocket')markGuidePocket(e.pocket,'#ff7c73');
+   if(object?.end?.kind==='pocket')markGuidePocket(object.end.pocket,'#ffe18a');
+
   }
   const k=-15-pull;
   poly([point(k),point(k-340)],'#2b140a',8);poly([point(k),point(k-165)],'#ebcc94',5);
@@ -335,7 +391,7 @@ function update(){
  $('spin-open').textContent='Spin: '+spinLabels[spinX+','+spinY];
  document.querySelectorAll('[data-spin]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.spin===spinX+','+spinY)));
  $('shoot').textContent=(round?'Shoot':'Break')+' · '+$('power').value+'%';
- $('status').textContent=shot?'Balls moving…':turn?'The Comedian is lining up.':placing?'Ball in hand · tap an empty spot for the cue ball.':!round?'Your break · pull back from white or tap Break.':'Your shot · tap to aim, then set power and shoot. Pinch to zoom.';
+ $('status').textContent=shot?'Balls moving…':turn?'The Comedian is lining up.':placing?'Ball in hand · tap an empty spot for the cue ball.':!round?'Your break · pull back from white or tap Break.':'Your shot · White dots: cue · Gold dots: possible object-ball path.';
 }
 function finish(winner,reason){
  live=false;ended=true;update();
@@ -395,7 +451,7 @@ function info(title,content,leave){
  $('ok').textContent=leave?'Forfeit':'Got it';$('cancel').hidden=!leave;
  $('ok').onclick=()=>{d.close();if(leave)run.close()};$('cancel').onclick=()=>d.close();d.showModal()
 }
-$('rules').onclick=()=>info('House rules','<p>Tap to aim. Fine tune with arrows. Set power and shoot, or drag back from white and release. Choose View for overhead, side, end, or cue close-up. Rotate and change elevation without moving any balls. Pinch to zoom and move the table with two fingers, or tap Zoom for 1×, 1.5× and 2× views. Tap Spin to choose where your cue hits the white ball: top follows, bottom draws back, left or right changes the cushion rebound. Spin resets after each shot.</p><p>The break leaves the table open. An eight on the break is spotted again unless you scratch. Your first legal pot after the break sets solids or stripes. Keep shooting when you sink your own.</p><p>Hit your group first, then pocket a ball or reach a rail. A foul gives ball in hand. Clear your group before sinking the eight. An early eight or a scratch while pocketing it loses.</p>');
+$('rules').onclick=()=>info('House rules','<p>Tap to aim. Fine tune with arrows. Set power and shoot, or drag back from white and release. Choose View for overhead, side, end, or cue close-up. Rotate and change elevation without moving any balls. Pinch to zoom and move the table with two fingers, or tap Zoom for 1×, 1.5× and 2× views. Tap Spin to choose where your cue hits the white ball: top follows, bottom draws back, left or right changes the cushion rebound. Spin resets after each shot. White dots estimate the cue ball path; gold dots estimate the struck ball’s route, including banks. A glowing gold pocket is a possible pot, not a guarantee.</p><p>The break leaves the table open. An eight on the break is spotted again unless you scratch. Your first legal pot after the break sets solids or stripes. Keep shooting when you sink your own.</p><p>Hit your group first, then pocket a ball or reach a rail. A foul gives ball in hand. Clear your group before sinking the eight. An early eight or a scratch while pocketing it loses.</p>');
 $('exit').hidden=!run;$('exit').onclick=()=>live?info('Leave the rack?','<p>You lose your game cash stake.</p>',true):run.close();
 const levels=run?run.levels:[0,1,2];
 levels.forEach((n,i)=>$('level').add(new Option(run?'$'+n+' stake':['Low stakes','Mid stakes','High stakes'][i],i)));
