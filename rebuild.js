@@ -3206,7 +3206,7 @@
   function openBlueLantern(){
     if(!beta.used.includes('6037')||gameEnded)return;
     showPanel('BLUE LANTERN','hideout-pool-hall.webp','<p>Vintage slots · fictional game cash only</p><div id="blue-reels" style="font-size:36px;letter-spacing:8px">◆ ◆ ◆</div><p id="blue-result" role="status">Stake $100 game cash per spin.</p>','<button id="blue-spin">Spin · $100</button><button id="blue-exit">Back to ATM</button>','Secret arcade');
-    document.getElementById('blue-exit').onclick=()=>openATMMenu();
+    document.getElementById('blue-exit').onclick=()=>{renderAll();openATMMenu()};
     document.getElementById('blue-spin').onclick=()=>{
       if(gameEnded||cash<100){document.getElementById('blue-result').textContent='Not enough game cash.';return;}
       const symbols=['7','★','◆','●','♣'];const reels=Array.from({length:3},()=>symbols[Math.floor(Math.random()*symbols.length)]);
@@ -3223,21 +3223,19 @@
     if(kind==='deposit'&&Object.hasOwn(codes,raw)){
       if(beta.used.includes(raw))return {ok:false,message:"Secret already redeemed. No money moved."};
       if((raw==='2589'&&!Number.isSafeInteger(bank+10000000))||(raw==='1989'&&!Number.isSafeInteger(cash+5000)))return {ok:false,message:"Account limit reached."};
-      beta.used.push(raw);codes[raw]();saveGame(false);log("Secret reward unlocked.","good");
+      codes[raw]();beta.used.push(raw);saveGame(false);
+      if(raw==='8080'){const tape=document.getElementById('voicePlaya');if(tape){try{tape.currentTime=0;tape.play()?.catch(()=>{})}catch(e){}}}
+      log("Secret reward unlocked.","good");
       return {ok:true,message:"Secret unlocked.",reward:true};
     }
-    const reward=null;
-    // The exact special zero amount is a one-time secret; normal $0 remains invalid.
-    if(!Number.isSafeInteger(amount)||amount<0||(amount===0&&reward!=='0000'))return {ok:false,message:"Enter a positive whole dollar amount."};
+    if(!Number.isSafeInteger(amount)||amount<=0)return {ok:false,message:"Enter a positive whole dollar amount."};
     const from=kind==="deposit"?cash:bank, to=kind==="deposit"?bank:cash;
     if(amount>from)return {ok:false,message:kind==="deposit"?"Not enough cash.":"Not enough in bank."};
-    if(!Number.isSafeInteger(to+amount+(reward==='2589'?10000000:0))||(reward==='1989'&&!Number.isSafeInteger(cash-amount+5000)))return {ok:false,message:"Amount exceeds the account limit."};
+    if(!Number.isSafeInteger(to+amount))return {ok:false,message:"Amount exceeds the account limit."};
     if(kind==="deposit"){cash-=amount;bank+=amount;}else{bank-=amount;cash+=amount;}
-    if(reward){beta.used.push(reward);codes[reward]();}
-    saveGame(false); // Persist the transfer and any one-use reward together.
+    saveGame(false);
     log((kind==="deposit"?"Deposited ":"Withdrew ")+money(amount),"good");
-    if(reward==='8080'){applyTape();const tape=document.getElementById('voicePlaya');if(tape){tape.currentTime=0;tape.play()?.catch(()=>{})}}
-    return {ok:true,message:"Transaction complete.",reward:!!reward};
+    return {ok:true,message:"Transaction complete.",reward:false};
   }
   function showBankAmount(kind){
     if(gameEnded||window.marketStreetStory?.pending()||!["deposit","withdraw"].includes(kind))return;
