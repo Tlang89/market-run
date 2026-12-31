@@ -1,10 +1,11 @@
 'use strict';
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
-const run=location.search==='?run'&&parent!==window?parent.poolRoom:null;
+const run=new URLSearchParams(location.search).has('run')&&parent!==window?parent.poolRoom:null;
 const W=360,H=720,R=10,holes=[[0,0],[W,0],[0,H/2],[W,H/2],[0,H],[W,H]];
 const colors=['#fff9e6','#f9b91c','#1665bc','#cf3023','#6b3996','#f17319','#168956','#8a2028','#121114'];
 let balls,white,turn,groups,shot,angle,pull=0,round=0,live=false,stake=0,tier=0,botTurns=0,placing=false,drag=null,ended=false;
-let sound=true,audio,lastSound=0;
+let sound=true,audio,lastSound=0,spinX=0,spinY=0;
+const spinLabels={'-1,1':'Top left','0,1':'Top','1,1':'Top right','-1,0':'Left','0,0':'Center','1,0':'Right','-1,-1':'Bottom left','0,-1':'Bottom','1,-1':'Bottom right'};
 const dist=Math.hypot,clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const group=n=>n===8?8:n<8?1:2;
 const left=g=>balls.filter(b=>b.n&&!b.out&&group(b.n)===g);
@@ -24,16 +25,20 @@ function rack(){
  add(0,180,548);white=balls[0];
  const order=[1,10,3,4,8,13,12,7,15,2,6,11,5,14,9];
  for(let row=0;row<5;row++)for(let j=0;j<=row;j++)add(order.shift(),180+(j-row/2)*20.2,204-row*17.5);
- turn=0;groups=[0,0];round=botTurns=0;shot=null;angle=-Math.PI/2;placing=false;ended=false;
+ turn=0;groups=[0,0];round=botTurns=0;shot=null;angle=-Math.PI/2;placing=false;ended=false;spinX=spinY=0;
 }
 function launch(a,p){
  if(!live||shot||placing||!Number.isFinite(a)||!Number.isFinite(p))return;
  p=clamp(p,0,1180);if(p<1)return;
- shot={first:0,rail:false,sunk:[],target:target(turn),break:round++===0};
+ const magnitude=Math.max(1,Math.hypot(spinX,spinY));
+ shot={first:0,rail:false,sunk:[],target:target(turn),break:round++===0,side:turn?0:spinX/magnitude,draw:turn?0:spinY/magnitude,aimX:Math.cos(a),aimY:Math.sin(a)};
  white.vx=Math.cos(a)*p;white.vy=Math.sin(a)*p;pull=0;fx(370,.18,.06);update();
 }
 function step(dt){
  let moving=false;
+ // Spin dissipates on the felt; only the cue ball receives an English effect.
+ // No added motion in an ordinary center-ball shot.
+ shot.side*=Math.exp(-.52*dt);shot.draw*=Math.exp(-.68*dt);
  for(const b of balls){
   if(b.out)continue;
   b.x+=b.vx*dt;b.y+=b.vy*dt;
@@ -43,7 +48,16 @@ function step(dt){
   for(const [key,v,max] of [['x','vx',W],['y','vy',H]]){
    if(b[key]<R||b[key]>max-R){
     b[key]=clamp(b[key],R,max-R);
-    if((b[key]===R)===(b[v]<0)&&b[v]){b[v]*=-.8;if(shot.first)shot.rail=true;if(Math.abs(b[v])>60)fx(185,.065,.08)}
+    if((b[key]===R)===(b[v]<0)&&b[v]){
+      const impact=Math.abs(b[v]),normal=b[key]===R?1:-1;
+      b[v]*=-.8;
+      if(b===white&&shot.side){
+        // Side spin changes the rebound angle on a cushion, not the aim line.
+        const other=key==='x'?'vy':'vx',direction=key==='x'?normal:-normal;
+        b[other]+=direction*shot.side*impact*.23;shot.side*=.62;
+      }
+      if(shot.first)shot.rail=true;if(Math.abs(b[v])>60)fx(185,.065,.08)
+    }
    }
   }
   let s=dist(b.vx,b.vy),f=s>0?Math.max(0,1-170*dt/s):0;b.vx*=f;b.vy*=f;
@@ -55,8 +69,15 @@ function step(dt){
   x/=d;y/=d;let overlap=(2*R-d)/2;
   a.x-=x*overlap;a.y-=y*overlap;b.x+=x*overlap;b.y+=y*overlap;
   let impulse=.975*((a.vx-b.vx)*x+(a.vy-b.vy)*y);if(impulse<=0)continue;
-  if(!i&&!shot.first)shot.first=b.n;
+  const firstCue=!i&&!shot.first;
+  if(firstCue)shot.first=b.n;
   a.vx-=x*impulse;a.vy-=y*impulse;b.vx+=x*impulse;b.vy+=y*impulse;
+  if(firstCue&&shot.draw){
+    // A top strike follows through; a below-center strike draws the cue
+    // ball back after impact. Contact spends the remaining follow/draw spin.
+    const thrust=impulse*.45*shot.draw;
+    a.vx+=shot.aimX*thrust;a.vy+=shot.aimY*thrust;shot.draw=0;
+  }
   if(impulse>25)fx(840+Math.random()*160,Math.min(.13,impulse/2700),.045);
  }
  if(!moving)resolveShot();
@@ -69,7 +90,7 @@ function spot(b,x,y){
  Object.assign(b,{x,y,out:false,vx:0,vy:0})
 }
 function resolveShot(){
- const s=shot;shot=null;
+ const s=shot;shot=null;spinX=spinY=0;
  const scratch=s.sunk.includes(0),eight=s.sunk.includes(8);
  const foul=scratch?'Scratch':!s.first?'No contact':!legal(s.first,s.target)?'Wrong ball first':!s.rail&&!s.sunk.length?'No rail':'';
  if(eight&&s.break&&!scratch)spot(balls.find(b=>b.n===8),180,204);
@@ -180,6 +201,8 @@ function update(){
  $('you').textContent='You · '+label(0);$('him').textContent='House · '+label(1);
  $('play').hidden=!live;$('entry').hidden=live;
  for(const e of document.querySelectorAll('#play button,input'))e.disabled=!!(turn||shot||placing);
+ $('spin-open').textContent='Spin: '+spinLabels[spinX+','+spinY];
+ document.querySelectorAll('[data-spin]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.spin===spinX+','+spinY)));
  $('shoot').textContent=(round?'Shoot':'Break')+' · '+$('power').value+'%';
  $('status').textContent=shot?'Balls moving…':turn?'The Comedian is lining up.':placing?'Ball in hand · tap an empty spot for the cue ball.':!round?'Your break · pull back from white or tap Break.':'Your shot · tap to aim, then set power and shoot.';
 }
@@ -212,13 +235,20 @@ canvas.onpointerup=e=>{
 canvas.onpointercancel=()=>{drag=null;pull=0};
 $('left').onclick=()=>angle-=.008;$('right').onclick=()=>angle+=.008;
 $('power').oninput=update;$('shoot').onclick=()=>launch(angle,130+Number($('power').value)*10);
+$('spin-open').onclick=()=>{if(live&&!turn&&!shot&&!placing)$('spin-picker').showModal()};
+$('spin-close').onclick=()=>$('spin-picker').close();
+document.querySelectorAll('[data-spin]').forEach(b=>b.onclick=()=>{
+ if(!live||turn||shot||placing)return;
+ [spinX,spinY]=b.dataset.spin.split(',').map(Number);update();
+ $('spin-help').textContent=spinLabels[spinX+','+spinY]+': '+(spinY>0?'follows forward after contact. ':spinY<0?'draws back after contact. ':'')+(spinX?'changes the cushion rebound. ':'')+(!spinX&&!spinY?'normal shot. ':'')+'Resets after each shot.';
+});
 $('sound').onclick=()=>{$('sound').textContent=(sound=!sound)?'Sound on':'Muted'};
 function info(title,content,leave){
  const d=document.querySelector('dialog');$('title').textContent=title;$('copy').innerHTML=content;
  $('ok').textContent=leave?'Forfeit':'Got it';$('cancel').hidden=!leave;
  $('ok').onclick=()=>{d.close();if(leave)run.close()};$('cancel').onclick=()=>d.close();d.showModal()
 }
-$('rules').onclick=()=>info('House rules','<p>Tap to aim. Fine tune with arrows. Set power and shoot, or drag back from white and release.</p><p>The break leaves the table open. An eight on the break is spotted again unless you scratch. Your first legal pot after the break sets solids or stripes. Keep shooting when you sink your own.</p><p>Hit your group first, then pocket a ball or reach a rail. A foul gives ball in hand. Clear your group before sinking the eight. An early eight or a scratch while pocketing it loses.</p>');
+$('rules').onclick=()=>info('House rules','<p>Tap to aim. Fine tune with arrows. Set power and shoot, or drag back from white and release. Tap Spin to choose where your cue hits the white ball: top follows, bottom draws back, left or right changes the cushion rebound. Spin resets after each shot.</p><p>The break leaves the table open. An eight on the break is spotted again unless you scratch. Your first legal pot after the break sets solids or stripes. Keep shooting when you sink your own.</p><p>Hit your group first, then pocket a ball or reach a rail. A foul gives ball in hand. Clear your group before sinking the eight. An early eight or a scratch while pocketing it loses.</p>');
 $('exit').hidden=!run;$('exit').onclick=()=>live?info('Leave the rack?','<p>You lose your game cash stake.</p>',true):run.close();
 const levels=run?run.levels:[0,1,2];
 levels.forEach((n,i)=>$('level').add(new Option(run?'$'+n+' stake':['Low stakes','Mid stakes','High stakes'][i],i)));
