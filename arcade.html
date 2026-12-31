@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script src="rank-gate.js?v=15"></script><title>The Hideout · Market Run</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#100e09;color:#ffe6ac;font:16px system-ui}
+main{max-width:700px;margin:auto;padding: max(24px,env(safe-area-inset-top)) 18px 36px}
+header{padding:96px 18px 18px;background:linear-gradient(transparent,#100e09 98%),url(hideout-pool-hall.webp) center 48%/cover;border-top:2px solid #b58940}
+small{color:#edc676;font-weight:800;letter-spacing:3px;font-size:11px}
+h1{font: bold clamp(36px,10vw,60px) Georgia;margin:4px 0;color:#ffedc3}
+p{color:#dfcfb4;margin:0;font-size:14px}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{cursor:pointer;color:inherit;background:#20190f;border:1px solid #96743c;border-radius:8px;font:bold 15px system-ui;padding:12px}
+nav button{display:flex;flex-direction:column;justify-content:end;align-items:start;text-align:left;min-height:clamp(116px,19vh,184px);background:linear-gradient(transparent 10%,#0b0804ee 85%),var(--pic) center 35%/cover;text-shadow:0 1px 4px black}
+button:hover,button:focus-visible{border-color:#ffdf8c;outline:2px solid #dbb767}
+b{font: bold 20px Georgia;color:#fff1d4}span{font-size:12px;color:#ebbf71;margin-top:4px}
+dialog{border:0;padding:0;background:#0a0805;color:inherit;max-width:none;max-height:none;width:100%;height:100dvh}
+dialog[open]{display:flex;flex-direction:column}body:has(dialog[open]){overflow:hidden}
+aside{display:flex;align-items:center;justify-content:space-between;padding:max(5px,env(safe-area-inset-top)) 10px 5px}
+iframe{border:0;width:100%;flex:1;min-height:0}
+</style>
+<main><header><small>THE PU$HER &nbsp; / &nbsp; MARKET RUN</small><h1>The Hideout</h1><p>Practice for free. Your run cash, gear and heat stay put.</p></header><nav aria-label="Practice games"></nav></main>
+<dialog><aside><button id="back">‹ Games</button><small>PRACTICE</small></aside></dialog>
+<script>
+const games=[
+ ['The First Plate','The Market Man','plate.html','extra-scenes/first-plate-dining.webp'],
+ ['Eight Ball','The Comedian','pool.html','comedian-combat-portrait.png'],
+ ['Texas Hold’em','Perrkey','perrkey/index.html','perrkey/perrkey-table-portrait.webp'],
+ ['Shoot & Find','Eddy Silent','eddy-gallery.html','extra-scenes/eddy-arcade-room.webp'],
+ ['Pinball','Cake Jaw Jesse','cake-practice.html','cake_jaw_jesse.PNG'],
+ ['7–11 Dice','Donnie','donnie-practice.html','donnie-combat-portrait.jpg'],
+ ['Home Run Derby','Rico the Bat','rico-derby.html','Rico.png'],
+ ['Dominoes','Tommy Two-Toes','tommy-domino.html','extra-scenes/tommy-domino-room.webp']
+];
+const dialog=document.querySelector('dialog');
+for(const [game,name,url,img] of games){
+ const btn=document.createElement('button');
+ btn.style.setProperty('--pic','url("'+img+'")');
+ btn.innerHTML='<b>'+game+'</b><span>'+name+'</span>';
+ btn.onclick=()=>{
+   const frame=document.createElement('iframe');frame.title=game;frame.src=url;
+   dialog.append(frame);dialog.showModal();
+ };
+ document.querySelector('nav').append(btn);
+}
+document.querySelector('#back').onclick=()=>dialog.close();
+dialog.onclose=()=>dialog.querySelector('iframe')?.remove();
+</script></html>

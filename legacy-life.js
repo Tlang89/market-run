@@ -35,7 +35,7 @@
   function validSnap(v){return v&&typeof v==='object'?{day:num(v.day,1,MAX_DAY),city:place(v.city),cash:num(v.cash),bank:num(v.bank),heat:num(v.heat,0,999),blocks:num(v.blocks,0,1000),restaurantServices:num(v.restaurantServices)}:null}
   function restaurantSanitize(v){
     if(!v||!PLACES.includes(v.city)||!Number.isSafeInteger(v.awardedDay))return null;
-    return {city:v.city,awardedDay:num(v.awardedDay,1,MAX_DAY),services:num(v.services,0,MAX_DAY),reputation:num(v.reputation,0,100),
+    return {ops:Plate.clean(v.ops),city:v.city,awardedDay:num(v.awardedDay,1,MAX_DAY),services:num(v.services,0,MAX_DAY),reputation:num(v.reputation,0,100),
       profit:num(v.profit,-1e12,1e12),lastServiceDay:num(v.lastServiceDay,0,MAX_DAY),ledger:Array.isArray(v.ledger)?v.ledger.slice(-20).map(e=>({day:num(e?.day,1,MAX_DAY),prepared:num(e?.prepared,0,60),served:num(e?.served,0,60),net:num(e?.net,-1e8,1e8)})):[]};
   }
   function normalize(v){
@@ -82,13 +82,55 @@
     else if(/^(Legend money reached|Empire milestone reached)/.test(t))k='milestone';
     if(k)record(k,k==='cab'?'You took a cab through '+city+'.':t);
   };
-  function eligible(){return Boolean(empireWinSeen||blocksOwned>=5||cash+bank>=100000)}
+  function eligible(){return Boolean(empireWinSeen)}
   function grantRestaurant(){
     if(!eligible())return false;
     if(!life.restaurant){
       life.restaurant={city:place(city),awardedDay:day,services:0,reputation:50,profit:0,lastServiceDay:0,ledger:[]};
       record('milestone','You earned The First Plate. A new life is waiting in '+city+'.');
     }return true;
+  }
+    function foodIndex(){return window.plateFoodIndex(life.restaurant.city)}
+  function runDiningRoom(){
+    const r=life.restaurant;
+    if(!r||r.city!==city||gameEnded||window.firstPlateHost||window.marketStreetStory?.pending())return;
+    r.ops=Plate.clean(r.ops);
+    const room=document.createElement('dialog');
+    room.style.cssText='padding:0;border:0;width:100%;max-width:none;height:100dvh;max-height:none;background:#100e0b';
+    const frame=document.createElement('iframe');frame.title='The First Plate • Restaurant management';
+    frame.style.cssText='display:block;border:0;width:100%;height:100%';
+    const current=d=>room.open&&life.restaurant===r&&d===day&&!gameEnded&&!window.marketStreetStory?.pending();
+    window.firstPlateHost={
+      read:()=>({day,cash,index:foodIndex(),r:clone(r)}),
+      manage(a,d){
+        if(!current(d))return null;
+        const prior=clone(r),cost=Plate.manage(r,d,foodIndex(),a,cash);
+        if(cost===null)return null;
+        cash-=cost;
+        if(!saveGame(false)){cash+=cost;Object.assign(r,prior);return null}
+        return cost
+      },
+      serve(input,d){
+        if(!current(d)||r.lastServiceDay>=d)return null;
+        const t=Plate.service(r,d,foodIndex(),{order:input.order,book:input.book,noise:Math.floor(Math.random()*7)-3});
+        if(cash<t.expense)return null;
+        const prior=clone(r);cash+=t.net;Plate.post(r,t);
+        if(!saveGame(false)){cash-=t.net;Object.assign(r,prior);return null}
+        record('restaurant','The First Plate served '+t.served+' guests. Shift net '+money(t.net)+'.');
+        window.marketLegacyAdvanceDay();saveGame(false);
+        if(gameEnded)window.firstPlateHost?.close();
+        return t
+      },
+      close(){room.close();room.remove();window.firstPlateHost=null;if(!gameEnded){closePanel();renderAll()}}
+    };
+    room.oncancel=e=>{e.preventDefault();window.firstPlateHost.close()};
+    frame.src='plate.html?run';room.append(frame);document.body.append(room);room.showModal()
+  }
+  function managerIncome(){
+    const r=life.restaurant;
+    if(!eligible()||!r?.ops?.auto||gameEnded)return;
+    const net=Plate.passive(r,day-1,foodIndex());
+    if(net){bank+=net;log('The First Plate · Manager deposited '+money(net)+' in the bank.','good')}
   }
   function openFirstPlate(){
     if(gameEnded||window.marketStreetStory?.pending()||!grantRestaurant())return;
@@ -98,42 +140,15 @@
       showPanel('THE FIRST PLATE','extra-scenes/first-plate-exterior.webp','Your restaurant is in '+r.city+'. Head back there whenever you want to work a service.','<button onclick="showTravel()">Choose a flight</button><button onclick="closePanel();marketJump(\'marketWrap\');renderAll()">Return to market</button>','Your retirement path');return;
     }
     showPanel('THE FIRST PLATE','extra-scenes/first-plate-exterior.webp',
-      '<div class="first-plate-summary"><span>Restaurant · '+r.city+'</span><b>Reputation '+r.reputation+'/100</b><span>Services '+r.services+' · Lifetime '+money(r.profit)+'</span></div><p>The restaurant is yours. Work a service, or head back to the market. Your day and game cash carry across.</p>',
-      '<button class="btnGold" id="first-plate-shift">Work a service</button><button id="first-plate-ledger">Restaurant ledger</button><button onclick="closePanel();marketJump(\'marketWrap\');renderAll()">Return to market</button>','Your restaurant');
-    document.querySelector('#first-plate-shift').onclick=choosePrep;
+      '<div class="first-plate-summary"><span>Restaurant · '+r.city+'</span><b>Reputation '+r.reputation+'/100</b><span>Services '+r.services+' · Lifetime '+money(r.profit)+'</span></div><p>The restaurant is yours. Set prices, hire staff and plan dinner. Let The Market Man cover shifts while you’re away. Your day and game cash carry across.</p>',
+      '<button class="btnGold" id="first-plate-shift">Manage restaurant</button><button id="first-plate-ledger">Restaurant ledger</button><button onclick="closePanel();marketJump(\'marketWrap\');renderAll()">Return to market</button>','Your restaurant');
+    document.querySelector('#first-plate-shift').onclick=runDiningRoom;
     document.querySelector('#first-plate-ledger').onclick=ledger;
   }
   function ledger(){
     const r=life.restaurant;if(!r||gameEnded)return;
     const rows=r.ledger.slice().reverse().map(e=>'<div class="first-plate-row"><span>Day '+e.day+' · '+e.served+'/'+e.prepared+' served</span><b class="'+(e.net>=0?'up':'down')+'">'+(e.net>=0?'+':'')+money(e.net)+'</b></div>').join('');
     showPanel('RESTAURANT LEDGER','extra-scenes/first-plate-dining.webp','<p>'+r.services+' services · Reputation '+r.reputation+'/100</p><p>Lifetime net '+money(r.profit)+'</p>'+(rows||'<p>No services yet.</p>'),'<button onclick="window.marketLegacy.openFirstPlate()">Back to The First Plate</button>','Your restaurant');
-  }
-  function choosePrep(){
-    const r=life.restaurant;if(!r||gameEnded||r.city!==city||window.marketStreetStory?.pending())return;
-    const choices=[6,12,24],cost=n=>55+n*12;
-    showPanel('PREP FOR SERVICE','extra-scenes/first-plate-prep.webp',
-      '<p>'+season(day)+' · Reputation '+r.reputation+'/100</p><p>Choose how many plates to prepare. Too much can go to waste; too little may leave customers waiting. Game cash only.</p><div class="first-plate-choices">'+choices.map(n=>'<button type="button" data-plates="'+n+'" '+(cash<cost(n)?'disabled':'')+'><b>'+n+' plates</b><small>Prep cost '+money(cost(n))+'</small></button>').join('')+'</div>',
-      '<button onclick="window.marketLegacy.openFirstPlate()">Back</button>','The First Plate');
-    document.querySelectorAll('[data-plates]').forEach(b=>b.onclick=()=>servicePlan(Number(b.dataset.plates)));
-  }
-  function servicePlan(n){
-    const r=life.restaurant,cost=55+n*12,expectedDay=day;
-    if(![6,12,24].includes(n)||r?.city!==city||cash<cost||gameEnded||window.marketStreetStory?.pending())return;
-    showPanel('DINNER SERVICE','extra-scenes/first-plate-pass.webp','<p>'+n+' plates ready. The tickets start coming in.</p><p>Prep cost '+money(cost)+' · The shift advances one day.</p>',
-      '<button class="btnGold" id="first-plate-serve">Serve the dinner rush</button><button onclick="window.marketLegacy.openFirstPlate()">Cancel</button>','The First Plate');
-    document.querySelector('#first-plate-serve').onclick=()=>{
-      if(gameEnded||window.marketStreetStory?.pending()||day!==expectedDay||r.city!==city||r.lastServiceDay===day||cash<cost)return;
-      const raw=6+Math.floor(r.reputation/7)+Math.floor(Math.random()*13)-5;
-      const demand=Math.max(2,Math.min(36,raw+(season(day)==='Winter'?-2:0)));
-      const served=Math.min(n,demand),wasted=n-served,missed=Math.max(0,demand-n);
-      const revenue=served*32,net=revenue-cost;
-      cash+=net;r.services++;r.profit+=net;r.reputation=Math.max(0,Math.min(100,r.reputation+(served>=8?2:0)-(missed>=5?3:0)-(wasted>=8?2:0)));
-      r.lastServiceDay=day;r.ledger.push({day,prepared:n,served,net});r.ledger=r.ledger.slice(-20);
-      record('restaurant','The First Plate served '+served+' of '+n+' prepared plates. '+(net>=0?'Profit ':'Loss ')+money(Math.abs(net))+'.');
-      closePanel();window.marketLegacyAdvanceDay?.();if(gameEnded||document.querySelector('.overlay'))return;
-      showPanel('SERVICE COMPLETE','extra-scenes/first-plate-dining.webp','<div class="first-plate-summary"><b>'+(net>=0?'Profit ':'Loss ')+money(Math.abs(net))+'</b><span>Served '+served+' · Wasted '+wasted+' · Turned away '+missed+'</span><span>Reputation '+r.reputation+'/100 · Day '+day+'</span></div>',
-        '<button class="btnGold" onclick="window.marketLegacy.openFirstPlate()">Back to restaurant</button><button onclick="closePanel();marketJump(\'marketWrap\');renderAll()">Back to Market Run</button>','The First Plate');
-    };
   }
   function scene(e){
     if(e.kind==='character'&&cast[e.id])return cast[e.id][1];
@@ -223,7 +238,7 @@
     if(news&&!document.querySelector('#lifetime-comic-action')){const c=document.createElement('button');c.id='lifetime-comic-action';c.type='button';c.className='action';c.innerHTML='<strong>LIFETIME COMIC</strong><small>Your story · Years 1–99</small>';c.onclick=()=>openComic();news.append(c);}
   }
   const prevRender=renderAll;renderAll=function(){prevRender();if(!gameEnded)mount()};
-  window.marketLegacy={grantRestaurant,openFirstPlate,openComic,storyEvent,finalize,backFromFinalComic,pendingEnding,openCaskets,selectCasket,finishDoor,pokerMoment(text){record("character",text,"perrkey")},
+  window.marketLegacy={managerIncome,grantRestaurant,openFirstPlate,openComic,storyEvent,finalize,backFromFinalComic,pendingEnding,openCaskets,selectCasket,finishDoor,pokerMoment(text){record("character",text,"perrkey")},
     saveState(){if(gameEnded)return clone(life);if(eligible())grantRestaurant();yearRecord();return clone(life)},
     restoreState(v){life=normalize(v);if(eligible())grantRestaurant();yearRecord();},
     reset(){life={years:{},restaurant:null};},

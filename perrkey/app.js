@@ -27,7 +27,7 @@ $('sayForm').onsubmit=e=>{e.preventDefault();const text=$('sayInput').value.trim
 const chipCoords={you:[74,79],perrkey:[16,31],pot:[50,34]};
 function flushChipMotion(t){const moves=t.motion.splice(0),layer=$('chipMotion');if(!layer||!moves.length)return;let delay=0;for(const move of moves){let a=chipCoords[move.from],b=chipCoords[move.to];if(!a||!b)continue;if((move.from==='you'||move.to==='you')&&ChipHands.move(move,delay*1000)){delay+=1.05;continue}setTimeout(()=>GameFoley.chips(Math.min(4,1+Math.floor(Math.log10(Math.max(1,move.amount))))),delay*1000);for(let i=0;i<Math.min(4,1+Math.floor(Math.log10(Math.max(1,move.amount))));i++){const el=document.createElement('i');el.className='moving-chip';for(const [key,value] of [['--sx',a[0]+'%'],['--sy',a[1]+'%'],['--ex',b[0]+'%'],['--ey',b[1]+'%'],['--delay',(delay+i*.065)+'s']])el.style.setProperty(key,value);layer.append(el);setTimeout(()=>el.remove(),(delay+1)*1000)}delay+=.3}}
 function savePoker(){if(!runBridge||!table||!runSessionId)return true;saveBlocked=!runBridge.commit(runSessionId,snapshot());$('saveRetry').hidden=!saveBlocked;if(saveBlocked){$('status').textContent='Save unavailable. Tap RETRY SAVE before playing again.';for(const k of ['deal','leave','fold','checkCall','bet','allIn'])$(k).disabled=true;}return !saveBlocked}
-function advance(){FeltMotion.finish();comicCount();let guard=0;while(table&&!table.done&&table.actor===1&&guard++<20)if(!table.ai())break;render();if(!savePoker())return;if(table?.done&&table.result&&table.comicHand!==table.handNo){table.comicHand=table.handNo;const page=PerrkeyComic.outcome(table);const index=addComic(page);scheduleComic(index,table,table.handNo);}else if(table&&!table.done){const marker=table.handNo+':'+table.street;if(table.lastMoment!==marker){table.lastMoment=marker;showMoment($('conversation').textContent);}}}
+function advance(){FeltMotion.finish();comicCount();let guard=0;while(table&&!table.done&&table.actor===1&&guard++<20)if(!table.ai())break;render();if(!savePoker())return;if(table?.done&&table.result&&table.comicHand!==table.handNo){table.comicHand=table.handNo;const page=PerrkeyComic.outcome(table);const index=addComic(page);scheduleComic(index,table,table.handNo);}else if(table&&!table.done){const marker=table.handNo+':'+table.street;if(table.lastMoment!==marker){table.lastMoment=marker;showMoment($('conversation').textContent);}}savePractice()}
 let clickAudio;function chipClick(){if(GameFoley.state().muted)return;try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;clickAudio=clickAudio||new AC();if(clickAudio.state==='suspended')clickAudio.resume();const t=clickAudio.currentTime;for(const [freq,offset,volume] of [[880,0,.025],[440,.045,.018]]){const o=clickAudio.createOscillator(),g=clickAudio.createGain();o.type=offset?'triangle':'sine';o.frequency.value=freq;g.gain.setValueAtTime(volume,t+offset);g.gain.exponentialRampToValueAtTime(.0001,t+offset+.05);o.connect(g);g.connect(clickAudio.destination);o.start(t+offset);o.stop(t+offset+.055)}}catch{}}
 function updateBetReadout(l=table?.legal(0)){let amt=Number($('amount').value)||0;$('betTotal').textContent=cash(amt);$('bet').textContent=(l?.bet?'BET ':'RAISE TO ')+cash(amt);for(const b of document.querySelectorAll('[data-add]'))b.disabled=!l?.raise||amt>=l.max;$('betReset').disabled=!l?.raise;}
 for(const b of document.querySelectorAll('[data-add]'))b.onclick=()=>{let l=table?.legal(0);if(!l?.raise)return;chipClick();let n=Math.max(l.min,Number($('amount').value)||l.min);$('amount').value=Math.min(l.max,n+Number(b.dataset.add));updateBetReadout(l)};
@@ -39,8 +39,8 @@ $('checkCall').onclick=()=>{if(poseBusy||saveBlocked)return;let l=table?.legal(0
 $('fold').onclick=()=>{if(poseBusy||saveBlocked||!table?.legal(0))return;sceneEl.scrollIntoView?.({block:'start',behavior:'instant'});FeltMotion.muckCurrent(0,true);playPose(cardsDown?'motion-fold-down':'motion-fold-held',()=>{if(table?.act(0,'fold'))advance()})};
 $('bet').onclick=()=>{if(poseBusy||saveBlocked)return;let l=table?.legal(0),n=Number($('amount').value);if(!l||!l.raise||!Number.isSafeInteger(n)||n<l.min||n>l.max){$('status').textContent='Enter an allowed total between '+cash(l?.min||0)+' and '+cash(l?.max||0)+'. No chips moved.';return}commitWithHands(()=>{if(table.act(0,'raise',n))advance()})};
 $('allIn').onclick=()=>{if(poseBusy||saveBlocked)return;let l=table?.legal(0);if(l?.raise)commitWithHands(()=>{if(table.act(0,'raise',l.max))advance()})};
-$('leave').onclick=()=>{if(poseBusy||saveBlocked||!table||!table.done)return;if(runBridge){if(!runBridge.leave(runSessionId)){$('status').textContent='Unable to save payout. Retry leaving.'}return}hideMoment();closeTalk();cardsDown=false;previousHand=0;previousStage='';wallet+=table.stack[0];seatStatus='Left table with '+cash(table.stack[0])+'. Choose another table.';table=null;render();comicCount();$('sit').focus()};
-$('reset').onclick=()=>{if(table||runBridge)return;wallet=20000;seatStatus='Practice wallet restored.';render()};
+$('leave').onclick=()=>{if(poseBusy||saveBlocked||!table||!table.done)return;if(runBridge){if(!runBridge.leave(runSessionId)){$('status').textContent='Unable to save payout. Retry leaving.'}return}hideMoment();closeTalk();cardsDown=false;previousHand=0;previousStage='';wallet+=table.stack[0];seatStatus='Left table with '+cash(table.stack[0])+'. Choose another table.';table=null;savePractice();render();comicCount();$('sit').focus()};
+$('reset').onclick=()=>{if(table||runBridge)return;wallet=20000;savePractice();seatStatus='Practice wallet restored.';render()};
 $('soundToggle').onclick=()=>{const off=!GameFoley.state().muted;GameFoley.setMuted(off);$('soundToggle').textContent=off?'SOUND OFF':'SOUND ON';$('soundToggle').setAttribute('aria-pressed',String(!off));if(!off)GameFoley.chips(1)};
 $('help').onclick=()=>$('guide').showModal();$('closeGuide').onclick=()=>$('guide').close();
 render();
@@ -49,3 +49,31 @@ if(runBridge){
  const saved=runBridge.resume();
  if(saved){runSessionId=saved.id;table=new Holdem(saved.buyIn);Object.assign(table,saved.snapshot);table.motion=[];table.comicHand=saved.lastRecorded;wallet=runBridge.cash();window.addEventListener('DOMContentLoaded',()=>advance(),{once:true})}
 }
+
+// Keep practice money and cards independent from the main game's bankroll.
+const practiceKey='perrkey.practice.v1';
+function savePractice(){
+ if(typeof runBridge!=='undefined' && runBridge)return;
+ try{
+   const state={wallet,table:table&&{...table,motion:[],logs:table.logs.slice(-40)}};
+   localStorage.setItem(practiceKey,JSON.stringify(state));
+ }catch{document.querySelector('.foot').textContent='Storage unavailable. Keep this tab open to keep your hand.'}
+}
+function resumePractice(){
+ if(typeof runBridge!=='undefined' && runBridge)return;
+ try{
+   const state=JSON.parse(localStorage.getItem(practiceKey));
+   if(!state||!Number.isSafeInteger(state.wallet)||state.wallet<0)return;
+   const t=state.table;
+   if(t){
+     const cards=[...t.dealt.flat(),...t.deck,...t.board];
+     if(cards.length!==52-t.street || !cards.every(c=>Number.isInteger(c.r)&&c.r>=2&&c.r<=14&&['♣','♥','♠','♦'].includes(c.s))||
+        new Set(cards.map(c=>c.r+c.s)).size!==cards.length||t.stack[0]+t.stack[1]+t.pot!==2*t.initial)return;
+     table=Object.assign(new Holdem(t.initial),t,{motion:[],rand:Math.random});
+     $('buyin').value=t.initial;
+   }
+   wallet=state.wallet;
+   if(table)advance();else render();
+ }catch{document.querySelector('.foot').textContent='Could not load the previous practice session.'}
+}
+window.addEventListener('DOMContentLoaded',resumePractice,{once:true});

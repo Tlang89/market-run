@@ -782,7 +782,7 @@ button:active{background:var(--gold);color:#000;transform:scale(.96)}
 }
 
 </style>
-<link rel="stylesheet" href="rebuild.css?v=release-14" />
+<link rel="stylesheet" href="rebuild.css?v=release-15" />
 <link rel="stylesheet" href="market-times.css?v=github-release-10">
 </head>
 
@@ -1958,7 +1958,7 @@ function maybeDonnieWeekly(){
     const mode=(week-1)%3;
     if(mode===0)scratchTicketEvent();
     else if(mode===1)donnieAsk();
-    else donnieDiceInvite();
+    else if(empireWinSeen)donnieDiceInvite();else scratchTicketEvent();
   }
 }
 
@@ -2201,12 +2201,30 @@ const COMEDIAN_CARDS={
 };
 
 
+// Only the reveal is replayed when a saved run resumes. Its reward is already in the save.
+const tapeSources=["The Comedian","The Comedian's Trade","Donnie's Weekly Scratch","Market"];
+let pendingTape=null;
+function hideTape(){
+  if(!pendingTape)return;
+  pendingTape=null;
+  closePanel();startMusic();renderAll();
+}
 function legendaryMillionDollarMixtape(source){
+  if(pendingTape)return;
   cash += 1000000;
   inventory["Million Dollar Mixtape"]=(inventory["Million Dollar Mixtape"]||0)+1;
   heat += 25;
   cashSound();
   winSound();
+  pendingTape=source;
+  log("LEGENDARY: Million Dollar Mixtape hit for $1,000,000.","good");
+  renderAll();
+}
+function revealTape(source){
+  if(source==="Market"){
+    showPanel("MILLION DOLLAR MIXTAPE","",`The tape blew up overnight.<br>+${money(1000000)}`,'<button id="hide-tape" onclick="hideTape()">Continue</button>',"Legendary");
+    return;
+  }
   showPanel(
     "MILLION DOLLAR MIXTAPE",
     "",
@@ -2225,11 +2243,9 @@ function legendaryMillionDollarMixtape(source){
       </div>
     </div>
     `,
-    `<button onclick="closePanel();startMusic();renderAll()">Hide The Tape</button>`,
+    `<button id="hide-tape" onclick="hideTape()">Hide The Tape</button>`,
     "Legendary Pull"
   );
-  log("LEGENDARY: Million Dollar Mixtape hit for $1,000,000.","good");
-  renderAll();
 }
 
 function showComedian(){
@@ -2480,11 +2496,12 @@ function perrkeyTip(good){
   closePanel();renderAll();
 }
 function mixtapeLegend(){
+  if(pendingTape)return;
   let hit=Math.random()<.45;
   if(hit){
     cash+=1000000;
     winSound();
-    showPanel("MILLION DOLLAR MIXTAPE","",`The tape blew up overnight.<br>+${money(1000000)}`,`<button onclick="closePanel();renderAll()">Continue</button>`,"Legendary");
+    pendingTape="Market";
     log("Million Dollar Mixtape hit for $1,000,000.","good");
   }
 }
@@ -2534,6 +2551,11 @@ function heatSurvivalSave(){
 
 function checkEndgame(){
   if(gameEnded)return;
+  if(pendingTape){
+    if(!document.getElementById('hide-tape'))revealTape(pendingTape);
+    return;
+  }
+  if(document.getElementById('pusher-continue'))return;
 
   if(health<=0){
     gameEnded=true;clearSavedGame();stopMusic();lossSound();
@@ -2568,7 +2590,7 @@ function checkEndgame(){
       "YOU BECAME THE PU$HER",
       ASSETS.comedian,
       "You bought power, survived pressure, and became a name people whisper about.<br><br>This is not the end anymore.<br><br>Now see if you can live to Year 99.",
-      `<button onclick="closePanel();startMusic();renderAll()">KEEP LIVING</button>`,
+      `<button id="pusher-continue" onclick="closePanel();startMusic();renderAll()">KEEP LIVING</button>`,
       "Empire Milestone"
     );
     log("Empire milestone reached. Lifetime run continues.","good");
@@ -2815,11 +2837,11 @@ function stopStreetBeat(){
 </script>
 <div id="audioBadge" class="audioBadge">♪ 90s STREET TAPE</div>
 <script src="market-times.js?v=expansion-19"></script>
-<script src="run-moments.js?v=2"></script><script src="tommy-domino-engine.js?v=1"></script><script src="rebuild.js?v=release-14"></script>
-<script src="ending-door.js?v=2"></script><script src="legacy-life.js?v=release-12"></script>
-<script src="cake-pinball.js?v=4"></script><script src="street-fights-feature.js?v=release-14"></script>
+<script src="run-moments.js?v=2"></script><script src="tommy-domino-engine.js?v=1"></script><script src="eddy-gallery-engine.js?v=2"></script><script src="rebuild.js?v=release-15"></script>
+<script src="ending-door.js?v=2"></script><script src="plate-engine.js"></script><script src="legacy-life.js?v=release-15"></script>
+<script src="cake-pinball.js?v=4"></script><script src="street-fights-feature.js?v=release-15"></script>
 
 <script src="game-foley.js?v=1"></script><script src="cab-foley.js?v=1"></script>
-
+<script src="pool-room.js?v=release-15"></script>
 </body>
 </html>

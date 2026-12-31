@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><script src="rank-gate.js?v=15"></script><title>The Comedian • Eight Ball</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#ffe8b3;background:linear-gradient(#0d080396,#080502dc),url(hideout-pool-hall.webp) center/cover;font:14px system-ui}
+main{height:100dvh;max-width:600px;margin:auto;display:flex;flex-direction:column;padding:max(6px,env(safe-area-inset-top)) 10px max(8px,env(safe-area-inset-bottom));gap:5px}
+header,footer,section{display:flex;align-items:center;gap:7px}header img{width:50px;height:50px;border-radius:50%;object-fit:cover;object-position:50% 22%;border:2px solid #c59c52}strong{font:700 21px Georgia;display:block}small{color:#e3bb70;font:bold 10px system-ui;letter-spacing:2px}
+button,select{border:1px solid #b28448;border-radius:7px;background:#21160e;color:#ffdfa0;font:bold 14px system-ui;min-height:42px;padding:6px 10px}button:disabled{opacity:.45}header div,footer button,select{flex:1}
+#quote{font:italic 16px Georgia;color:#fff2dc;text-align:center;min-height:36px;display:grid;place-items:center;text-shadow:0 2px 4px black}
+section{justify-content:space-between;font-size:12px;font-weight:bold;background:#140d09dd;padding:6px 10px;border-block:1px solid #74502f}
+canvas{width:100%;flex:1;min-height:0;touch-action:none;display:block}
+#status{text-align:center;min-height:34px;font-weight:600}#shoot,#start{background:linear-gradient(#ffdf91,#bb8335);color:#201409;flex:2}
+dialog{color:#ffe8b3;background:#171009;border:1px solid #ca9e53;border-radius:12px;width:min(90%,360px);line-height:1.5}dialog::backdrop{background:#000a}
+[hidden]{display:none!important}input{accent-color:#efb95e;width:100%;margin:0;height:26px}
+@media(max-height:670px){#quote{min-height:18px;font-size:13px}header img{display:none}main{gap:2px}strong{font-size:17px}}
+</style>
+<main><header><img src="comedian-combat-portrait.png" alt=""><div><small>THE COMEDIAN</small><strong>Eight Ball</strong></div><button id="sound">Sound on</button><button id="rules">Rules</button><button id="exit" hidden>Exit</button></header>
+<div id="quote">“Sure, I play a little. You break.”</div>
+<section><span id="you">You · Open</span><span id="stakes">Practice</span><span id="him">House · Open</span></section>
+<canvas aria-label="Pool table. Tap to aim or drag back from the cue ball."></canvas>
+<div id="status" role="status">Aim at the rack. Pull back from the white ball and release, or use the controls.</div>
+<footer id="entry"><select id="level" aria-label="Table stakes"></select><button id="start">Rack up</button></footer>
+<div id="play" hidden><input id="power" aria-label="Shot power" type="range" min="8" max="100" value="86"><footer><button id="left" aria-label="Aim left">◀</button><button id="shoot">Break</button><button id="right" aria-label="Aim right">▶</button></footer></div>
+</main>
+<dialog><strong id="title">House rules</strong><div id="copy"></div><button id="ok">Got it</button> <button id="cancel" hidden>Stay</button></dialog>
+<script src="pool.js"></script></html>

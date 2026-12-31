@@ -1103,7 +1103,7 @@ button:focus-visible,
 .hide-games :is(.hide-deck,.hide-row){margin-inline:8px}
 
 /* Final beta: original black and gold, concise ATM, green sell controls. */
-#streetComicBtn,#codeNote{display:none!important}
+#streetComicBtn,#codeNote[hidden]{display:none!important}
 .betaKeypad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .betaKeypad button{min-height:48px;min-width:0}
 .betaATM input{width:100%;padding:12px;font-size:20px;text-align:center;background:#111;color:#fff;border:1px solid #d4af37;margin:8px 0}
@@ -1346,3 +1346,5 @@ button:focus-visible,
 @media(max-width:430px){.quick-mode .marketHead{gap:4px}.market-quick-tools{width:auto;max-width:100%}.market-quick-tools button{min-width:0}.marketHeadActions{gap:4px}}
 
 .pusher-domino-overlay{padding:0!important;inset:0;display:block!important;background:#0a0907;z-index:9999!important;overflow:hidden}.pusher-domino-overlay iframe{display:block;width:100%;height:100%;height:100dvh;border:0;background:#0a0907}
+
+.pusher-eddy-overlay{padding:0!important;inset:0;display:block!important;background:#0a0907;z-index:9999!important;overflow:hidden}.pusher-eddy-overlay iframe{display:block;width:100%;height:100%;height:100dvh;border:0;background:#0a0907}

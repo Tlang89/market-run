@@ -16,9 +16,9 @@
   });
   const styles=new Promise((resolve,reject)=>{
     const style=document.createElement("link");
-    style.rel="stylesheet";style.href=new URL("street-fights.css?v=release-14",base).href;
+    style.rel="stylesheet";style.href=new URL("street-fights.css?v=expansion-41",base).href;
     style.onload=resolve;style.onerror=()=>reject(new Error("Combat stylesheet unavailable"));
     document.head.append(style);
   });
-  styles.then(()=>load("combat-poses.js")).then(()=>load("street-fights.js?v=release-14")).catch(error=>console.warn("Street Fights is unavailable; original encounters remain:",error.message));
+  styles.then(()=>load("combat-poses.js")).then(()=>load("street-fights.js?v=release-15")).catch(error=>console.warn("Street Fights is unavailable; original encounters remain:",error.message));
 })();

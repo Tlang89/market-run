@@ -306,7 +306,7 @@
   donnie:'Quick hands, quicker counters. Donnie’s street luck comes alive at the dice table.',
   perrkey:'Perrkey brings long reach and sharp timing to the fight, then sits down for Texas Hold’em.',
   cake:'Cake Jaw Jesse hits hard. He runs the back-room pinball machine and likes a close score.',
-  comedian:'Cards, jokes and reversals. The Comedian keeps his mystery hand close.',
+  comedian:'The Comedian runs the pool hall. Watch him when the stakes go up.',
   connor:'The Market Man reads prices with technical precision and offers knowledge through his street encounters.',
   tommy:'Tommy Two Toe controls the block. His confrontations can become must-win story chapters.',
   rico:'Rico brings reach and pressure. Watch for his counter test or an intense conflict.',
@@ -387,8 +387,8 @@
    const market=document.createElement('small');market.className='sf-city-market-note';market.textContent='TODAY’S MARKET SNAPSHOT · '+(local?.edge||'Check the city price board.');page.append(market);
   }else{
    heading.textContent='AFTER HOURS · STREET GAMES';summary.textContent='A different character. A different challenge. The stakes are game cash.';
-   for(const [id,title] of [['donnie','7–11 Street Dice'],['perrkey','Texas Hold’em · PU$HER rank'],['comedian','Mystery Cards'],['cake','Back Room Pinball'],['connor','Market Read'],['tommy','Dominoes'],['rico','Home Run Derby'],['eddy','Silent Signal']]){const row=document.createElement('div');row.className='sf-ad-game';const f=find(id);const im=document.createElement('img');im.src=f.image;im.alt=f.name;const label=document.createElement('span');label.textContent=f.name+' · '+title;row.append(im,label);page.append(row)}
-   const teaser=document.createElement('p');teaser.className='sf-ad-tagline';teaser.textContent='Find them during your run. What happens next is your story.';page.append(teaser);
+   for(const [id,title] of [['donnie','7–11 Street Dice'],['perrkey','Texas Hold’em · PU$HER rank'],['comedian','Eight Ball'],['cake','Back Room Pinball'],['connor','Market Read'],['tommy','Dominoes'],['rico','Home Run Derby'],['eddy','Shoot & Find']]){const row=document.createElement('div');row.className='sf-ad-game';const f=find(id);const im=document.createElement('img');im.src=f.image;im.alt=f.name;const label=document.createElement('span');label.textContent=f.name+' · '+title;row.append(im,label);page.append(row)}
+   const teaser=document.createElement('p');teaser.className='sf-ad-tagline';teaser.textContent='Earn the PU$HER title to play these games.';page.append(teaser);
   }
   const footer=document.createElement('small');footer.textContent='THE MARKET TIMES · PEOPLE. PRODUCTS. PLACES. POWER.';page.append(footer);return page;
  }
@@ -528,6 +528,7 @@
  }
  window.offerRedemptionFor=id=>addRedemptionButton(document.querySelector('.overlay .comic'),id,lastBeatById.get(id));
  function addDonnieDice(comic){
+   if(!empireWinSeen)return;
    const dice=window.donnieStreetDice;
    if(!comic||!dice||comic.querySelector('[data-donnie-dice]'))return;
    const b=document.createElement('button');b.type='button';b.className='btnGold';b.dataset.donnieDice='';b.disabled=!dice.available();b.textContent=b.disabled?dice.unavailableReason():dice.point()?'Continue 7–11 · Point '+dice.point():'Roll 7–11';b.onclick=()=>showDonnieDice(b);comic.append(b);
@@ -588,7 +589,7 @@
      if(button.matches('[data-redemption],[data-pressure-spar],[data-donnie-dice],[data-donnie-scratch],[data-character-game],.sf-story-unlocked,.sf-story-page')||button.textContent.trim()==='Friendly spar')continue;
      let label=button.textContent.trim().toLowerCase();
      if(/^(fight|stand ground)$/.test(label))continue;
-     const outcome=/pay respect/.test(label)?'pay':/run|walk away|slip away|keep moving|decline|ignore|leave/.test(label)?'leave':/play a hand/.test(label)?'play':/deal|buy|sell/.test(label)?'deal':'talk';
+     const outcome=/pay respect/.test(label)?'pay':/run|walk away|slip away|keep moving|decline|ignore|leave/.test(label)?'leave':/play a hand|play eight ball/.test(label)?'play':/deal|buy|sell/.test(label)?'deal':'talk';
      button.addEventListener('click',()=>storyApi()?.choose(beat,outcome),{capture:true,once:true});
    }
  }
@@ -612,14 +613,17 @@
    $('[data-close]').onclick=()=>{dismiss();resumeStoryConflict()};
  }
  // Character mini-games use fictional in-game cash only; friendly spar is still free.
- const miniTitles={perrkey:'Texas Hold’em',cake:'Cake Jaw’s Pinball',connor:'Market Man’s Read',tommy:'Tommy’s Dominoes',rico:'Rico’s Home Run Derby',eddy:'Eddy’s Silent Signal'};
+ const miniTitles={perrkey:'Texas Hold’em',cake:'Cake Jaw’s Pinball',connor:'Market Man’s Read',tommy:'Tommy’s Dominoes',rico:'Rico’s Home Run Derby',eddy:'Eddy’s Shoot & Find'};
  function miniButton(comic,beat){
+   if(!empireWinSeen)return;
    if(!comic||!beat||beat.mandatory||!miniTitles[beat.id])return;
-   const b=document.createElement('button');b.className='btnGold';b.type='button';b.dataset.characterGame=beat.id;if(beat.id==='perrkey'&&window.marketPokerBridge){b.textContent='PLAY POKER · TEXAS HOLD’EM';b.disabled=!window.marketPokerBridge.available();if(b.disabled)b.textContent=window.marketPokerBridge.unlocked()?'POKER · $250 minimum':'POKER · Unlock at PU$HER rank';b.onclick=()=>window.marketPokerBridge.open(beat);comic.append(b);return;}const stake=storyApi()?.miniStake(beat.id)||0;b.textContent=miniTitles[beat.id]+' · '+money(stake)+' game cash';
+   const b=document.createElement('button');b.className='btnGold';b.type='button';b.dataset.characterGame=beat.id;if(beat.id==='perrkey'&&window.marketPokerBridge){b.textContent='PLAY POKER · TEXAS HOLD’EM';b.disabled=!window.marketPokerBridge.available();if(b.disabled)b.textContent=window.marketPokerBridge.unlocked()?'POKER · $250 minimum':'POKER · Unlock at PU$HER rank';b.onclick=()=>window.marketPokerBridge.open(beat);comic.append(b);return;}const stake=storyApi()?.miniStake(beat.id)||0;b.textContent=beat.id==='eddy'&&window.marketEddyGalleryBridge?'Shoot & Find · Risk cash or one carried item':miniTitles[beat.id]+' · '+money(stake)+' game cash';
    if(!storyApi()?.miniAvailable(beat.id)){b.disabled=true;b.textContent=miniTitles[beat.id]+' · '+(storyApi()?.miniUnavailableReason(beat.id)||'Unavailable')}
    b.onclick=()=>openCharacterGame(beat,b);comic.append(b);
  }
  function openCharacterGame(beat,originButton){
+   if(!empireWinSeen)return;
+   if(beat.id==='eddy'&&window.marketEddyGalleryBridge){window.marketEddyGalleryBridge.open(beat);return;}
    if(beat.id==='tommy'&&window.marketTommyDominoBridge){window.marketTommyDominoBridge.open(beat);return;}
    if(beat.id==='rico'&&window.marketRicoDerbyBridge){window.marketRicoDerbyBridge.open(beat);return;}
    if(beat.id==='perrkey'&&window.marketPokerBridge){window.marketPokerBridge.open(beat);return;}const f=find(beat.id);if(!f||!miniTitles[beat.id])return;
@@ -689,7 +693,7 @@
     next();
    }
  }
- const pressureDialogue={donnie:'Word travels fast. Want to sharpen your moves?',perrkey:'The block is hot. Show me your footwork.',cake:'Come on. I’ve got a machine in the back. Beat my score.',comedian:'The street is loud. Care for a different kind of hand?',connor:'Markets are moving. Keep your footing.',tommy:'Things are getting tense out here.',rico:'You holding your own on this block?',eddy:'No speech. Just a nod.'};
+ const pressureDialogue={donnie:'Word travels fast. Want to sharpen your moves?',perrkey:'The block is hot. Show me your footwork.',cake:'Come on. I’ve got a machine in the back. Beat my score.',comedian:'The street is loud. How about a rack of eight ball?',connor:'Markets are moving. Keep your footing.',tommy:'Things are getting tense out here.',rico:'You holding your own on this block?',eddy:'No speech. Just a nod.'};
  let pressureBag=[];
  function nextPressureCharacter(){
   if(!pressureBag.length){pressureBag=roster.slice();for(let i=pressureBag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pressureBag[i],pressureBag[j]]=[pressureBag[j],pressureBag[i]]}}
@@ -705,12 +709,18 @@
     log(f.name+' confronted you under street pressure.','warn');
     return true;
   }
+  if(f.id==='comedian'){showComedian();return true}
+  if(!empireWinSeen){
+   const visit={donnie:donnieAsk,perrkey:showPerrkey,cake:showCake,connor:window.showMarketMan,tommy:showTonie,rico:showRico,eddy:showEddy}[f.id];
+   if(!visit)return false;
+   visit();return true
+  }
   oldShow(f.name.toUpperCase(),f.image,'Street pressure: '+pressure+'.<br><br>“'+pressureDialogue[f.id]+'”<br><br>Play the character’s game, or keep moving.','<button onclick="closePanel();renderAll()">Keep moving</button>','Street Pressure');
   const comic=document.querySelector('.overlay .comic');
   if(!comic)return false;
   addComicUnlock(comic);
   const beat=storyApi()?.begin(f.id,false);decorateStory(comic,beat);
-  if(f.id==='donnie')addDonnieDice(comic);if(f.id==='comedian'){const b=document.createElement('button');b.className='btnGold';b.type='button';b.textContent='Play a Hand';b.onclick=()=>showComedianHand();comic.append(b)}miniButton(comic,beat);addRedemptionButton(comic,f.id,beat);recordNativeChoices(comic,beat);
+  if(f.id==='donnie')addDonnieDice(comic);miniButton(comic,beat);addRedemptionButton(comic,f.id,beat);recordNativeChoices(comic,beat);
   log(f.name+' appeared under street pressure.', 'info');
   return true;
  };
@@ -719,8 +729,8 @@
  // After the PU$HER milestone, the club is a permanent route to all eight
  // original characters. It does not reset weekly limits or change street encounters.
  window.openPusherWorld=function(){
-   if(gameEnded||!window.marketPokerBridge?.unlocked()||storyApi()?.pending())return false;
-   const names={donnie:'7–11 Street Dice',perrkey:'Texas Hold’em',cake:'Back Room Pinball',comedian:'Mystery Cards',connor:'Market Read',tommy:'Dominoes',rico:'Home Run Derby',eddy:'Silent Signal'};
+   if(!empireWinSeen||gameEnded||!window.marketPokerBridge?.unlocked()||storyApi()?.pending())return false;
+   const names={donnie:'7–11 Street Dice',perrkey:'Texas Hold’em',cake:'Back Room Pinball',comedian:'Eight Ball',connor:'Market Read',tommy:'Dominoes',rico:'Home Run Derby',eddy:'Shoot & Find'};
    oldShow('THE PU$HER’S WORLD','hideout-pool-hall.webp','<p>You earned your place. Choose a character below to enter their story and game. Your run continues with the same clock and game cash.</p><div id="pusher-game-grid" class="pusher-game-grid"></div><div class="pusher-world-links"><button id="club-restaurant">THE FIRST PLATE</button><button id="club-empire">EMPIRE / CREWS</button><button id="club-comic">LIFETIME COMIC</button></div>','<button onclick="closePanel();renderAll()">Back to Market Run</button>','The next chapter');
    const host=document.querySelector('#pusher-game-grid');if(!host)return false;
    const available=id=>id==='donnie'?!!window.donnieStreetDice?.available():id==='comedian'?!!storyApi()?.clubComedianAvailable():id==='perrkey'?!!window.marketPokerBridge?.available():!!storyApi()?.miniAvailable(id);
@@ -735,7 +745,7 @@
        addComicUnlock(comic);decorateStory(comic,beat);
        const back=document.querySelector('#club-return');if(back)back.onclick=window.openPusherWorld;
        if(f.id==='donnie')addDonnieDice(comic);
-       else if(f.id==='comedian'){const play=document.createElement('button');play.className='btnGold';play.textContent=available(f.id)?'Play a Hand':'Already visited this week';play.disabled=!available(f.id);play.onclick=()=>{if(storyApi()?.claimClubComedian())showComedianHand()};comic.append(play);}
+       else if(f.id==='comedian'){const play=document.createElement('button');play.className='btnGold';play.textContent=available(f.id)?'Play Eight Ball':'Already visited this week';play.disabled=!available(f.id);play.onclick=()=>{openPoolRoom(true)};comic.append(play);}
        else miniButton(comic,beat);
        addRedemptionButton(comic,f.id,beat);
      };host.append(b);

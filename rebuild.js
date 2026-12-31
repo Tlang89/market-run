@@ -119,7 +119,7 @@
     point: () => diceTableSession?.state?.point || dicePoint,
     legacyPending:()=>dicePoint>0,
     stake: diceStake,
-    available: () => !gameEnded && document.getElementById('startScreen')?.style.display === 'none' && (diceTableSession || dicePoint>0 || (diceWeek()>lastDiceWeek && cash>=diceStake)),
+    available: () => isPusher() && !gameEnded && document.getElementById('startScreen')?.style.display === 'none' && (diceTableSession || dicePoint>0 || (diceWeek()>lastDiceWeek && cash>=diceStake)),
     unavailableReason: () => diceWeek()<=lastDiceWeek ? 'Dice played this week' : 'Need $100 game cash',
     roll: () => {
       if (diceTableSession || !window.donnieStreetDice.available()) return null;
@@ -172,6 +172,7 @@
     return {revision:v.revision,week:v.week,started:v.started,openCash:Number.isSafeInteger(v.openCash)&&v.openCash>=0?v.openCash:cash,state:v.state?diceClone(v.state):null};
   }
   function openDiceTable(){
+    if(!empireWinSeen)return false;
     if(gameEnded||storyState?.pending||dicePoint||document.getElementById('startScreen')?.style.display!=='none'||pokerSession)return false;
     if(document.querySelector('.pusher-dice-overlay'))return true;
     if(!diceTableSession){
@@ -358,11 +359,12 @@
     miniStake:id=>sideStakes[id]||0,
     miniAvailable(id){
       const stake=sideStakes[id],st=storyState;
-      return !!stake&&!gameEnded&&document.getElementById('startScreen')?.style.display==='none'&&!activeMini&&!st?.pending&&cash>=stake&&(st?.miniWeeks?.[id]||0)<diceWeek();
+      return isPusher()&&!!stake&&!gameEnded&&document.getElementById('startScreen')?.style.display==='none'&&!activeMini&&!st?.pending&&(id==='eddy'?(cash>0||eddyCarried().length>0):cash>=stake)&&(st?.miniWeeks?.[id]||0)<diceWeek();
     },
     miniUnavailableReason(id){
       if(!sideStakes[id])return 'Unavailable';
       if((storyState?.miniWeeks?.[id]||0)>=diceWeek())return 'Played this week';
+      if(id==='eddy'&&window.marketEddyGalleryBridge){if(cash<=0&&!eddyCarried().length)return 'No cash or carried item';return 'Unavailable';}
       if(cash<sideStakes[id])return 'Need '+money(sideStakes[id])+' game cash';
       return 'Unavailable';
     },
@@ -393,7 +395,7 @@
     }
   };
   // Perrkey's full Hold'em table: local game cash escrow and resumable hands.
-  let pokerSession=null,pokerBeat=null,ricoDerbySession=null,tommyDominoSession=null;
+  let pokerSession=null,pokerBeat=null,ricoDerbySession=null,tommyDominoSession=null,eddyGallerySession=null;
   const pokerClone=v=>JSON.parse(JSON.stringify(v));
   const pokerCard=c=>c&&Number.isInteger(c.r)&&c.r>=2&&c.r<=14&&['♠','♥','♦','♣'].includes(c.s);
   function pokerSnapshot(v){
@@ -416,6 +418,7 @@
     return {id:v.id.slice(0,80),buyIn:v.buyIn,beat:pokerClone(v.beat),snapshot:snap,lastRecorded:storyInt(v.lastRecorded,0,snap.handNo)?v.lastRecorded:0};
   }
   function openPoker(beat){
+    if(!empireWinSeen)return false;
     if(gameEnded||storyState?.pending||document.getElementById('startScreen')?.style.display!=='none'||(!pokerSession&&!isPusher()))return false;
     if(document.querySelector('.pusher-poker-overlay'))return true;
     if(pokerSession)beat=pokerSession.beat;
@@ -425,8 +428,8 @@
     const frame=document.createElement('iframe');frame.title="Perrkey’s table";frame.src='./perrkey/index.html?run=1';frame.allow='autoplay';overlay.append(frame);document.body.append(overlay);document.body.classList.add('modalOpen');return true;
   }
   window.marketPokerBridge={
-    unlocked:()=>isPusher()||!!pokerSession,
-    available:()=>!gameEnded&&!storyState?.pending&&(!!pokerSession||(isPusher()&&cash>=250)),
+    unlocked:()=>isPusher(),
+    available:()=>isPusher()&&!gameEnded&&!storyState?.pending&&(!!pokerSession||(isPusher()&&cash>=250)),
     openRankTable(){
       if(!this.available()||document.getElementById('startScreen')?.style.display!=='none')return false;
       if(pokerSession)return openPoker(pokerSession.beat);
@@ -478,6 +481,7 @@
   function restoreDerby(v){return validDerby(v)?diceClone(v):null;}
   function derbyOutcome(v){const a=Math.max(0,...v.players),b=Math.max(0,...v.rivals);return a>b?'win':b>a?'loss':'draw';}
   function openRicoDerby(beat){
+    if(!empireWinSeen)return false;
     if(gameEnded||storyState?.pending||activeMini||pokerSession||diceTableSession||document.getElementById('startScreen')?.style.display!=='none')return false;
     if(document.querySelector('.pusher-derby-overlay'))return true;
     if(!ricoDerbySession){
@@ -538,6 +542,7 @@
     return diceClone(v);
   }
   function openTommyDomino(beat){
+    if(!empireWinSeen)return false;
     if(gameEnded||storyState?.pending||activeMini||pokerSession||diceTableSession||ricoDerbySession||document.getElementById('startScreen')?.style.display!=='none')return false;
     if(document.querySelector('.pusher-domino-overlay'))return true;
     if(!tommyDominoSession){
@@ -592,6 +597,79 @@
       return true;
     }
   };
+  // Eddy chooses a fictional in-game loss only after a completed losing gallery.
+  // Bank, storage, quest collectibles and saved story are never touched.
+  function eddyCarried(){return items.filter(it=>it.name!=='Million Dollar Mixtape'&&Number.isSafeInteger(inventory[it.name])&&inventory[it.name]>0).map(it=>it.name)}
+  function validEddyState(v){
+    const E=window.EddyGallery;if(!E||!v||!storyInt(v.round,0,E.ROUNDS)||!storyInt(v.score,0,E.ROUNDS*140)||!storyInt(v.hits,0,E.ROUNDS)||!storyInt(v.wrong,0,E.ROUNDS)||!storyInt(v.misses,0,E.ROUNDS)||!storyInt(v.streak,0,E.ROUNDS)||typeof v.done!=='boolean'||!Array.isArray(v.history)||v.history.length>v.round||v.hits+v.wrong+v.misses!==v.history.length||!Array.isArray(v.cards)||!Array.isArray(v.deck)||v.deck.length!==E.IDS.length||new Set(v.deck).size!==v.deck.length||v.deck.some(id=>!E.IDS.includes(id)))return false;
+    if(v.round>0&&(!E.IDS.includes(v.target)||!v.cards.includes(v.target)||v.cards.length<4||v.cards.length>5||new Set(v.cards).size!==v.cards.length||v.cards.some(id=>!E.IDS.includes(id))))return false;
+    return v.done===(v.history.length===E.ROUNDS)&&v.history.length>=v.round-1;
+  }
+  function restoreEddy(v){
+    if(!v||!validBeat(v.beat)||v.beat.id!=='eddy'||!storyInt(v.week,1,diceWeek())||!storyInt(v.revision,0,100000)||typeof v.started!=='boolean'||typeof v.done!=='boolean'||(v.started?!validEddyState(v.state):v.state!==null)||v.done!==Boolean(v.outcome)||!([null,'win','loss'].includes(v.outcome)))return null;
+    if(v.done&&(!v.result||!['reward','cash','item','none'].includes(v.result.kind)||!storyInt(v.result.amount,0,250)||(v.result.kind==='item'&&!items.some(it=>it.name===v.result.name))))return null;
+    return diceClone(v);
+  }
+  function openEddyGallery(beat){
+    if(!empireWinSeen)return false;
+    if(gameEnded||storyState?.pending||activeMini||pokerSession||diceTableSession||ricoDerbySession||tommyDominoSession||document.getElementById('startScreen')?.style.display!=='none')return false;
+    if(document.querySelector('.pusher-eddy-overlay'))return true;
+    if(!eddyGallerySession){
+      if(!validBeat(beat)||beat.id!=='eddy'||!window.marketStreetStory.miniAvailable('eddy'))return false;
+      eddyGallerySession={beat:diceClone(beat),week:diceWeek(),revision:0,started:false,done:false,outcome:null,state:null,result:null,blockOwner:(empire().cityBlocks[city]||0)>0};
+      if(!saveGame(false)){eddyGallerySession=null;return false;}
+    }
+    closePanel();const overlay=document.createElement('div');overlay.className='overlay pusher-eddy-overlay';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Eddy’s Shoot and Find arcade');
+    const frame=document.createElement('iframe');frame.title='Eddy Silent · Shoot & Find';frame.src='./eddy-gallery-table.html?run=1';frame.allow='autoplay';overlay.append(frame);document.body.append(overlay);document.body.classList.add('modalOpen');return true;
+  }
+  function settleEddy(next,old,forfeit=false){
+    const E=window.EddyGallery,outcome=next.outcome;let result=null,oldCash=cash,oldInv=null,oldLots=null;
+    if(outcome==='win'){result={kind:'reward',amount:old.blockOwner?150:sideStakes.eddy};cash+=result.amount;}
+    else if(outcome==='loss'){
+      result=E.chooseLoss(cash,Object.fromEntries(eddyCarried().map(name=>[name,inventory[name]])),Math.random,!!old.blockOwner);
+      if(result.kind==='cash')cash-=result.amount;
+      if(result.kind==='item'){oldInv=diceClone(inventory);oldLots=diceClone(lots);const known=knownLot(result.name);inventory[result.name]--;if(inventory[result.name]<=0){delete inventory[result.name];delete lots[result.name]}else if(known)known.units--;else delete lots[result.name]}
+    }
+    next.result=result;eddyGallerySession=next;
+    if(!saveGame(false)){cash=oldCash;if(oldInv){inventory=oldInv;lots=oldLots}eddyGallerySession=old;return false}
+    if(outcome&&!old.done){
+      storyRemember(storyRun(),next.beat,'mini-'+outcome);
+      const line=result.kind==='reward'?'Eddy paid '+money(result.amount):result.kind==='cash'?'Eddy took '+money(result.amount)+' cash':result.kind==='item'?'Eddy took one '+result.name:'Eddy took nothing';
+      log('Eddy’s gallery: '+(forfeit?'forfeit':next.state.score+' points')+' · '+line,outcome==='win'?'good':'bad');
+      if(result.kind==='cash')window.marketStreetStory.grantRedemption('eddy',result.amount,'side-game');
+      saveGame(false);
+    }
+    return diceClone(next);
+  }
+  window.marketEddyGalleryBridge={
+    open:openEddyGallery,
+    resume:()=>eddyGallerySession?diceClone(eddyGallerySession):null,
+    begin(){
+      const old=eddyGallerySession,E=window.EddyGallery;if(!old||old.started||gameEnded||storyState?.pending||!document.querySelector('.pusher-eddy-overlay')||!window.marketStreetStory.miniAvailable('eddy'))return false;
+      const st=storyRun(),prior=st.miniWeeks.eddy||0,state=E.start();E.next(state);st.miniWeeks.eddy=diceWeek();eddyGallerySession={...old,started:true,revision:old.revision+1,state};
+      if(!saveGame(false)){st.miniWeeks.eddy=prior;eddyGallerySession=old;return false}return diceClone(eddyGallerySession)
+    },
+    act(revision,action){
+      const old=eddyGallerySession,E=window.EddyGallery;if(!old||!old.started||old.done||old.revision!==revision||!document.querySelector('.pusher-eddy-overlay')||!action||!E)return false;
+      const state=diceClone(old.state);let ok=false;
+      if(action.type==='next')ok=E.next(state);
+      else if(action.type==='shoot'){
+        if(!storyInt(action.elapsed,0,10000)||typeof action.timeout!=='boolean')return false;
+        if(!action.timeout&&!E.aim(state,action.choice))return false;
+        ok=!!E.fire(state,action.elapsed,action.timeout);
+      }
+      if(!ok||!validEddyState(state))return false;
+      const done=state.done,outcome=done?(state.score>=E.TARGET_SCORE?'win':'loss'):null;
+      return settleEddy({...old,state,revision:old.revision+1,done,outcome},old);
+    },
+    leave(forfeit=false){
+      let old=eddyGallerySession;if(!old)return false;
+      if(old.started&&!old.done){if(!forfeit)return false;const result=settleEddy({...old,done:true,outcome:'loss',revision:old.revision+1},old,true);if(!result)return false;old=eddyGallerySession}
+      eddyGallerySession=null;if(!saveGame(false)){eddyGallerySession=old;return false}closePanel();renderAll();
+      if(old.done){const result=old.result,won=old.outcome==='win';const line=result.kind==='reward'?'You earned '+money(result.amount)+' game cash.':result.kind==='cash'?'Eddy took '+money(result.amount)+' from your pocket.':result.kind==='item'?'Eddy took one '+result.name+' from your carried inventory.':'Nothing to take.';showPanel('THE SILENT LOOK','eddy_silent.png','<div class="game-comic-caption"><b>EDDY SILENT · '+city.toUpperCase()+' · DAY '+day+'</b><blockquote>'+(won?'Eddy gives you a silent nod.':'Eddy holds out his hand. No words.')+'</blockquote><p>Gallery score · '+old.state.score+' points.</p><p>'+line+'</p></div>','<button onclick="closePanel();renderAll()">Keep moving</button>','Street Comic');document.querySelector('.overlay')?.classList.add('character-game-cutscene');if(result.kind==='cash')window.offerRedemptionFor?.('eddy')}
+      return true;
+    }
+  };
   // Empire ownership is per-city. Older saves have an aggregate only; retain it
   // as assignable legacy holdings instead of pretending to know where it was bought.
   const BLOCK_CAP=5,BLOCK_PRICE=10000,BLOCK_DAILY=150,CREW_FEE=.10;
@@ -617,11 +695,11 @@
     return empireState;
   }
   const localBlocks=()=>empire().cityBlocks[city]||0;
-  const isPusher=()=>empireWinSeen||blocksOwned>=5||cash+bank>=100000;
+  const isPusher=()=>Boolean(empireWinSeen);
   // Call exactly once when an in-game day advances, never from render or reload.
   function settleEmpireDay(){
     const e=empire();if(day<=e.lastIncomeDay)return;
-    e.lastIncomeDay=day;const blockIncome=blocksOwned*BLOCK_DAILY;let crewIncome=0,units=0;
+    window.marketLegacy?.managerIncome();e.lastIncomeDay=day;const blockIncome=blocksOwned*BLOCK_DAILY;let crewIncome=0,units=0;
     if(isPusher())for(const place of cities){
       let remaining=e.cityBlocks[place]||0;const stock=e.stock[place];
       if(!remaining)continue;
@@ -774,7 +852,7 @@
   window.marketWorldSnapshot=()=>JSON.parse(JSON.stringify(world()));
   window.openWorldDesk=showWorldDesk;
   const clearRunWithComic = clearSavedGame;
-  clearSavedGame = function () { window.marketLegacy?.reset();streetRumor=null;lots={};lastSale=null;storyState=null;pokerSession=null;pokerBeat=null;diceTableSession=null;ricoDerbySession=null;tommyDominoSession=null;activeMini=null;activeRedemption=null;empireState=null;worldState=null; if(typeof travelInProgress!=='undefined')travelInProgress=null; lastDiceWeek = 0; dicePoint = 0; comicUnlocked = 0; comicLastUnlockDay = -99; return clearRunWithComic(); };
+  clearSavedGame = function () { window.marketLegacy?.reset();streetRumor=null;lots={};lastSale=null;storyState=null;pokerSession=null;pokerBeat=null;diceTableSession=null;ricoDerbySession=null;tommyDominoSession=null;eddyGallerySession=null;activeMini=null;activeRedemption=null;empireState=null;worldState=null; if(typeof travelInProgress!=='undefined')travelInProgress=null; lastDiceWeek = 0; dicePoint = 0; comicUnlocked = 0; comicLastUnlockDay = -99; return clearRunWithComic(); };
 
   const MARKET_MAN_ASSET = "market_man.png";
   let lastMarketManDay = -99;
@@ -856,6 +934,10 @@
   }
 
   let marketLedger = hydrateLedger(null);
+  window.plateFoodIndex=place=>{
+    const ratios=catalog.filter(item=>!item.fictionalContraband&&item.base>0).map(item=>(marketLedger[place]?.[item.name]?.price||item.base)/item.base);
+    return Math.round(clampValue(average(ratios)*10,4,20))
+  };
 
   function analyticsFromHistory(history) {
     const values = history.map(Number).filter(Number.isFinite);
@@ -2006,6 +2088,7 @@
       `<div class="marketManQuote">“I don't sell certainty. I sell timing.”</div>
        <div class="marketManIntro">Pick your play. The safer the move, the smaller the upside. The exciting one might make you rich—or make the market laugh at you.</div>`,
       `<div class="marketManChoices">
+         ${window.marketLegacy?.grantRestaurant()?'<button onclick="marketLegacy.openFirstPlate()"><strong>THE FIRST PLATE</strong><small>Manage your restaurant</small></button>':''}
          <button onclick="marketManOfferTip()"><strong>HOT TIP</strong><small>A next-day price call. Usually right. Sometimes chaos.</small></button>
          <button onclick="marketManOfferDeal()"><strong>BACKROOM DEAL</strong><small>Discounted goods with a small chance the market collapses.</small></button>
          <button onclick="marketManSafePlay()"><strong>SAFE PLAY</strong><small>Reliable route intel with two protected market moves.</small></button>
@@ -2299,6 +2382,7 @@
       donnieRespect,
       legacyWinSeen,
       empireWinSeen,
+      ...(pendingTape?{pendingTape}:{}),
       lastHeatSaveDay,
       lastEventDay,
       lastEventRollDay,
@@ -2307,6 +2391,7 @@
       ...(diceTableSession?{diceTableSession}:{}),
       ...(ricoDerbySession?{ricoDerbySession}:{}),
       ...(tommyDominoSession?{tommyDominoSession}:{}),
+      ...(eddyGallerySession?{eddyGallerySession}:{}),
       comicUnlocked,
       comicLastUnlockDay,
       ...(storyState?{streetStory:storyState}:{}),
@@ -2363,6 +2448,7 @@
       donnieRespect = Number(save.donnieRespect ?? 0);
       legacyWinSeen = Boolean(save.legacyWinSeen);
       empireWinSeen = Boolean(save.empireWinSeen);
+      pendingTape=tapeSources.includes(save.pendingTape)?save.pendingTape:null;
       lastHeatSaveDay = Number(save.lastHeatSaveDay ?? -99);
       lastEventDay = Number(save.lastEventDay ?? -99);
       lastEventRollDay = Number(save.lastEventRollDay ?? -99);
@@ -2371,7 +2457,7 @@
       diceTableSession=restoreDiceTable(save.diceTableSession);
       comicUnlocked = Number.isSafeInteger(save.comicUnlocked) && save.comicUnlocked >= 0 ? save.comicUnlocked : 0;
       comicLastUnlockDay = Number.isSafeInteger(save.comicLastUnlockDay) ? save.comicLastUnlockDay : -99;
-      storyState=sanitizeStory(save.streetStory);ricoDerbySession=restoreDerby(save.ricoDerbySession);tommyDominoSession=restoreTommy(save.tommyDominoSession);pokerSession=restorePoker(save.pokerSession);pokerBeat=pokerSession?.beat||null;activeMini=null;activeRedemption=null;window.marketLegacy?.restoreState(save.legacyLife);
+      storyState=sanitizeStory(save.streetStory);ricoDerbySession=restoreDerby(save.ricoDerbySession);tommyDominoSession=restoreTommy(save.tommyDominoSession);eddyGallerySession=restoreEddy(save.eddyGallerySession);pokerSession=restorePoker(save.pokerSession);pokerBeat=pokerSession?.beat||null;activeMini=null;activeRedemption=null;window.marketLegacy?.restoreState(save.legacyLife);
       lastMarketManDay = Number(save.lastMarketManDay ?? -99);
       nextMarketManDay = Number(save.nextMarketManDay ?? day + rand(6, 10));
       marketManPendingTip = save.marketManPendingTip || null;
@@ -2427,6 +2513,16 @@
     }, 220);
   };
 
+  function openPracticeArcade(trigger,origin){
+      if(!isPusher()||gameEnded||!trigger.isConnected||document.querySelector('dialog[open]'))return;
+      const room=document.createElement('dialog');
+      room.style.cssText='width:100%;height:100dvh;max-width:none;max-height:none;padding:0;border:0;background:#100e09;display:flex;flex-direction:column';
+      room.innerHTML=`<button style="margin:max(6px,env(safe-area-inset-top)) 10px 6px;min-height:44px;background:#251c10;color:#ffde92;border:1px solid #936e39">‹ Back to ${origin}</button><iframe title="Practice arcade" style="flex:1;width:100%;min-height:0;border:0" src="arcade.html"></iframe>`;
+      document.body.append(room);
+      room.onclose=()=>{room.remove();trigger.focus()};
+      room.firstChild.onclick=()=>room.close();
+      room.showModal();
+  }
   function setupHideGames(scene){
     const table=scene.querySelector('.hide-games');
     const options=scene.querySelector('.hide-options');
@@ -2508,6 +2604,11 @@
     }
     options.firstElementChild.onclick=ranks;
     options.children[1].onclick=pairs;
+    const arcade=document.createElement('button');
+    arcade.textContent='Practice arcade · 8 games';
+    arcade.style.gridColumn='1 / -1';
+    options.append(arcade);
+    arcade.onclick=()=>openPracticeArcade(arcade,'hideout');
     if(beta.mode){const secret=options.querySelector('#secret-card');if(secret)secret.onclick=()=>{
       mode(true);table.innerHTML='<b>Secret cards</b><small>One lucky card. One round per game day.</small><div class="hide-row"></div><output aria-live="polite"></output>';
       const row=table.querySelector('div'),out=table.querySelector('output');
@@ -2526,7 +2627,7 @@
       `<section class="safe-night">
         <p>“Lights off. Let the block cool down.”</p>
         <div><b>Heat ${before} → ${after}</b><span>${heatText()} → ${nextLabel}</span></div>
-        <small>Play as many rounds as you like. Finish the night to cool off for free. Prices will move.${(day+1)%5===0?' The Comedian returns tomorrow.':''}</small>
+        <small>${isPusher()?"Play as many rounds as you like. ":""}Finish the night to cool off for free. Prices will move.${(day+1)%5===0?' The Comedian returns tomorrow.':''}</small>
       </section>
       <div class="hide-options hide-row"><button>Higher or Lower</button><button>Match Pairs</button>${beta.mode?'<button id="secret-card">Secret mode</button>':''}</div>
       <section class="hide-games" hidden></section>`,
@@ -2534,7 +2635,7 @@
       city+' · Day '+day);
     const confirm=document.getElementById('hide-confirm');
     confirm.closest('.comic').classList.add('hideout-scene');
-    setupHideGames(confirm.closest('.comic'));
+    if(isPusher())setupHideGames(confirm.closest('.comic'));else confirm.closest('.comic').querySelector('.hide-options').remove();
     document.getElementById('hide-back').onclick=()=>{closePanel();source?.focus({preventScroll:true})};
     confirm.onclick=()=>{
       if(!confirm.isConnected||confirm.disabled||gameEnded||night!==day||heat!==before||window.marketStreetStory?.pending())return;
@@ -2690,55 +2791,14 @@
       if (text.includes("THE MARKET")) {
         rule.innerHTML = `<b>THE MARKET</b><br>Every graph, trend label, price change, and Risk 1–5 score comes from the same live price history. Rising means the recent line is consistently climbing. Mixed swings show Choppy or Volatile instead of pretending to be Stable.`;
       } else if (text.includes("STAY / TRAVEL")) {
-        rule.innerHTML = `<b>STAY / TRAVEL</b><br>STAY advances one day. At 55 heat, HIDEOUT appears. Play Higher or Lower or Match Pairs for free. Finish the night to advance one day and lose 25 heat. Prices still move. TRAVEL offers a cab ride in your current city or a flight to another city. A flight advances one day; a cab does not. Actions → Money & Inventory → Storage opens local storage for free without advancing time. Use Actions → Cab for local destinations. Street tokens are cab-only and their simulated prices and Heat are volatile.`;
+        rule.innerHTML = `<b>STAY / TRAVEL</b><br>STAY advances one day. At 55 heat, HIDEOUT appears. The extra games unlock after you earn the PU$HER title. Finish the night to advance one day and lose 25 heat. Prices still move. TRAVEL offers a cab ride in your current city or a flight to another city. A flight advances one day; a cab does not. Actions → Money & Inventory → Storage opens local storage for free without advancing time. Use Actions → Cab for local destinations. Street tokens are cab-only and their simulated prices and Heat are volatile.`;
       } else if (text.includes("HEALTH / HOSPITAL")) {
         rule.innerHTML = `<b>CONDITION / RECOVERY</b><br>Condition drops only when something actually hurts you—fights, robberies, chases, and bad encounters. Low condition reduces carrying capacity. Lay low for free, use a clinic, or pay for a full hospital recovery.`;
       } else if (text.includes("THE STREETS")) {
-        rule.innerHTML = `<b>THE STREETS</b><br>Street events roll only when a day passes, never on every buy or sell. Normal events have at least a three-day gap, while <b>THE COMEDIAN</b> is guaranteed on every fifth in-game day: Day 5, 10, 15, 20, and so on. His card-game interrupt stays on that schedule. Losing a cash game earns one optional redemption fight to recover that game cash; starting it uses the chance, win or lose. At 30 heat and above, character encounters appear; ordinary friendly sparring is no longer offered. At 70 heat and above, some hostile encounters require a victory to advance; losses cost condition, cash and heat, and the challenge stays active. Your story changes with each run and your decisions. Discover comic pages by meeting characters; a new page unlocks at most once per in-game day. Find story scenes during your run and read the latest city editions.<br><br><b>MARKET MAN</b> remains a rare helpful wild card who returns about every 6–10 day advances. His Hot Tip is usually right, his Backroom Deal is discounted, and his Safe Play protects a route for two moves—but chaos is always possible.`;
+        rule.innerHTML = `<b>THE STREETS</b><br>Street events roll only when a day passes, never on every buy or sell. Normal events have at least a three-day gap, while <b>THE COMEDIAN</b> is guaranteed on every fifth in-game day: Day 5, 10, 15, 20, and so on. Pick one of three hidden cards or walk away. Eight Ball unlocks in the PU$HER’s World after you earn the title. Losing a cash game earns one optional redemption fight to recover that game cash; starting it uses the chance, win or lose. At 30 heat and above, character encounters appear; ordinary friendly sparring is no longer offered. At 70 heat and above, some hostile encounters require a victory to advance; losses cost condition, cash and heat, and the challenge stays active. Your story changes with each run and your decisions. Discover comic pages by meeting characters; a new page unlocks at most once per in-game day. Find story scenes during your run and read the latest city editions.<br><br><b>MARKET MAN</b> remains a rare helpful wild card who returns about every 6–10 day advances. His Hot Tip is usually right, his Backroom Deal is discounted, and his Safe Play protects a route for two moves—but chaos is always possible.`;
       }
     });
   }
-
-  function installComedianTestMode() {
-    try {
-      if (new URLSearchParams(window.location.search).get("comedian") !== "1") return;
-      const originalStartRun = window.startRun;
-      const originalContinueRun = window.continueRun;
-      if (typeof originalStartRun === "function") {
-        window.startRun = function comedianTestStart() {
-          originalStartRun();
-          setTimeout(() => showComedian(), 1650);
-        };
-      }
-      if (typeof originalContinueRun === "function") {
-        window.continueRun = function comedianTestContinue() {
-          originalContinueRun();
-          setTimeout(() => showComedian(), 1200);
-        };
-      }
-    } catch {}
-  }
-
-  function installMarketManTestMode() {
-    try {
-      if (new URLSearchParams(window.location.search).get("marketman") !== "1") return;
-      const originalStartRun = window.startRun;
-      const originalContinueRun = window.continueRun;
-      if (typeof originalStartRun === "function") {
-        window.startRun = function marketManTestStart() {
-          originalStartRun();
-          setTimeout(() => showMarketMan(), 1650);
-        };
-      }
-      if (typeof originalContinueRun === "function") {
-        window.continueRun = function marketManTestContinue() {
-          originalContinueRun();
-          setTimeout(() => showMarketMan(), 1200);
-        };
-      }
-    } catch {}
-  }
-
 
   // Save portability is deliberately separate from gameplay and the original save key.
   function installSaveTransfer() {
@@ -3062,13 +3122,17 @@
   }
   function openATMMenu(message=""){
     if(gameEnded||window.marketStreetStory?.pending())return;
-    atmPanel('ATM',atmScreen('<div class="atm-menu-label">CHOOSE A TRANSACTION</div><div class="atm-menu"><button id="atm-deposit" type="button">DEPOSIT</button><button id="atm-withdraw" type="button">WITHDRAW</button></div><div id="betaATMStatus" role="status" aria-live="polite"></div>'),(beta.games?'<button onclick="betaMiniGame()">Games</button>':'')+(beta.document?'<button onclick="betaMystery()">Document</button>':'')+'<button onclick="closePanel()">Exit ATM</button>');
+    atmPanel('ATM',atmScreen('<div class="atm-menu-label">CHOOSE A TRANSACTION</div><div class="atm-menu"><button id="atm-deposit" type="button">DEPOSIT</button><button id="atm-withdraw" type="button">WITHDRAW</button></div><div id="betaATMStatus" role="status" aria-live="polite"></div>'),(beta.games&&isPusher()?'<button id="atm-games" type="button">Games</button>':'')+(beta.document?'<button id="atm-document" type="button">Document</button>':'')+'<button onclick="closePanel()">Exit ATM</button>');
     const box=document.querySelector('.overlay .comic');box?.classList.add('atm-menu-screen');
     document.getElementById('betaATMStatus').textContent=typeof message==='string'?message:'';
     document.getElementById('atm-deposit').onclick=()=>{atmPress();showBankAmount("deposit")};
     document.getElementById('atm-withdraw').onclick=()=>{atmPress();showBankAmount("withdraw")};
-    if(beta.games||beta.mode){const b=document.createElement('button');b.textContent='After hours';b.onclick=()=>{if(!gameEnded)openHideout(true)};box.append(b)}
-    if(beta.document){const b=document.createElement('button');b.textContent='Read found note';b.onclick=betaMystery;box.append(b)}
+    const games=document.getElementById('atm-games');
+    if(games)games.onclick=()=>openPracticeArcade(games,'ATM');
+    const note=document.getElementById('atm-document');
+    if(note)note.onclick=betaMystery;
+    if(beta.mode&&isPusher()){const b=document.createElement('button');b.textContent='After hours';b.onclick=()=>{if(!gameEnded)openHideout(true)};box.append(b)}
+
   }
   function bankTransfer(kind, raw){
     if(kind!=="deposit" && kind!=="withdraw")return {ok:false,message:"Invalid transaction."};
@@ -3081,7 +3145,7 @@
     if(!Number.isSafeInteger(to+amount+(reward==='2589'?10000000:0))||(reward==='1989'&&!Number.isSafeInteger(cash-amount+5000)))return {ok:false,message:"Amount exceeds the account limit."};
     if(kind==="deposit"){cash-=amount;bank+=amount;}else{bank-=amount;cash+=amount;}
     if(reward){beta.used.push(reward);codes[reward]();}
-    saveGame(false); // Persist the normal transfer and the one-use surprise in the very same save.
+    saveGame(false); // Persist the transfer and any one-use reward together.
     log((kind==="deposit"?"Deposited ":"Withdrew ")+money(amount),"good");
     if(reward==='8080'){applyTape();const tape=document.getElementById('voicePlaya');if(tape){tape.currentTime=0;tape.play()?.catch(()=>{})}}
     return {ok:true,message:"Transaction complete.",reward:!!reward};
@@ -3157,7 +3221,7 @@
     if(!deck)return;
     const btn=document.createElement('button');btn.type='button';btn.id='atmBtn';btn.className='action';btn.textContent='ATM';btn.onclick=showATM;deck.append(btn);
     const note=document.createElement('button');note.type='button';note.id='codeNote';note.className='action';note.textContent='HANDWRITTEN NOTE';note.onclick=()=>{if(empireWinSeen)showCodeDocument()};note.hidden=true;deck.append(note);
-    const prev=renderAll;renderAll=function(){prev();note.hidden=true;};
+    const prev=renderAll;renderAll=function(){prev();note.hidden=!isPusher()||gameEnded;};
   }
   Object.assign(window,{showATM,showCodeDocument,showStorageNetwork,remoteTake,betaMystery});
 
@@ -3167,12 +3231,10 @@
   installATM();
   updateActionDeck();
   updateHandbook();
-
-
   installKeyboardSupport();
   /* Saves automatically; no entrance management shortcuts. */
   document.querySelectorAll('[onclick="manualSave()"]').forEach(el=>el.remove());
   groupActionDeck();
   jumpToGamePart("marketWrap");
-  const renderBeforePoker=renderAll;renderAll=function(){const result=renderBeforePoker();if(tommyDominoSession&&!document.querySelector(".pusher-domino-overlay")&&document.getElementById("startScreen")?.style.display==="none")openTommyDomino(tommyDominoSession.beat);if(ricoDerbySession&&!document.querySelector(".pusher-derby-overlay")&&document.getElementById("startScreen")?.style.display==="none")openRicoDerby(ricoDerbySession.beat);if(diceTableSession&&!document.querySelector(".pusher-dice-overlay")&&document.getElementById("startScreen")?.style.display==="none")openDiceTable();if(pokerSession&&!document.querySelector(".pusher-poker-overlay")&&document.getElementById("startScreen")?.style.display==="none")openPoker(pokerSession.beat);return result;};
+  const renderBeforePoker=renderAll;renderAll=function(){const result=renderBeforePoker();if(!isPusher())return result;if(eddyGallerySession&&!document.querySelector(".pusher-eddy-overlay")&&document.getElementById("startScreen")?.style.display==="none")openEddyGallery(eddyGallerySession.beat);if(tommyDominoSession&&!document.querySelector(".pusher-domino-overlay")&&document.getElementById("startScreen")?.style.display==="none")openTommyDomino(tommyDominoSession.beat);if(ricoDerbySession&&!document.querySelector(".pusher-derby-overlay")&&document.getElementById("startScreen")?.style.display==="none")openRicoDerby(ricoDerbySession.beat);if(diceTableSession&&!document.querySelector(".pusher-dice-overlay")&&document.getElementById("startScreen")?.style.display==="none")openDiceTable();if(pokerSession&&!document.querySelector(".pusher-poker-overlay")&&document.getElementById("startScreen")?.style.display==="none")openPoker(pokerSession.beat);return result;};
 })();
