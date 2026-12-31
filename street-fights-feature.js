@@ -20,5 +20,5 @@
     style.onload=resolve;style.onerror=()=>reject(new Error("Combat stylesheet unavailable"));
     document.head.append(style);
   });
-  styles.then(()=>load("combat-poses.js")).then(()=>load("street-fights.js?v=release-17-test")).catch(error=>console.warn("Street Fights is unavailable; original encounters remain:",error.message));
+  styles.then(()=>load("combat-poses.js")).then(()=>load("street-fights.js?v=release-17-tape")).catch(error=>console.warn("Street Fights is unavailable; original encounters remain:",error.message));
 })();

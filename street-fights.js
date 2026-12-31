@@ -754,6 +754,7 @@
    document.querySelector('#club-restaurant').onclick=()=>window.marketLegacy?.openFirstPlate();
    document.querySelector('#club-empire').onclick=()=>window.openEmpire?.();
    document.querySelector('#club-comic').onclick=()=>window.marketLegacy?.openComic();
+   window.mountMarketSecretTape?.(document.querySelector('.pusher-world-links'));
    return true;
  };
  // Existing hostile encounter buttons now launch actual interactive matches.

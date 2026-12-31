@@ -3152,10 +3152,38 @@
     '4321':()=>{beta.reverseUntil=day+2;betaMarketMove(true)}
   };
   function applyRetro(){document.body.classList.toggle('betaRetro',!!beta.retro)}
-  const originalAudioMode=setAudioMode;
-  function applyTape(){if(beta.sound){const el=document.getElementById('audioBadge');if(el)el.textContent='♪ HIDDEN STREET TAPE';}}
-  setAudioMode=function(){originalAudioMode();applyTape();};
-  const codeDescriptions={'6037':'Blue Lantern · secret slots','7312':'The Posse · daily bank deposits','2589':'$10,000,000 bank','1989':'$5,000 cash','4289':'Good fortune · 30 days','7777':'Secret mode','0000':'Reset heat','1999':'Retro graphics','1313':'Secret hideout','4444':'Double storage','8080':'Secret soundtrack','2222':'Free travel · 7 days','5555':'Future projections','6666':'Market chaos','9999':'All storage','1234':'Mysterious document','8888':'ATM mini-games','4321':'Reverse market trends'};
+  const originalAudioMode=setAudioMode,originalStartMusic=startMusic,originalStopMusic=stopMusic;
+  let secretTapePlaying=false,secretTapeAttempt=0;
+  function tapeAvailable(){return !gameEnded&&isPusher()&&beta.used.includes('8080')}
+  function applyTape(){
+    const el=document.getElementById('audioBadge');
+    if(!el)return;
+    if(secretTapePlaying)el.textContent='♪ GUNNERS & HUSTLERS';
+    else updateAudioBadge();
+    document.querySelectorAll('[data-secret-tape-toggle]').forEach(b=>{b.textContent=secretTapePlaying?'Return to original street tape':'Play Gunners & Hustlers';b.disabled=!tapeAvailable();});
+  }
+  function stopSecretTape(resume=false){
+    secretTapeAttempt++;secretTapePlaying=false;
+    const track=document.getElementById('secretStreetTape');if(track){try{track.pause()}catch{}}
+    if(resume&&!gameEnded&&document.getElementById('startScreen')?.style.display==='none')originalStartMusic();
+    applyTape();
+  }
+  function toggleSecretTape(){
+    if(!tapeAvailable())return false;
+    if(secretTapePlaying){stopSecretTape(true);return true;}
+    const track=document.getElementById('secretStreetTape');if(!track)return false;
+    const attempt=++secretTapeAttempt;originalStopMusic();secretTapePlaying=true;track.volume=.78;applyTape();
+    const fail=()=>{if(attempt!==secretTapeAttempt)return;secretTapePlaying=false;originalStartMusic();applyTape();log('Secret tape could not play. Tap again to retry.','warn');};
+    try{const result=track.play();if(result?.catch)result.catch(fail);}catch{fail();return false;}
+    return true;
+  }
+  window.marketSecretTape={available:tapeAvailable,playing:()=>secretTapePlaying,toggle:toggleSecretTape};
+  function appendTapeButton(box){if(!box||!tapeAvailable()||box.querySelector('[data-secret-tape-toggle]'))return;const b=document.createElement('button');b.type='button';b.className='btnGold';b.dataset.secretTapeToggle='';b.textContent=secretTapePlaying?'Return to original street tape':'Play Gunners & Hustlers';b.onclick=()=>{if(b.isConnected)toggleSecretTape()};box.append(b);}
+  window.mountMarketSecretTape=appendTapeButton;
+  startMusic=function(){if(secretTapePlaying&&tapeAvailable())return;originalStartMusic()};
+  stopMusic=function(){originalStopMusic();stopSecretTape(false)};
+  setAudioMode=function(){originalAudioMode();applyTape()};
+  const codeDescriptions={'6037':'Blue Lantern · secret slots','7312':'The Posse · daily bank deposits','2589':'$10,000,000 bank','1989':'$5,000 cash','4289':'Good fortune · 30 days','7777':'Secret mode','0000':'Reset heat','1999':'Retro graphics','1313':'Secret hideout','4444':'Double storage','8080':'Gunners & Hustlers · soundtrack at PU$HER','2222':'Free travel · 7 days','5555':'Future projections','6666':'Market chaos','9999':'All storage','1234':'Mysterious document','8888':'ATM mini-games','4321':'Reverse market trends'};
   // Only registered rewards may be printed as ATM clues. Random ticket artwork
   // may contain serial numbers; those are NOT represented as redeemable codes.
   const rewardArt=Object.freeze({
@@ -3185,6 +3213,7 @@
   function showRewardReceipt(code){
     showPanel('SECRET UNLOCKED','',rewardReceipt(code)+'<p class="secret-confirmation"><strong>CODE '+code+' CONFIRMED</strong><br>Reward saved. No money deducted.'+(code==='8888'&&!isPusher()?'<br>Extra games open when you earn PU$HER.':'')+'</p>',
       '<button id="secret-continue" class="btnGold">Continue</button>','ATM reward');
+    if(code==='8080'){const box=document.querySelector('.overlay .comic');if(tapeAvailable())appendTapeButton(box);else box.querySelector('.secret-confirmation').insertAdjacentHTML('beforeend','<br>Play the original instrumental after earning PU$HER.');}
     document.getElementById('secret-continue').onclick=()=>{const ranked=isPusher(),legend=legacyWinSeen;closePanel();renderAll();if((!ranked&&isPusher())||(!legend&&legacyWinSeen)||gameEnded)return;if(code==='7312')posseIntro();else if(code==='6037')openBlueLantern();else openATMMenu();};
   }
   window.marketDonnieCodeClue=function(){
@@ -3239,6 +3268,7 @@
     if(beta.used.includes('6037')){
       const b=document.createElement('button');b.textContent='Blue Lantern';b.onclick=openBlueLantern;box.append(b);
     }
+    appendTapeButton(box);
     const note=document.getElementById('atm-document');
     if(note)note.onclick=betaMystery;
     if(beta.mode&&isPusher()){const b=document.createElement('button');b.textContent='After hours';b.onclick=()=>{if(!gameEnded)openHideout(true)};box.append(b)}
@@ -3281,7 +3311,7 @@
       const before={cash,bank,heat,beta:diceClone(beta),ledger:['6666','4321'].includes(raw)?diceClone(marketLedger):null};
       codes[raw]();beta.used.push(raw);
       if(!saveGame(false)){cash=before.cash;bank=before.bank;heat=before.heat;beta=before.beta;if(before.ledger){marketLedger=before.ledger;syncCurrentMarket()}applyRetro();applyTape();return {ok:false,message:"Save unavailable. No reward or money moved."};}
-      if(raw==='8080'){const tape=document.getElementById('voicePlaya');if(tape){try{tape.currentTime=0;tape.play()?.catch(()=>{})}catch(e){}}}
+
       window.marketLegacy?.rewardMoment("ATM secret unlocked: "+codeDescriptions[raw]+".");saveGame(false);
       log("Secret reward unlocked.","good");
       return {ok:true,message:"Secret unlocked.",reward:true};
