@@ -108,7 +108,7 @@
         if(cost===null)return null;
         cash-=cost;
         if(!saveGame(false)){cash+=cost;Object.assign(r,prior);return null}
-        return cost
+        if(cost>0)window.marketMoneyFX?.('cash',frame);return cost
       },
       serve(input,d){
         if(!current(d)||r.lastServiceDay>=d)return null;
@@ -116,6 +116,7 @@
         if(cash<t.expense)return null;
         const prior=clone(r);cash+=t.net;Plate.post(r,t);
         if(!saveGame(false)){cash-=t.net;Object.assign(r,prior);return null}
+        window.marketMoneyFX?.(t.net>0?'win':t.net<0?'loss':'cash',frame);
         record('restaurant','The First Plate served '+t.served+' guests. Shift net '+money(t.net)+'.');
         window.marketLegacyAdvanceDay();saveGame(false);
         if(gameEnded)window.firstPlateHost?.close();

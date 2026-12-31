@@ -19,7 +19,7 @@ function openPoolRoom(club=false){
    if(!paid||!d.open||gameEnded||typeof win!=='boolean')return false;
    if(win)cash+=2*paid;
    if(!saveGame(false)){if(win)cash-=2*paid;return false}
-   settled=true;result=win;
+   settled=true;result=win;window.marketMoneyFX?.(win?'win':'loss',frame);
    if(!win)window.marketStreetStory?.grantRedemption('comedian',paid,'side-game');
    log('Eight Ball · '+(win?'Won ':'Lost ')+money(paid)+' against The Comedian.',win?'good':'bad');
    window.marketLegacy?.storyEvent({id:'comedian',outcome:win?'win':'loss'});saveGame(false);

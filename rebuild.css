@@ -1406,3 +1406,5 @@ button:focus-visible,
 .blue-lantern-cabinet button.blue-handle:focus-visible{outline:2px solid #d8c38d;outline-offset:-3px;border-radius:14px}
 .blue-lantern-cabinet button.blue-handle:disabled{cursor:default;opacity:1}
 @media(prefers-reduced-motion:reduce){.blue-lantern-cabinet .blue-lever-motion{visibility:hidden!important}.blue-moving-lever{animation:none!important}}
+
+.blue-lantern-wallet .blue-cash-ledger{margin-top:5px;letter-spacing:0;color:#d6dcc3;font-size:12px;line-height:1.35}
