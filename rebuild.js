@@ -3176,7 +3176,7 @@
   };
   function applyRetro(){document.body.classList.toggle('betaRetro',!!beta.retro)}
   const originalAudioMode=setAudioMode,originalStartMusic=startMusic,originalStopMusic=stopMusic;
-  let secretTapePlaying=false,secretTapeAttempt=0;
+  let secretTapePlaying=false,secretTapeAttempt=0,secretTapeBlocked=false;
   function tapeAvailable(){return !gameEnded&&isPusher()&&beta.used.includes('8080')}
   function applyTape(){
     const el=document.getElementById('audioBadge');
@@ -3184,30 +3184,27 @@
     if(beta.musicOff)el.textContent='MUSIC OFF · EFFECTS ON';
     else if(secretTapePlaying)el.textContent='♪ GUNNERS & HUSTLERS';
     else updateAudioBadge();
-    document.querySelectorAll('[data-secret-tape-toggle]').forEach(b=>{b.textContent=secretTapePlaying?'Return to original street tape':'Play Gunners & Hustlers';b.disabled=!tapeAvailable();});
-    document.querySelectorAll('[data-music-off-toggle]').forEach(b=>{b.textContent=beta.musicOff?'Music on · original street tape':'Music off · effects stay on';b.setAttribute('aria-pressed',String(beta.musicOff));});
+    document.querySelectorAll('[data-music-off-toggle]').forEach(b=>{b.textContent=beta.musicOff?'Unmute music':'Mute music';b.setAttribute('aria-pressed',String(beta.musicOff));});
   }
-  function stopSecretTape(resume=false){
+  function stopSecretTape(){
     secretTapeAttempt++;secretTapePlaying=false;
     const track=document.getElementById('secretStreetTape');if(track){try{track.pause()}catch{}}
-    if(resume&&!beta.musicOff&&!gameEnded&&document.getElementById('startScreen')?.style.display==='none')originalStartMusic();
     applyTape();
   }
-  function toggleSecretTape(){
-    if(!tapeAvailable())return false;
-    if(secretTapePlaying){stopSecretTape(true);return true;}
+  function startSecretTape(){
+    if(!tapeAvailable()||beta.musicOff||secretTapeBlocked)return false;
+    if(secretTapePlaying)return true;
     const track=document.getElementById('secretStreetTape');if(!track)return false;
-    if(beta.musicOff){beta.musicOff=false;saveGame(false)}
     const attempt=++secretTapeAttempt;originalStopMusic();secretTapePlaying=true;track.volume=.78;applyTape();
-    const fail=()=>{if(attempt!==secretTapeAttempt)return;secretTapePlaying=false;if(!beta.musicOff)originalStartMusic();applyTape();log('Secret tape could not play. Tap again to retry.','warn');};
+    const fail=()=>{if(attempt!==secretTapeAttempt)return;secretTapePlaying=false;secretTapeBlocked=true;if(!beta.musicOff&&!gameEnded)originalStartMusic();applyTape();};
     try{const result=track.play();if(result?.catch)result.catch(fail);}catch{fail();return false;}
     return true;
   }
-  window.marketSecretTape={available:tapeAvailable,playing:()=>secretTapePlaying,toggle:toggleSecretTape};
+  window.marketSecretTape={available:tapeAvailable,playing:()=>secretTapePlaying};
   function toggleMusicOff(){
     if(gameEnded||document.getElementById('startScreen')?.style.display!=='none')return;
     beta.musicOff=!beta.musicOff;
-    if(beta.musicOff){originalStopMusic();stopSecretTape(false)}else originalStartMusic();
+    if(beta.musicOff){originalStopMusic();stopSecretTape()}else{secretTapeBlocked=false;startMusic()}
     try{clickSound()}catch{}
     saveGame(false);applyTape();
   }
@@ -3216,14 +3213,20 @@
     b.onclick=()=>{if(b.isConnected)toggleMusicOff()};return b;
   }
   function appendTapeButton(box){
-    if(!box||!tapeAvailable()||box.querySelector('[data-secret-tape-toggle]'))return;
-    const b=document.createElement('button');b.type='button';b.className='btnGold';b.dataset.secretTapeToggle='';
-    b.onclick=()=>{if(b.isConnected)toggleSecretTape()};box.append(b,musicOffButton());applyTape();
+    if(!box||!tapeAvailable()||box.querySelector('[data-music-off-toggle]'))return;
+    box.append(musicOffButton());applyTape();
   }
   window.mountMarketSecretTape=appendTapeButton;
-  startMusic=function(){if(beta.musicOff||secretTapePlaying&&tapeAvailable()){applyTape();return;}originalStartMusic();applyTape()};
-  stopMusic=function(){originalStopMusic();stopSecretTape(false)};
+  startMusic=function(){
+    if(beta.musicOff){applyTape();return;}
+    if(tapeAvailable()&&!secretTapeBlocked){startSecretTape();return;}
+    originalStartMusic();applyTape();
+  };
+  stopMusic=function(){originalStopMusic();stopSecretTape()};
   setAudioMode=function(){originalAudioMode();applyTape()};
+  // Safari may decline automatic playback on a resumed session; the next
+  // ordinary tap is a fresh user gesture. Never override a mute preference.
+  document.addEventListener('click',()=>{if(secretTapeBlocked&&!beta.musicOff&&tapeAvailable()&&document.getElementById('startScreen')?.style.display==='none'){secretTapeBlocked=false;startMusic()}},true);
   const codeDescriptions={'6037':'Blue Lantern · secret slots','7312':'The Posse · daily bank deposits','2589':'$10,000,000 bank','1989':'$5,000 cash','4289':'Good fortune · 30 days','7777':'Secret mode','0000':'Reset heat','1999':'Retro graphics','1313':'Secret hideout','4444':'Double storage','8080':'Gunners & Hustlers · instrumental hook at PU$HER','2222':'Free travel · 7 days','5555':'Future projections','6666':'Market chaos','9999':'All storage','1234':'Mysterious document','8888':'ATM mini-games','4321':'Reverse market trends'};
   // Only registered rewards may be printed as ATM clues. Random ticket artwork
   // may contain serial numbers; those are NOT represented as redeemable codes.
@@ -3254,7 +3257,7 @@
   function showRewardReceipt(code){
     showPanel('SECRET UNLOCKED','',rewardReceipt(code)+'<p class="secret-confirmation"><strong>CODE '+code+' CONFIRMED</strong><br>Reward saved. No money deducted.'+(code==='8888'&&!isPusher()?'<br>Extra games open when you earn PU$HER.':'')+'</p>',
       '<button id="secret-continue" class="btnGold">Continue</button>','ATM reward');
-    if(code==='8080'){const box=document.querySelector('.overlay .comic');if(tapeAvailable())appendTapeButton(box);else box.querySelector('.secret-confirmation').insertAdjacentHTML('beforeend','<br>Play the instrumental hook after earning PU$HER.');}
+    if(code==='8080'){const box=document.querySelector('.overlay .comic');if(tapeAvailable()){box.querySelector('.secret-confirmation').insertAdjacentHTML('beforeend',beta.musicOff?'<br>New soundtrack unlocked · music muted.':'<br>Instrumental hook unlocked · plays automatically.');appendTapeButton(box);}else box.querySelector('.secret-confirmation').insertAdjacentHTML('beforeend','<br>Soundtrack changes automatically when you earn PU$HER.');}
     document.getElementById('secret-continue').onclick=()=>{if(code==='6037'){updateBlueDestination();openBlueLantern(true);return;}const ranked=isPusher(),legend=legacyWinSeen;closePanel();renderAll();if((!ranked&&isPusher())||(!legend&&legacyWinSeen)||gameEnded)return;if(code==='7312')posseIntro();else openATMMenu();};
   }
   window.marketDonnieCodeClue=function(){
@@ -3369,6 +3372,7 @@
 
       window.marketLegacy?.rewardMoment("ATM secret unlocked: "+codeDescriptions[raw]+".");saveGame(false);
       log("Secret reward unlocked.","good");
+      if(raw==='8080'&&tapeAvailable()&&!beta.musicOff){secretTapeBlocked=false;startMusic();}
       return {ok:true,message:"Secret unlocked.",reward:true};
     }
     if(!Number.isSafeInteger(amount)||amount<=0)return {ok:false,message:"Enter a positive whole dollar amount."};
@@ -3475,5 +3479,5 @@
   document.querySelectorAll('[onclick="manualSave()"]').forEach(el=>el.remove());
   groupActionDeck();
   jumpToGamePart("marketWrap");
-  const renderBeforePoker=renderAll;renderAll=function(){const result=renderBeforePoker();if(!isPusher())return result;if(eddyGallerySession&&!document.querySelector(".pusher-eddy-overlay")&&document.getElementById("startScreen")?.style.display==="none")openEddyGallery(eddyGallerySession.beat);if(tommyDominoSession&&!document.querySelector(".pusher-domino-overlay")&&document.getElementById("startScreen")?.style.display==="none")openTommyDomino(tommyDominoSession.beat);if(ricoDerbySession&&!document.querySelector(".pusher-derby-overlay")&&document.getElementById("startScreen")?.style.display==="none")openRicoDerby(ricoDerbySession.beat);if(diceTableSession&&!document.querySelector(".pusher-dice-overlay")&&document.getElementById("startScreen")?.style.display==="none")openDiceTable();if(pokerSession&&!document.querySelector(".pusher-poker-overlay")&&document.getElementById("startScreen")?.style.display==="none")openPoker(pokerSession.beat);return result;};
+  const renderBeforePoker=renderAll;renderAll=function(){const result=renderBeforePoker();if(!isPusher())return result;if(tapeAvailable()&&!beta.musicOff&&!secretTapePlaying&&!secretTapeBlocked&&music!==null)startMusic();if(eddyGallerySession&&!document.querySelector(".pusher-eddy-overlay")&&document.getElementById("startScreen")?.style.display==="none")openEddyGallery(eddyGallerySession.beat);if(tommyDominoSession&&!document.querySelector(".pusher-domino-overlay")&&document.getElementById("startScreen")?.style.display==="none")openTommyDomino(tommyDominoSession.beat);if(ricoDerbySession&&!document.querySelector(".pusher-derby-overlay")&&document.getElementById("startScreen")?.style.display==="none")openRicoDerby(ricoDerbySession.beat);if(diceTableSession&&!document.querySelector(".pusher-dice-overlay")&&document.getElementById("startScreen")?.style.display==="none")openDiceTable();if(pokerSession&&!document.querySelector(".pusher-poker-overlay")&&document.getElementById("startScreen")?.style.display==="none")openPoker(pokerSession.beat);return result;};
 })();
