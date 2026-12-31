@@ -1408,3 +1408,5 @@ button:focus-visible,
 @media(prefers-reduced-motion:reduce){.blue-lantern-cabinet .blue-lever-motion{visibility:hidden!important}.blue-moving-lever{animation:none!important}}
 
 .blue-lantern-wallet .blue-cash-ledger{margin-top:5px;letter-spacing:0;color:#d6dcc3;font-size:12px;line-height:1.35}
+
+.music-off-control{min-height:44px;padding:7px 10px;border:1px solid #8b7444;border-radius:8px;background:#17140f;color:#eee0af;font-weight:700}.music-off-control[aria-pressed=true]{border-color:#a6b9a3;color:#d7e8cf}#music-off-action{display:block;width:100%;margin:6px 0;background:#191710;text-align:center}
