@@ -53,8 +53,8 @@ async function campaign(run){
  ck('#group-0');ck('#quick-buy');let held=read().inventory.Pagers;w.marketJump('game-actions');ck('[data-action-tab="money"]');ck('#storage-action');ck('button[onclick="storeGoods()"]');assert.equal(read().storage['New York'].Pagers,held);w.closePanel();ck('#storage-action');ck('button[onclick="takeGoods()"]');assert.equal(read().inventory.Pagers,held);w.closePanel();ck('#quick-sell');
  // Code 6037 unlocked before rank. Slot payout is credited once, including after reload.
  unlock(c,'6037');assert.equal(title(c),'BLUE LANTERN');assert(!read().empireWinSeen);let funds=read().cash;
- const rand=w.Math.random;let rolls=[.001,.001,.001];w.Math.random=()=>rolls.shift()??.9;ck('#blue-spin');await sleep(50);assert.equal(read().cash,funds+1900);w.Math.random=rand;
- ck('#blue-exit');assert(doc.querySelector('#atm-deposit')&&!doc.querySelector('#atm-games'));tx(c,'deposit','6037');assert(doc.querySelector('#betaBankStatus').textContent.includes('already redeemed'));assert.equal(read().cash,funds+1900);
+ const rand=w.Math.random;let rolls=[.001,.001,.001];w.Math.random=()=>rolls.shift()??.9;ck('#blue-spin');await sleep(50);assert.equal(read().cash,funds+10000);w.Math.random=rand;
+ ck('#blue-exit');assert(doc.querySelector('#atm-deposit')&&!doc.querySelector('#atm-games'));tx(c,'deposit','6037');assert(doc.querySelector('#betaBankStatus').textContent.includes('already redeemed'));assert.equal(read().cash,funds+10000);
  let art=unlock(c,'7312');assert.equal(title(c),'THE POSSE');ck('#meet-posse');assert.equal(read().beta.posse.runners,1);clear(c);
  let pBefore=read().beta.posse.total;w.Math.random=()=>.99;w.stay();w.closePanel();w.Math.random=rand;assert(read().beta.posse.total>pBefore);assert.equal(read().beta.posse.last,read().day);let oldBank=read().bank;w.renderAll();assert.equal(read().bank,oldBank);
  // Scratch clue is a registered actual reward, and original scratch game is still usable.

@@ -3274,10 +3274,23 @@
     if(beta.mode&&isPusher()){const b=document.createElement('button');b.textContent='After hours';b.onclick=()=>{if(!gameEnded)openHideout(true)};box.append(b)}
 
   }
+  // Virtual arcade: original Comedian portrait on one rare reel stop.
+  // Each independent strip contains 11 sevens, 29 of each ordinary symbol,
+  // and one Joker (128 stops total). No real currency or cashout.
+  const blueStrip=Object.freeze([...Array(11).fill('7'),...['★','◆','●','♣'].flatMap(symbol=>Array(29).fill(symbol)),'JOKER']);
+  function bluePayout(reels){
+    if(reels.every(x=>x===reels[0]))return reels[0]==='JOKER'?10000100:reels[0]==='7'?10100:800;
+    return new Set(reels).size===2?100:0;
+  }
+  function blueSymbol(face,symbol){
+    face.replaceChildren();face.classList.toggle('joker-symbol',symbol==='JOKER');
+    if(symbol==='JOKER'){const art=document.createElement('img');art.src='comedian-combat-portrait.png';art.alt='The Comedian Joker';const label=document.createElement('b');label.textContent='JOKER';face.append(art,label);}
+    else face.textContent=symbol;
+  }
   function openBlueLantern(fromATM=false){
     if(!beta.used.includes('6037')||gameEnded||window.marketStreetStory?.pending())return;
     showPanel('BLUE LANTERN','',
-      '<section class="blue-lantern-machine"><div class="blue-lantern-marquee"><small>AFTER HOURS · SECRET ARCADE</small><b>THE BLUE LANTERN</b></div><div class="blue-lantern-cabinet"><img src="extra-scenes/blue-lantern.webp" alt="Vintage mechanical slot cabinet at the Blue Lantern"><div class="blue-lantern-reels" id="blue-reels" aria-label="Three reels"><span>7</span><span>★</span><span>◆</span></div></div><div class="blue-lantern-wallet"><small>GAME CASH</small><strong id="blue-cash">'+money(cash)+'</strong></div><p id="blue-result" role="status" aria-live="polite">Stake $100 game cash per spin.</p><button class="blue-lantern-spin" id="blue-spin">PULL LEVER · $100</button><details><summary>HOW TO PLAY</summary><p>Three 7s return $2,000; any other three matching symbols return $800; exactly two matched symbols return $100. No match loses the $100 stake. All amounts are fictional game cash. Every spin is independent.</p></details></section>',
+      '<section class="blue-lantern-machine"><div class="blue-lantern-marquee"><small>AFTER HOURS · SECRET ARCADE</small><b>THE BLUE LANTERN</b></div><div class="blue-lantern-cabinet"><img src="extra-scenes/blue-lantern.webp" alt="Vintage mechanical slot cabinet at the Blue Lantern"><div class="blue-lantern-reels" id="blue-reels" aria-label="Three reels"><span>7</span><span>★</span><span>◆</span></div></div><div class="blue-lantern-wallet"><small>GAME CASH</small><strong id="blue-cash">'+money(cash)+'</strong></div><p id="blue-result" role="status" aria-live="polite">Stake $100 game cash per spin.</p><button class="blue-lantern-spin" id="blue-spin">PULL LEVER · $100</button><details><summary>HOW TO PLAY</summary><p>Triple Joker faces win $10,000,000 game cash. Triple 7s win $10,000 game cash. Any other three matching symbols return $800; exactly two matching symbols return $100. No match loses the $100 stake. Each jackpot is profit with the stake returned. All amounts are fictional game cash. Each spin is independent. The Joker is the rarest symbol.</p></details></section>',
       '<button id="blue-exit">Back to ATM</button><button id="blue-back-market">Back to Market Run</button>','Secret arcade');
     const spin=document.getElementById('blue-spin'),exit=document.getElementById('blue-exit'),reelBox=document.getElementById('blue-reels'),result=document.getElementById('blue-result'),wallet=document.getElementById('blue-cash');
     const scene=spin.closest('.comic'),back=document.getElementById('blue-back-market');scene.classList.add('blue-lantern-room');
@@ -3286,15 +3299,16 @@
     spin.disabled=cash<100;
     spin.onclick=()=>{
       if(busy||!spin.isConnected||gameEnded||!beta.used.includes('6037')||cash<100)return;
-      const symbols=['7','★','◆','●','♣'];const reels=Array.from({length:3},()=>symbols[Math.floor(Math.random()*symbols.length)]);
-      const payout=reels.every(x=>x===reels[0])?(reels[0]==='7'?2000:800):new Set(reels).size===2?100:0;
+      const reels=Array.from({length:3},()=>blueStrip[Math.floor(Math.random()*blueStrip.length)]);
+      const payout=bluePayout(reels);
+      if(!Number.isSafeInteger(cash+payout-100)){result.textContent='Game cash limit reached. No stake deducted.';return;}
       const prior=cash;cash+=payout-100;
       if(!saveGame(false)){cash=prior;result.textContent='Save unavailable. No game cash moved.';return;}
       window.marketLegacy?.slotMoment('Blue Lantern spin: '+(payout>100?'won '+money(payout-100):payout===100?'broke even':'lost $100')+'.');saveGame(false);
       busy=true;spin.disabled=true;exit.disabled=true;back.disabled=true;result.textContent='Reels spinning…';
       const faces=[...reelBox.children];
-      const settle=()=>{if(!scene.isConnected)return;faces.forEach((el,i)=>{el.textContent=reels[i];el.classList.remove('spinning')});reelBox.setAttribute('aria-label','Result '+reels.join(', '));wallet.textContent=money(cash);
-        result.textContent=payout>100?'Win '+money(payout-100):payout===100?'Break even':'Lost $100';
+      const settle=()=>{if(!scene.isConnected)return;faces.forEach((el,i)=>{blueSymbol(el,reels[i]);el.classList.remove('spinning')});reelBox.setAttribute('aria-label','Result '+reels.join(', '));wallet.textContent=money(cash);
+        result.textContent=payout===10000100?'JOKER JACKPOT · +'+money(payout-100):payout===10100?'777 JACKPOT · +'+money(payout-100):payout>100?'Win '+money(payout-100):payout===100?'Break even':'Lost $100';result.classList.toggle('jackpot',payout>=10100);
         busy=false;spin.disabled=cash<100;exit.disabled=false;back.disabled=false;try{payout>100?winSound():clickSound()}catch(e){};
 };
       if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){settle();return;}

@@ -1388,3 +1388,9 @@ button:focus-visible,
 #blue-destination[hidden]{display:none!important}#blue-destination strong{font-size:16px;color:#bdefff}#blue-destination small{font-size:12px;color:#c8e4ea}
 .atm-closeup #atm-blue-lantern{width:100%;min-height:48px;margin:9px 0 4px;background:linear-gradient(#143a48,#0d2632);color:#d8f5ff;border:1px solid #84bccd;font-weight:900;letter-spacing:.5px}
 .atm-closeup #repeat-blue-lantern{display:block;width:100%;margin:8px 0;min-height:48px}
+
+/* Original Comedian portrait as the rare Joker reel face. */
+.blue-lantern-cabinet .blue-lantern-reels .joker-symbol{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px}
+.blue-lantern-cabinet .blue-lantern-reels .joker-symbol img{width:100%!important;height:76%!important;object-fit:cover!important;object-position:53% 30%!important;border-radius:2px!important;filter:sepia(.12)}
+.blue-lantern-reels .joker-symbol b{color:#982925;font:900 clamp(8px,2vw,13px) Georgia,serif;line-height:1.05;letter-spacing:-.2px}
+.blue-lantern-machine #blue-result.jackpot{color:#ffe598;font-weight:1000;text-shadow:0 0 8px #bf872b}
