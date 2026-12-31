@@ -697,7 +697,69 @@
   const localBlocks=()=>empire().cityBlocks[city]||0;
   const isPusher=()=>Boolean(empireWinSeen);
   // Call exactly once when an in-game day advances, never from render or reload.
+  function restorePosse(){
+    if(!beta.used.includes('7312')){delete beta.posse;return}
+    const p=beta.posse||{};
+    beta.posse={
+      runners:clampValue(safeCount(p.runners),1,5), total:safeCount(p.total),
+      last:Math.min(day,safeCount(p.last)||day),
+      reports:(Array.isArray(p.reports)?p.reports:[]).filter(r=>r&&cities.includes(r.city)&&
+        ['Clear','Busted','Lost shipment','Heat'].includes(r.event)&&
+        [r.day,r.net,r.loss,r.heat,r.blocks].every(n=>Number.isSafeInteger(n)&&n>=0)).slice(0,7)
+    };
+  }
+  function payPosse(){
+    const p=beta.posse;
+    if(!p||p.last>=day)return;
+    const quotes=catalog.filter(i=>i.fictionalContraband&&i.name!=='Firearm Tokens'&&i.base>0)
+      .map(i=>marketLedger[city]?.[i.name]?.price/i.base).filter(Number.isFinite);
+    const market=clampValue(average(quotes)||1,.5,1.5);
+    const blocks=localBlocks();
+    const gross=clampValue(Math.round((1000+500*(p.runners-1))*market*(1+.1*blocks)),500,5000);
+    const roll=Math.random();
+    const event=roll<.04?'Busted':roll<.12?'Lost shipment':roll<.22?'Heat':'Clear';
+    const loss=event==='Busted'?gross:event==='Lost shipment'?Math.ceil(gross/2):0;
+    const extra=event==='Heat'?Math.min(5,Math.max(0,100-heat)):0;
+    const net=gross-loss;
+    heat+=extra;bank+=net;p.total+=net;p.last=day;
+    const report={city,day,net,loss,heat:extra,blocks,event};
+    p.reports=[report,...p.reports.slice(0,6)];
+    log('The Posse · '+posseLine(report),loss||extra?'warn':'good');
+  }
+  function posseLine(r){
+    return 'Day '+r.day+' · '+r.city+' · '+money(r.net)+' banked'+
+      (r.blocks?' · +'+r.blocks*10+'% territory':'')+
+      (r.loss?' · '+r.event+' (−'+money(r.loss)+')':r.heat?' · Heat +'+r.heat:'');
+  }
+  function posseIntro(){
+    showPanel('THE POSSE','extra-scenes/cab-interior.webp',
+      '“See that kid under the streetlight? He’s your first runner. I told him you’d be good for the money.”<br><br>The cabbie slides a ledger across the seat.<br><br>“Check your bank tomorrow. Even if you lay low, they’re out there.”',
+      '<button class="btnGold" id="meet-posse">Meet the Posse</button>','Nightline Cab · After midnight');
+    document.getElementById('meet-posse').onclick=showPosse;
+  }
+  function showPosse(){
+    const p=beta.posse;if(!p||gameEnded)return;
+    const cost=5000*p.runners;
+    showPanel('THE POSSE','',
+      '<div class="empire-stats"><div><strong>'+p.runners+'/5</strong><span>Runners</span></div><div><strong>'+money(p.total)+'</strong><span>Banked to date</span></div><div><strong>+'+localBlocks()*10+'%</strong><span>'+city+'</span></div></div>'+
+      '<p>Daily take starts at $1,000. Each hire adds $500 before market swings and a 10% bonus per local block. Gross pays $500–$5,000 per game day.</p>'+
+      '<p>A bust costs the day’s take. A lost shipment costs half. A close call adds up to 5 heat. Your own inventory stays untouched.</p>'+
+      '<b>Last seven days</b>'+(p.reports.map(r=>'<p style="margin:6px 0;font-size:15px">'+posseLine(r)+'</p>').join('')||'<p>First deposit tomorrow. Check Empire → The Posse.</p>')+
+      '<p>Cash on hand · '+money(cash)+'</p>',
+      (p.runners<5?'<button id="hire-posse" class="btnGold">Hire runner · '+money(cost)+'</button>':'')+
+      '<button id="posse-back">Empire</button><button onclick="closePanel()">Back to market</button>','Nightline · Daily ledger');
+    document.getElementById('posse-back').onclick=showEmpire;
+    const hire=document.getElementById('hire-posse');
+    if(hire){
+      hire.disabled=cash<cost;
+      hire.onclick=()=>{
+        if(!hire.isConnected||cash<cost||p.runners>=5||gameEnded)return;
+        cash-=cost;p.runners++;saveGame(false);renderAll();showPosse();
+      };
+    }
+  }
   function settleEmpireDay(){
+    payPosse();
     const e=empire();if(day<=e.lastIncomeDay)return;
     window.marketLegacy?.managerIncome();e.lastIncomeDay=day;const blockIncome=blocksOwned*BLOCK_DAILY;let crewIncome=0,units=0;
     if(isPusher())for(const place of cities){
@@ -739,9 +801,10 @@
   function showEmpire(){
     if(gameEnded||window.marketStreetStory?.pending())return;
     const e=empire(),ready=isPusher(),local=e.cityBlocks[city],saved=e.legacy;
-    showPanel('YOUR EMPIRE','', '<div class="empire-stats"><div><strong>'+blocksOwned+'</strong><span>Total blocks</span></div><div><strong>'+money(blocksOwned*BLOCK_DAILY)+'</strong><span>Fixed income/day</span></div><div><strong>'+money(e.blockTotal+e.crewTotal)+'</strong><span>Lifetime receipts</span></div></div><p>Fixed block income and net crew sales go to your bank once per game day. No real-money payments.</p><div id="empire-cities"></div><div id="empire-legacy"></div><div id="empire-crew"></div>', '<button class="btnGold" id="empire-buy-local">Buy local block · '+money(BLOCK_PRICE)+'</button><button onclick="closePanel();renderAll()">Back to Market</button>','Business & Crew Ledger');
+    showPanel('YOUR EMPIRE','', '<div class="empire-stats"><div><strong>'+blocksOwned+'</strong><span>Total blocks</span></div><div><strong>'+money(blocksOwned*BLOCK_DAILY)+'</strong><span>Fixed income/day</span></div><div><strong>'+money(e.blockTotal+e.crewTotal+(beta.posse?.total||0))+'</strong><span>Lifetime receipts</span></div></div><p>Fixed block income and net crew sales go to your bank once per game day. No real-money payments.</p><div id="empire-cities"></div><div id="empire-legacy"></div><div id="empire-crew"></div>', '<button class="btnGold" id="empire-buy-local">Buy local block · '+money(BLOCK_PRICE)+'</button><button onclick="closePanel();renderAll()">Back to Market</button>','Business & Crew Ledger');
     const box=document.querySelector('#empire-cities');
     function button(parent,label,fn,disabled=false){const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=disabled;b.onclick=fn;parent.append(b);return b;}
+    if(beta.posse)button(box,'The Posse · '+(beta.posse.reports.length?money(beta.posse.reports[0].net)+' last deposit':'First payout tomorrow'),showPosse).className='btnGold';
     for(const place of cities){
       const row=document.createElement('div');row.className='empire-city';const title=document.createElement('strong');title.textContent=place+' · '+e.cityBlocks[place]+'/'+BLOCK_CAP+' blocks';
       const detail=document.createElement('small');detail.textContent=money(e.cityBlocks[place]*BLOCK_DAILY)+' fixed/day · '+goodsCount(e.stock[place])+' items consigned';row.append(title,detail);
@@ -852,7 +915,7 @@
   window.marketWorldSnapshot=()=>JSON.parse(JSON.stringify(world()));
   window.openWorldDesk=showWorldDesk;
   const clearRunWithComic = clearSavedGame;
-  clearSavedGame = function () { window.marketLegacy?.reset();streetRumor=null;lots={};lastSale=null;storyState=null;pokerSession=null;pokerBeat=null;diceTableSession=null;ricoDerbySession=null;tommyDominoSession=null;eddyGallerySession=null;activeMini=null;activeRedemption=null;empireState=null;worldState=null; if(typeof travelInProgress!=='undefined')travelInProgress=null; lastDiceWeek = 0; dicePoint = 0; comicUnlocked = 0; comicLastUnlockDay = -99; return clearRunWithComic(); };
+  clearSavedGame = function () { beta=freshBeta(); window.marketLegacy?.reset();streetRumor=null;lots={};lastSale=null;storyState=null;pokerSession=null;pokerBeat=null;diceTableSession=null;ricoDerbySession=null;tommyDominoSession=null;eddyGallerySession=null;activeMini=null;activeRedemption=null;empireState=null;worldState=null; if(typeof travelInProgress!=='undefined')travelInProgress=null; lastDiceWeek = 0; dicePoint = 0; comicUnlocked = 0; comicLastUnlockDay = -99; return clearRunWithComic(); };
 
   const MARKET_MAN_ASSET = "market_man.png";
   let lastMarketManDay = -99;
@@ -2422,6 +2485,7 @@
       beta={...freshBeta(),...(save.beta||{})};
       beta.gamePin=typeof beta.gamePin==='string'&&/^\d{4}$/.test(beta.gamePin)?beta.gamePin:'';
       beta.used=Array.isArray(beta.used)?[...new Set(beta.used.filter(k=>typeof k==='string'&&Object.hasOwn(codes,k)))]:[];
+      restorePosse();
       beta.luckUntil=beta.used.includes('4289')&&Number.isSafeInteger(beta.luckUntil)&&beta.luckUntil>=0&&beta.luckUntil<=day+30?beta.luckUntil:0;
       applyRetro();
       city = cities.includes(save.city) ? save.city : city;
@@ -3067,6 +3131,7 @@
     }));syncCurrentMarket();
   }
   const codes={
+    '7312':()=>{beta.posse={runners:1,last:day,total:0,reports:[]}},
     '2589':()=>bank+=10000000,
     '1989':()=>cash+=5000,
     '4289':()=>beta.luckUntil=day+30,
@@ -3088,7 +3153,7 @@
   const originalAudioMode=setAudioMode;
   function applyTape(){if(beta.sound){const el=document.getElementById('audioBadge');if(el)el.textContent='♪ HIDDEN STREET TAPE';}}
   setAudioMode=function(){originalAudioMode();applyTape();};
-  const codeDescriptions={'2589':'$10,000,000 bank','1989':'$5,000 cash','4289':'Good fortune · 30 days','7777':'Secret mode','0000':'Reset heat','1999':'Retro graphics','1313':'Secret hideout','4444':'Double storage','8080':'Secret soundtrack','2222':'Free travel · 7 days','5555':'Future projections','6666':'Market chaos','9999':'All storage','1234':'Mysterious document','8888':'ATM mini-games','4321':'Reverse market trends'};
+  const codeDescriptions={'7312':'The Posse · daily bank deposits','2589':'$10,000,000 bank','1989':'$5,000 cash','4289':'Good fortune · 30 days','7777':'Secret mode','0000':'Reset heat','1999':'Retro graphics','1313':'Secret hideout','4444':'Double storage','8080':'Secret soundtrack','2222':'Free travel · 7 days','5555':'Future projections','6666':'Market chaos','9999':'All storage','1234':'Mysterious document','8888':'ATM mini-games','4321':'Reverse market trends'};
   const atmKeys=(kind)=>['1','2','3','4','5','6','7','8','9','⌫','0','ENTER'].map(k=>'<button type="button" data-'+kind+'="'+k+'" aria-label="'+(k==='⌫'?'Backspace':k==='ENTER'?'Enter':k)+'">'+k+'</button>').join('');
   function atmPanel(title,content,buttons){
     showPanel(title,'','<div class="betaATM atm-face">'+content+'</div>',buttons,'Bank');
@@ -3165,6 +3230,7 @@
       const result=bankTransfer(kind,raw);
       if(!result.ok){status.textContent=result.message;return;}
       completed=true;input.value="";renderAll();
+      if(result.reward&&raw==='7312'){posseIntro();return}
       if(document.getElementById("betaAmount")){openATMMenu((kind==='deposit'?'Deposited ':'Withdrew ')+money(Number(raw))+'. Transaction complete.'+(result.reward?' · Bonus received.':''));}
     };
     document.querySelectorAll("[data-amount-key]").forEach(button=>button.onclick=()=>{
