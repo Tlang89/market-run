@@ -141,6 +141,31 @@ function bot(){
 }
 const C=ctx,pi=Math.PI;
 let scale,ox,oy,viewZoom=1,viewX=0,viewY=0;
+let camera={name:'classic',yaw:0,elevation:45};
+const cameraNames={classic:'Classic',top:'Overhead',near:'Near end',far:'Far end',left:'Left rail',right:'Right rail',corner:'Corner',cue:'Cue close-up',custom:'Custom'};
+const radians=d=>d*Math.PI/180;
+function cameraBasis(){const yaw=radians(camera.yaw),elev=radians(camera.elevation);return {c:Math.cos(yaw),s:Math.sin(yaw),h:Math.sin(elev),z:Math.cos(elev)}}
+function cameraLabel(){
+ $('camera-open').textContent='View: '+cameraNames[camera.name];
+ $('camera-yaw').value=String(camera.yaw);$('camera-tilt').value=String(camera.elevation);
+ $('yaw-read').textContent=Math.round(camera.yaw)+'°';$('tilt-read').textContent=Math.round(camera.elevation)+'°';
+ document.querySelectorAll('[data-camera]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.camera===camera.name)));
+}
+function changeCamera(name,yaw,elevation,close=false){
+ camera={name,yaw:clamp(yaw,-180,180),elevation:clamp(elevation,25,90)};
+ resize();cameraLabel();
+ if(close){
+  const d=Math.min(aimContact().distance,125),p=pt(white.x+Math.cos(angle)*d*.4,white.y+Math.sin(angle)*d*.4,R);
+  zoomTo(3,canvas.clientWidth/2,canvas.clientHeight*.55,p[0],p[1]);
+ }else if(name==='classic'||name==='top'){centerZoom(1);}
+ else{centerZoom(viewZoom);}
+}
+function cameraPreset(name){
+ const presets={classic:[0,45],top:[0,90],near:[0,32],far:[180,32],left:[-90,32],right:[90,32],corner:[45,45]};
+ if(name==='cue'){const yaw=Math.atan2(-Math.cos(angle),-Math.sin(angle))*180/Math.PI;changeCamera(name,yaw,31,true);}
+ else if(presets[name])changeCamera(name,...presets[name]);
+}
+
 let pointers=new Map(),pinch=null,pinchConsumed=false;
 function limitView(){
  const w=canvas.clientWidth,h=canvas.clientHeight;
@@ -148,9 +173,9 @@ function limitView(){
 }
 function zoomLabel(){$('zoom-pool').textContent='Zoom '+Number(viewZoom.toFixed(1))+'×';$('zoom-pool').setAttribute('aria-label','Zoom table view, '+Number(viewZoom.toFixed(1))+' times')}
 function zoomTo(z,x,y,bx,by){
- viewZoom=clamp(z,1,2.5);viewX=x-bx*viewZoom;viewY=y-by*viewZoom;limitView();zoomLabel();
+ viewZoom=clamp(z,1,3.5);viewX=x-bx*viewZoom;viewY=y-by*viewZoom;limitView();zoomLabel();
 }
-function centerZoom(z){const [x,y]=pt(white.x,white.y);zoomTo(z,canvas.clientWidth/2,canvas.clientHeight*.55,x,y)}
+function centerZoom(z){const [x,y]=pt(white.x,white.y,R);zoomTo(z,canvas.clientWidth/2,canvas.clientHeight*.55,x,y)}
 function pointerPos(e){const b=canvas.getBoundingClientRect();return {x:e.clientX-b.left,y:e.clientY-b.top}}
 function beginPinch(){
  const [a,b]=[...pointers.values()];if(!a||!b)return;
@@ -161,21 +186,31 @@ function beginPinch(){
 }
 function movePinch(){const [a,b]=[...pointers.values()];if(!pinch||!a||!b)return;zoomTo(pinch.baseZoom*dist(a.x-b.x,a.y-b.y)/pinch.d,(a.x+b.x)/2,(a.y+b.y)/2,pinch.bx,pinch.by)}
 
-function pt(x,y){const k=.82+.18*y/H;return [ox+(x-180)*scale*k,oy+y*scale*k]}
-function world(e){
+function pt(x,y,z=0){
+ if(camera.name==='classic'){const k=.82+.18*y/H;return [ox+(x-W/2)*scale*k,oy+y*scale*k]}
+ const q=cameraBasis(),dx=x-W/2,dy=y-H/2;
+ return [ox+(dx*q.c-dy*q.s)*scale,oy+((dx*q.s+dy*q.c)*q.h-z*q.z)*scale]
+}
+function world(e,z=0){
  const box=canvas.getBoundingClientRect(),sy=(e.clientY-box.top-viewY)/viewZoom,sx=(e.clientX-box.left-viewX)/viewZoom,v=(sy-oy)/Math.max(scale,.001);
+ if(camera.name!=='classic'){
+  const q=cameraBasis(),u=(sx-ox)/scale,y=(v+z*q.z)/q.h;
+  return [W/2+u*q.c+y*q.s,H/2-u*q.s+y*q.c]
+ }
  const y=clamp(2*v/(.82+Math.sqrt(Math.max(0,.82**2+.72*v/H))),-R,H+R);
  return [(sx-ox)/scale/(.82+.18*y/H)+W/2,y]
 }
 function poly(points,color,width=0){
- C.beginPath();points.forEach(([x,y],i)=>C[i?'lineTo':'moveTo'](...pt(x,y)));
+ C.beginPath();points.forEach(([x,y,z=0],i)=>C[i?'lineTo':'moveTo'](...pt(x,y,z)));
  if(width){C.strokeStyle=color;C.lineWidth=width*scale;C.stroke()}else{C.closePath();C.fillStyle=color;C.fill()}
 }
 function dot(x,y,r,color){C.beginPath();C.arc(x,y,r,0,2*pi);C.fillStyle=color;C.fill()}
 function resize(){
  let w=canvas.clientWidth,h=canvas.clientHeight,d=Math.min(2,devicePixelRatio);
  canvas.width=w*d;canvas.height=h*d;C.setTransform(d,0,0,d,0,0);
- scale=Math.max(.001,Math.min(w/442,h/814));ox=w/2;oy=(h-H*scale)/2;limitView();
+ if(camera.name==='classic'){scale=Math.max(.001,Math.min(w/442,h/814));ox=w/2;oy=(h-H*scale)/2}
+ else{const q=cameraBasis(),cw=Math.abs(q.c)*(W+64)+Math.abs(q.s)*(H+64),ch=(Math.abs(q.s)*(W+64)+Math.abs(q.c)*(H+64))*q.h+42*q.z;scale=Math.max(.001,Math.min(w/(cw+30),h/(ch+30)));ox=w/2;oy=h/2-8*q.z*scale}
+ limitView();
 }
 new ResizeObserver(resize).observe(canvas);
 function railDistance(x,y,dx,dy){
@@ -201,32 +236,42 @@ function draw(){
  C.save();C.translate(viewX,viewY);C.scale(viewZoom,viewZoom);
  const wood=C.createLinearGradient(0,0,canvas.clientWidth,0);
  ['#2c1108','#944621','#36150a','#713117','#32180d','#a75726','#341109'].forEach((c,i)=>wood.addColorStop(i/6,c));
- const felt=C.createRadialGradient(ox,oy+scale*280,10,ox,oy+scale*300,470*scale);
+ const fy=camera.name==='classic'?oy+scale*300:oy;const felt=C.createRadialGradient(ox,fy,10,ox,fy,470*scale);
  felt.addColorStop(0,'#157358');felt.addColorStop(1,'#042b21');
+ if(camera.name!=='classic'){
+  const corners=[[-32,-32],[W+32,-32],[W+32,H+32],[-32,H+32]];
+  const sides=corners.map((a,i)=>{const b=corners[(i+1)%4];return {a,b,depth:(pt(...a)[1]+pt(...b)[1])/2}}).sort((a,b)=>a.depth-b.depth);
+  for(const {a,b} of sides)poly([[...a,-24],[...b,-24],[...b,0],[...a,0]],'#45230e');
+ }
  for(const [k,c] of [[32,'#130804'],[29,'#ce9958'],[27,wood],[12,'#0c2a1b'],[9,'#20644a'],[1,'#458264'],[0,felt]])
  poly([[-k,-k],[W+k,-k],[W+k,H+k],[-k,H+k]],c);
  for(let i=1;i<8;i++)if(i!==4)for(const x of [-19,W+19])dot(...pt(x,i*90),2*scale,'#fbe2a7');
  for(let i=1;i<4;i++)for(const y of [-19,H+19])dot(...pt(90*i,y),2*scale,'#fbe2a7');
- for(const [x,y] of holes){const r=pocketRadius(y)*scale*(.82+.18*y/H);dot(...pt(x,y),r+2*scale,'#73502a');dot(...pt(x,y),r,'#080705')}
+ for(const [x,y] of holes){
+  const q=cameraBasis(),r=pocketRadius(y)*scale*(camera.name==='classic'?.82+.18*y/H:1),[px,py]=pt(x,y);
+  if(camera.name==='classic'){dot(px,py,r+2*scale,'#73502a');dot(px,py,r,'#080705')}
+  else{for(const [rr,color] of [[r+2*scale,'#73502a'],[r,'#080705']]){C.beginPath();C.ellipse(px,py,rr,Math.max(.1,rr*q.h),0,0,2*pi);C.fillStyle=color;C.fill()}}
+ }
  poly([[0,H*3/4],[W,H*3/4]],'#ffffff24',1);dot(...pt(W/2,H/4),2*scale,'#ffffff55');
  if(!shot&&!ended&&!placing){
-  const point=d=>[white.x+d*Math.cos(angle),white.y+d*Math.sin(angle)];
+  const point=d=>[white.x+d*Math.cos(angle),white.y+d*Math.sin(angle),R];
   if(!turn){
    const {distance:n,hit}=aimContact();
    C.setLineDash([4,5]);poly([point(R),point(n)],'#ffffeacc',1.35);C.setLineDash([]);
    const [gx,gy]=point(n);
-   dot(...pt(gx,gy),R*scale*(.82+.18*gy/H),hit&&!legal(hit.n,target(0))?'#fd534790':'#fff8cf55');
-   if(hit){const v=dist(hit.x-gx,hit.y-gy);if(v>0){const nx=(hit.x-gx)/v,ny=(hit.y-gy)/v;const len=Math.min(55,railDistance(hit.x,hit.y,nx,ny));if(len>R){C.setLineDash([3,5]);poly([[hit.x+nx*R,hit.y+ny*R],[hit.x+nx*len,hit.y+ny*len]],'#f5d99890',1);C.setLineDash([])}}}
+   dot(...pt(gx,gy,R),R*scale*(camera.name==='classic'?.82+.18*gy/H:1),hit&&!legal(hit.n,target(0))?'#fd534790':'#fff8cf55');
+   if(hit){const v=dist(hit.x-gx,hit.y-gy);if(v>0){const nx=(hit.x-gx)/v,ny=(hit.y-gy)/v;const len=Math.min(55,railDistance(hit.x,hit.y,nx,ny));if(len>R){C.setLineDash([3,5]);poly([[hit.x+nx*R,hit.y+ny*R,R],[hit.x+nx*len,hit.y+ny*len,R]],'#f5d99890',1);C.setLineDash([])}}}
   }
   const k=-15-pull;
   poly([point(k),point(k-340)],'#2b140a',8);poly([point(k),point(k-165)],'#ebcc94',5);
   poly([point(k),point(k-5)],'#6cabc9',5);poly([point(k-168),point(k-300)],'#a54d24',6);
  }
- for(const b of balls){
+ for(const b of [...balls].sort((a,b)=>pt(a.x,a.y)[1]-pt(b.x,b.y)[1])){
   if(b.out)continue;
-  let [x,y]=pt(b.x,b.y),r=R*scale*(.82+.18*b.y/H);
+  let [x,y]=pt(b.x,b.y,R),r=R*scale*(camera.name==='classic'?.82+.18*b.y/H:1);
+  if(camera.name!=='classic'){const [sx,sy]=pt(b.x,b.y);const q=cameraBasis();C.beginPath();C.ellipse(sx+1,sy+1,r*1.03,Math.max(.1,r*.67*q.h),0,0,2*pi);C.fillStyle='#0006';C.fill();}
   C.save();C.translate(x,y);
-  dot(1,r*.28,r*1.06,'#0007');
+  if(camera.name==='classic')dot(1,r*.28,r*1.06,'#0007');
   dot(0,0,r,b.n>8?'#fff8dd':colors[b.n]);C.clip();
   if(b.n>8){C.fillStyle=colors[b.n-8];C.fillRect(-r,-r*.66,r*2,r*1.32)}
   if(b.n){dot(0,0,r*.57,'#fff9e6');C.fillStyle='#15100c';C.font='bold '+r*.86+'px Arial';C.textAlign='center';C.textBaseline='middle';C.fillText(b.n,0,.5)}
@@ -259,7 +304,7 @@ function finish(winner,reason){
  else if(run){$('start').textContent='Back to run';$('start').onclick=()=>run.close();}
 }
 function aim(e){
- const [x,y]=world(e),dx=x-white.x,dy=y-white.y;
+ const [x,y]=world(e,R),dx=x-white.x,dy=y-white.y;
  if(drag.back){
   pull=clamp(dist(dx,dy),0,105);if(pull>5)angle=Math.atan2(-dy,-dx)
  }else angle=Math.atan2(dy,dx)
@@ -269,7 +314,7 @@ canvas.onpointerdown=e=>{
  pointers.set(e.pointerId,pointerPos(e));canvas.setPointerCapture?.(e.pointerId);
  if(pointers.size>=2){beginPinch();return}
  if(turn||shot||drag||pinchConsumed)return;
- const [x,y]=world(e);
+ const [x,y]=world(e,placing?0:R);
  drag={id:e.pointerId,back:!placing&&dist(x-white.x,y-white.y)<Math.max(R*2.5,18),place:placing,angleBefore:angle};
  if(!drag.place)aim(e);
 };
@@ -287,7 +332,12 @@ canvas.onpointerup=e=>{
 };
 canvas.onpointercancel=e=>{pointers.delete(e.pointerId);drag=null;pull=0;if(!pointers.size){pinch=null;pinchConsumed=false}};
 $('zoom-pool').onclick=()=>centerZoom(viewZoom<1.2?1.5:viewZoom<1.8?2:1);
-$('left').onclick=()=>angle-=.008;$('right').onclick=()=>angle+=.008;
+$('camera-open').onclick=()=>{$('camera-picker').showModal();cameraLabel()};
+$('camera-close').onclick=()=>$('camera-picker').close();
+document.querySelectorAll('[data-camera]').forEach(b=>b.onclick=()=>{cameraPreset(b.dataset.camera);$('camera-picker').close()});
+$('camera-yaw').oninput=()=>changeCamera('custom',Number($('camera-yaw').value),Number($('camera-tilt').value));
+$('camera-tilt').oninput=()=>changeCamera('custom',Number($('camera-yaw').value),Number($('camera-tilt').value));
+$('left').onclick=()=>angle-=viewZoom>1.4?.0025:.008;$('right').onclick=()=>angle+=viewZoom>1.4?.0025:.008;
 $('power').oninput=update;$('shoot').onclick=()=>launch(angle,130+Number($('power').value)*10);
 $('spin-open').onclick=()=>{if(live&&!turn&&!shot&&!placing)$('spin-picker').showModal()};
 $('spin-close').onclick=()=>$('spin-picker').close();
@@ -302,7 +352,7 @@ function info(title,content,leave){
  $('ok').textContent=leave?'Forfeit':'Got it';$('cancel').hidden=!leave;
  $('ok').onclick=()=>{d.close();if(leave)run.close()};$('cancel').onclick=()=>d.close();d.showModal()
 }
-$('rules').onclick=()=>info('House rules','<p>Tap to aim. Fine tune with arrows. Set power and shoot, or drag back from white and release. Pinch to zoom and move the table with two fingers, or tap Zoom for 1×, 1.5× and 2× views. Tap Spin to choose where your cue hits the white ball: top follows, bottom draws back, left or right changes the cushion rebound. Spin resets after each shot.</p><p>The break leaves the table open. An eight on the break is spotted again unless you scratch. Your first legal pot after the break sets solids or stripes. Keep shooting when you sink your own.</p><p>Hit your group first, then pocket a ball or reach a rail. A foul gives ball in hand. Clear your group before sinking the eight. An early eight or a scratch while pocketing it loses.</p>');
+$('rules').onclick=()=>info('House rules','<p>Tap to aim. Fine tune with arrows. Set power and shoot, or drag back from white and release. Choose View for overhead, side, end, or cue close-up. Rotate and change elevation without moving any balls. Pinch to zoom and move the table with two fingers, or tap Zoom for 1×, 1.5× and 2× views. Tap Spin to choose where your cue hits the white ball: top follows, bottom draws back, left or right changes the cushion rebound. Spin resets after each shot.</p><p>The break leaves the table open. An eight on the break is spotted again unless you scratch. Your first legal pot after the break sets solids or stripes. Keep shooting when you sink your own.</p><p>Hit your group first, then pocket a ball or reach a rail. A foul gives ball in hand. Clear your group before sinking the eight. An early eight or a scratch while pocketing it loses.</p>');
 $('exit').hidden=!run;$('exit').onclick=()=>live?info('Leave the rack?','<p>You lose your game cash stake.</p>',true):run.close();
 const levels=run?run.levels:[0,1,2];
 levels.forEach((n,i)=>$('level').add(new Option(run?'$'+n+' stake':['Low stakes','Mid stakes','High stakes'][i],i)));
@@ -315,6 +365,6 @@ $('start').onclick=()=>{
  tier=Number($('level').value);stake=run?levels[tier]:0;
  if(run&&!run.start(stake)){$('status').textContent='Could not start. Check cash and save availability.';return}
  try{audio??=new AudioContext();audio.resume()}catch{}
- rack();viewZoom=1;viewX=viewY=0;zoomLabel();live=true;$('stakes').textContent=stake?'Pot $'+stake*2:'Practice';say('I’ve got a good feeling about your chances.');update()
+ rack();viewZoom=1;viewX=viewY=0;zoomLabel();cameraLabel();live=true;$('stakes').textContent=stake?'Pot $'+stake*2:'Practice';say('I’ve got a good feeling about your chances.');update()
 };
-rack();resize();requestAnimationFrame(loop);
+rack();resize();cameraLabel();requestAnimationFrame(loop);

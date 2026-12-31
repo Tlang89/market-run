@@ -1,0 +1,28 @@
+const {JSDOM,VirtualConsole}=require('jsdom'),fs=require('fs'),assert=require('node:assert/strict');
+const source=fs.readFileSync('pool.html','utf8').replace(/<script[^>]+src[^>]+><\/script>/g,'').replace('</html>',()=>'<script>'+fs.readFileSync('pool.js','utf8').replace(/<\/script/gi,'<\\/script')+'</script></html>');
+const errors=[],vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e.message+': '+e.cause));
+const noop=()=>{},g=()=>({addColorStop:noop}),ctx=new Proxy({createLinearGradient:g,createRadialGradient:g},{get:(o,k)=>o[k]||noop});
+const dom=new JSDOM(source,{url:'https://pool-qa.invalid/',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:vc,beforeParse(w){w.ResizeObserver=class{observe(){}};w.HTMLCanvasElement.prototype.getContext=()=>ctx;w.requestAnimationFrame=noop;w.setTimeout=noop;w.HTMLDialogElement.prototype.showModal=function(){this.setAttribute("open","")};w.HTMLDialogElement.prototype.close=function(){this.removeAttribute("open")}}});
+const w=dom.window,d=w.document;
+
+
+
+try{
+ const cv=d.querySelector('canvas');Object.defineProperty(cv,'clientWidth',{value:390});Object.defineProperty(cv,'clientHeight',{value:575});cv.getBoundingClientRect=()=>({left:12,top:50,width:390,height:575});cv.setPointerCapture=()=>{};
+ d.getElementById('start').click();w.eval('resize()');
+ const baseline=w.eval('JSON.stringify(balls)'),aim=w.eval('angle'),contact=w.eval('aimContact().distance');
+ function checkProjection(x,y,z=0){const p=w.eval('pt('+x+','+y+','+z+')'),v=w.eval('[viewZoom,viewX,viewY]');const a=w.eval('world({clientX:'+ (12+v[1]+p[0]*v[0])+',clientY:'+(50+v[2]+p[1]*v[0])+'},'+z+')');assert(Math.abs(a[0]-x)<.001&&Math.abs(a[1]-y)<.001,'camera inverse mismatch '+a);}
+ for(const view of ['classic','top','near','far','left','right','corner','cue']){
+  d.getElementById('camera-open').click();assert(d.getElementById('camera-picker').hasAttribute('open'));d.querySelector('[data-camera="'+view+'"]').click();assert.equal(w.eval('camera.name'),view);assert.equal(w.eval('JSON.stringify(balls)'),baseline);assert.equal(w.eval('angle'),aim);assert.equal(w.eval('aimContact().distance'),contact);
+  checkProjection(185,460,0);checkProjection(210,260,8.1);w.eval('draw()');
+  if(view==='cue')assert.equal(w.eval('viewZoom'),3);
+ }
+ for(let yaw=-180;yaw<=180;yaw+=15)for(const elev of [25,45,65,90]){w.eval('changeCamera("custom",'+yaw+','+elev+')');checkProjection(180,540,8.1);checkProjection(200,300,0);assert.equal(w.eval('aimContact().distance'),contact);}
+ w.eval('cameraPreset("cue")');let a=w.eval('angle');d.getElementById('left').click();assert(Math.abs(w.eval('angle')-a+.0025)<1e-8);
+ // Close-up projection point for aim through the cue/target centers.
+ const p=w.eval('pt(180,180,R)'),v=w.eval('[viewZoom,viewX,viewY]');const e={pointerId:1,clientX:12+v[1]+p[0]*v[0],clientY:50+v[2]+p[1]*v[0]};cv.onpointerdown(e);cv.onpointerup(e);assert(Math.abs(w.eval('angle')+Math.PI/2)<.001);assert.equal(w.eval('shot'),null);
+ // Same exact shot trajectory from every camera.
+ function shootFrom(view){w.eval('rack();live=true;cameraPreset("'+view+'");launch(-Math.PI/2,950);for(let i=0;i<240;i++)if(shot)step(1/240)');return w.eval('JSON.stringify(balls)')}
+ const original=shootFrom('classic');assert.equal(shootFrom('left'),original);assert.equal(shootFrom('cue'),original);
+ assert(!errors.length,errors.join(';'));console.log('PASS camera presets and 100 rotation/elevation combinations, exact aim conversion, 3× close-up, fine aim, identical shot physics in classic/side/cue views.');
+}finally{dom.window.close()}
