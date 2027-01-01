@@ -10,7 +10,7 @@ try{
  function setup(body){w.eval('rack();live=true;round=1;'+body+';update()');}
  function select(x,y){click('spin-open');assert(d.getElementById('spin-picker').hasAttribute('open'));const b=d.querySelector('[data-spin="'+x+','+y+'"]');b.click();assert.equal(b.getAttribute('aria-pressed'),'true');assert(d.getElementById('spin-open').textContent.includes('Spin:'));click('spin-close')}
  function head(y){
-  setup('white.x=180;white.y=500;balls=[white,{n:1,x:180,y:450,vx:0,vy:0,out:false}]');select(0,y);w.eval('launch(-Math.PI/2,500)');assert(d.getElementById('spin-open').disabled);return w.eval('(()=>{for(let i=0;i<1000&&shot&&!shot.first;i++)step(1/240);const contact=white.y;for(let i=0;i<90&&shot;i++)step(1/240);return white.y-contact})()')
+  setup('white.x=180;white.y=500;balls=[white,{n:1,x:180,y:450,vx:0,vy:0,out:false}]');select(0,y);w.eval('launch(-Math.PI/2,500)');assert(d.getElementById('spin-open').disabled);assert(d.getElementById('spin-quick').disabled);return w.eval('(()=>{for(let i=0;i<1000&&shot&&!shot.first;i++)step(1/240);const contact=white.y;for(let i=0;i<90&&shot;i++)step(1/240);return white.y-contact})()')
  }
  // Actual cue rack buttons: select appearance, chalk color and bridge powder.
  click('gear-open');assert(d.getElementById('gear-picker').hasAttribute('open'));
@@ -21,6 +21,9 @@ try{
  // Gear choices and powder do not change deterministic trajectories.
  function gearShot(style,powder){setup('white.x=180;white.y=500;balls=[white,{n:1,x:180,y:450,vx:0,vy:0,out:false}]');w.eval('cueStyle="'+style+'";powderShots='+powder+';launch(-Math.PI/2,500)');assert(d.getElementById('gear-open').disabled);for(let i=0;i<50;i++)w.eval('step(1/240)');return w.eval('JSON.stringify(balls)');}
  assert.equal(gearShot('maple',0),gearShot('ebony',3));assert.equal(w.eval('powderShots'),2);console.log('PASS cue rack, chalk colors, hand powder and unchanged shot outcomes');
+ setup('white.x=180;white.y=500;balls=[white,{n:1,x:180,y:450,vx:0,vy:0,out:false}]');
+ click('spin-quick');assert(d.getElementById('spin-picker').hasAttribute('open'));
+ d.querySelector('[data-spin="1,-1"]').click();assert.equal(w.eval('spinX'),1);assert.equal(w.eval('spinY'),-1);assert.equal(d.getElementById('spin-mini-dot').parentElement.style.getPropertyValue('--tip-x'),'75%');assert.equal(d.getElementById('spin-mini-dot').parentElement.style.getPropertyValue('--tip-y'),'75%');click('spin-close');assert.equal(w.eval('shot'),null);
  const center=head(0),top=head(1),draw=head(-1);assert(top<center-5,'top must follow forward');assert(draw>center+5,'bottom must draw back');
  function rail(x){
   setup('white.x=300;white.y=280;balls=[white,{n:1,x:50,y:500,vx:0,vy:0,out:false}]');select(x,0);w.eval('launch(0,500)');return w.eval('(()=>{for(let i=0;i<120&&shot&&!shot.struck;i++)step(1/240);for(let i=0;i<1000&&white.vx>0;i++)step(1/240);return white.vy})()')
