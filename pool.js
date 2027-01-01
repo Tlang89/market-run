@@ -533,7 +533,7 @@ function draw(){
  if(!turn&&target(0)===8&&calledPocket>=0)markGuidePocket(holes[calledPocket],'#48e9bb');
  poly([[0,H*3/4],[W,H*3/4]],'#ffffff35',1);dot(...pt(W/2,H/4),2*scale,'#ffffff55');
  if(live&&!shot&&!ended&&!placing){
-  const point=d=>[white.x+d*Math.cos(angle),white.y+d*Math.sin(angle),R];
+  const dx=Math.cos(angle),dy=Math.sin(angle),rear=Math.min(dx>0?white.x/Math.max(.001,dx):(W-white.x)/Math.max(.001,-dx),dy>0?white.y/Math.max(.001,dy):(H-white.y)/Math.max(.001,-dy)),slope=Math.min(.85,Math.max(.035,9.6/Math.max(11,rear-8)));const point=d=>[white.x+d*dx,white.y+d*dy,R+Math.max(0,-d-8)*slope];
   if(!turn){
    const {cue,object}=predictGuide(),e=cue.end;
   const read=$('geometry-read');if(read){const banks=cue.segments.filter(s=>s.kind==='rail').length+(object?.segments.filter(s=>s.kind==='rail').length||0);const rake=e?.hit?Math.abs(Math.atan2(e.vx*(e.hit.y-e.y)-e.vy*(e.hit.x-e.x),e.vx*(e.hit.x-e.x)+e.vy*(e.hit.y-e.y)))*180/pi:0;read.textContent=(e?.hit?'Cut '+Math.round(rake)+'° · ':'')+(banks?banks+' cushion'+(banks===1?'':'s'):'Direct line')+' · '+$('power').value+'% power';const firstBank=[...cue.segments,...(object?.segments||[])].find(s=>s.kind==='rail');if(firstBank){const d=bankDiamond(firstBank);read.textContent+=' · '+d.rail+' rail '+d.diamond+' diamonds · '+d.angle+'° to normal';}}
