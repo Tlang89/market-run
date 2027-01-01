@@ -161,26 +161,32 @@ function limitView(){
  const w=canvas.clientWidth,h=canvas.clientHeight;
  viewX=clamp(viewX,w*(1-viewZoom),0);viewY=clamp(viewY,h*(1-viewZoom),0);
 }
-function zoomLabel(){$('zoom-pool').textContent='Zoom '+Number(viewZoom.toFixed(1))+'×';$('zoom-pool').setAttribute('aria-label','Zoom table view, '+Number(viewZoom.toFixed(1))+' times')}
+function zoomLabel(){$('zoom-pool').textContent=(autoZoomActive?'Auto ':'Zoom ')+Number(viewZoom.toFixed(1))+'×';$('zoom-pool').setAttribute('aria-label','Zoom table view, '+Number(viewZoom.toFixed(1))+' times')}
 function zoomTo(z,x,y,bx,by){
  viewZoom=clamp(z,1,3.5);viewX=x-bx*viewZoom;viewY=y-by*viewZoom;limitView();zoomLabel();
 }
 function centerZoom(z){const [x,y]=pt(white.x,white.y,R);zoomTo(z,canvas.clientWidth/2,canvas.clientHeight*.55,x,y)}
 function focusTightShot(force=false){
- if(!live||turn||shot||placing||walking||!round||manualView&&!force)return false;
- const {hit,distance}=aimContact();
- if(!hit)return false;
- const crowded=balls.some(b=>!b.out&&b!==white&&b!==hit&&Math.hypot(b.x-hit.x,b.y-hit.y)<D*2.35);
- const nearRail=Math.min(hit.x,W-hit.x,hit.y,H-hit.y)<D*2.2;
- if(!force&&distance>R*10&&!crowded&&!nearRail){if(autoZoomActive){centerZoom(1);autoZoomActive=false}return false;}
- const a=pt(white.x,white.y,R),b=pt(hit.x,hit.y,R);
- const w=canvas.clientWidth,h=canvas.clientHeight;
- const needed=Math.max(1.6,Math.min(3.25,32/Math.max(1,D*visibleBallScale(hit.x,hit.y))));
- const fit=Math.min(w*.77/Math.max(1,Math.abs(a[0]-b[0])),h*.64/Math.max(1,Math.abs(a[1]-b[1])));
- const z=Math.max(1,Math.min(needed,fit));
- if(z<1.3)return false;
- zoomTo(z,w/2,h*.49,(a[0]+b[0])/2,(a[1]+b[1])/2);
- autoZoomActive=true;return true;
+ if(!live||turn||shot||placing||walking||manualView&&!force)return false;
+ // Auto framing follows the actual intended cue path. It does not steer the shot.
+ const {cue,object}=predictGuide(),first=cue.segments[0],hit=cue.segments.find(seg=>seg.kind==='ball')?.hit;
+ const points=[[white.x,white.y,R]];
+ if(first){for(const seg of cue.segments){points.push([seg.X,seg.Y,R]);if(seg.kind==='ball'||seg.kind==='pocket'||points.length>=4)break;}}
+ if(hit)points.push([hit.x,hit.y,R]);
+ if(calledPocket>=0&&target(0)===8)points.push([...holes[calledPocket],R]);
+ if(points.length<2){if(autoZoomActive){centerZoom(1);autoZoomActive=false;}return false;}
+ const w=canvas.clientWidth,h=canvas.clientHeight,projected=points.map(p=>pt(...p));
+ if(!w||!h||!projected.flat().every(Number.isFinite))return false;
+ const minX=Math.min(...projected.map(p=>p[0])),maxX=Math.max(...projected.map(p=>p[0])),minY=Math.min(...projected.map(p=>p[1])),maxY=Math.max(...projected.map(p=>p[1]));
+ const targetPoint=hit||white,ballPixels=D*visibleBallScale(targetPoint.x,targetPoint.y);
+ const crowded=!!hit&&balls.some(b=>!b.out&&b!==white&&b!==hit&&Math.hypot(b.x-hit.x,b.y-hit.y)<D*2.35);
+ const nearRail=!!hit&&Math.min(hit.x,W-hit.x,hit.y,H-hit.y)<D*2.2;
+ const wanted=crowded||nearRail?32:25;
+ // Never crop cue ball, target, or first cushion contact to gain magnification.
+ const cap=Math.max(1,Math.min(3.25,w*.77/Math.max(ballPixels*2,maxX-minX+ballPixels*2),h*.69/Math.max(ballPixels*2,maxY-minY+ballPixels*2)));
+ const z=Math.max(1,Math.min(cap,Math.max(1,wanted/Math.max(1,ballPixels))));
+ if(z<1.15){centerZoom(1);autoZoomActive=false;zoomLabel();return false;}
+ zoomTo(z,w/2,h*.5,(minX+maxX)/2,(minY+maxY)/2);autoZoomActive=true;zoomLabel();return true;
 }
 function resetAutoView(){if(viewZoom>1&&!walking){centerZoom(1);walkFocus=null;}autoZoomActive=false;manualView=false;}
 
@@ -288,7 +294,7 @@ function resize(){
   const portrait=w<h&&camera.name!=='wide-photo';hallPhoto=portrait?portraitPhoto:widePhoto;photoH=portrait?portraitH:wideH;PHOTO_W=portrait?1024:1536;PHOTO_H=portrait?1536:1024;
   photoScale=Math.max(.001,Math.min(w/PHOTO_W,h/PHOTO_H));photoX=(w-PHOTO_W*photoScale)/2;photoY=(h-PHOTO_H*photoScale)/2;scale=photoLocalScale(W/2,H/2);ox=w/2;oy=h/2;
  }else setupOrbit(w,h);
- limitView();
+ limitView();if(autoZoomActive&&!walking&&!shot)focusTightShot(true);
 }
 new ResizeObserver(resize).observe(canvas);
 function chalkGrip(){return .55+.45*Math.min(1,chalk/35)}
@@ -605,29 +611,29 @@ canvas.onpointerup=e=>{
  if(orbitDrag?.id===e.pointerId){
   const d=orbitDrag;orbitDrag=null;
   if(!d.moved){
-   const p=pointerPos(e);if(live&&!turn&&!shot&&!placing){const [cx,cy]=pt(white.x,white.y,R);if(dist(p.x-(cx*viewZoom+viewX),p.y-(cy*viewZoom+viewY))<Math.max(16,visibleBallScale(white.x,white.y)*R*1.8*viewZoom)){walking=false;cameraLabel();update();return}}const i=holes.findIndex(([x,y])=>{const [a,b]=pt(x,y,0);return dist(p.x-(a*viewZoom+viewX),p.y-(b*viewZoom+viewY))<Math.max(22,20*scale*viewZoom)});
+   const p=pointerPos(e);if(live&&!turn&&!shot&&!placing){const [cx,cy]=pt(white.x,white.y,R);if(dist(p.x-(cx*viewZoom+viewX),p.y-(cy*viewZoom+viewY))<Math.max(16,visibleBallScale(white.x,white.y)*R*1.8*viewZoom)){walking=false;manualView=false;cameraLabel();update();focusTightShot(true);return}}const i=holes.findIndex(([x,y])=>{const [a,b]=pt(x,y,0);return dist(p.x-(a*viewZoom+viewX),p.y-(b*viewZoom+viewY))<Math.max(22,20*scale*viewZoom)});
    if(i>=0){walkFocus=holes[i].slice();const [x,y]=pt(...holes[i]);zoomTo(Math.max(2.2,viewZoom),canvas.clientWidth/2,canvas.clientHeight/2,x,y);manualView=true;}
   }
   return;
  }
  if(drag?.id!==e.pointerId)return;
  if(drag.place){const [x,y]=world(e);drag=null;if(free(x,y,white)){spot(white,x,y);placing=false;angle=bestShot().a;update()}return}
- aim(e);const fire=drag.back&&pull>12;drag=null;if(fire)launch(angle,130+pull*10);else focusTightShot();pull=0
+ aim(e);const fire=drag.back&&pull>12;drag=null;if(fire)launch(angle,130+pull*10);else{manualView=false;focusTightShot(true);}pull=0
 };
 canvas.onpointercancel=e=>{if(orbitDrag?.id===e.pointerId)orbitDrag=null;pointers.delete(e.pointerId);drag=null;pull=0;if(!pointers.size){pinch=null;pinchConsumed=false}};
 $('zoom-pool').onclick=()=>{autoZoomActive=false;manualView=true;const z=viewZoom<1.2?1.5:viewZoom<1.8?2:1;
  if(walking){const w=canvas.clientWidth,h=canvas.clientHeight,box=canvas.getBoundingClientRect();walkFocus=z>1?world({clientX:box.left+w/2,clientY:box.top+h/2},0):null;zoomTo(z,w/2,h/2,(w/2-viewX)/viewZoom,(h/2-viewY)/viewZoom);}else centerZoom(z);};
-$('walk-table').onclick=()=>{walking=!walking;manualView=true;autoZoomActive=false;orbitDrag=null;pointers.clear();pinch=null;pinchConsumed=false;if(walking&&(isPhoto()||camera.name==='play'))changeCamera('walk',STANDING_YAW,STANDING_ELEV);else if(walking){camera.name='walk';setupOrbit(canvas.clientWidth,canvas.clientHeight);zoomLabel()}cameraLabel();update();};
+$('walk-table').onclick=()=>{walking=!walking;manualView=true;autoZoomActive=false;orbitDrag=null;pointers.clear();pinch=null;pinchConsumed=false;if(walking&&(isPhoto()||camera.name==='play'))changeCamera('walk',STANDING_YAW,STANDING_ELEV);else if(walking){camera.name='walk';setupOrbit(canvas.clientWidth,canvas.clientHeight);zoomLabel()}cameraLabel();update();if(!walking){manualView=false;focusTightShot(true);}};
 $('full-table').onclick=()=>{walking=false;walkFocus=null;orbitDrag=null;autoZoomActive=false;manualView=true;changeCamera('walk',STANDING_YAW,STANDING_ELEV);update()};
-$('play-view')?.addEventListener('click',()=>{walking=false;walkFocus=null;orbitDrag=null;autoZoomActive=false;manualView=false;cameraPreset('play');update();});
+$('play-view')?.addEventListener('click',()=>{walking=false;walkFocus=null;orbitDrag=null;autoZoomActive=false;manualView=false;cameraPreset('play');update();focusTightShot(true);});
 $('close-shot').onclick=()=>{walking=false;orbitDrag=null;autoZoomActive=false;manualView=true;cameraPreset('cue');update()};
 $('camera-open').onclick=()=>{$('camera-picker').showModal();cameraLabel()};
 $('camera-close').onclick=()=>$('camera-picker').close();
 document.querySelectorAll('[data-camera]').forEach(b=>b.onclick=()=>{autoZoomActive=false;manualView=true;cameraPreset(b.dataset.camera);$('camera-picker').close()});
 $('camera-yaw').oninput=()=>changeCamera('custom',Number($('camera-yaw').value),Number($('camera-tilt').value));
 $('camera-tilt').oninput=()=>changeCamera('custom',Number($('camera-yaw').value),Number($('camera-tilt').value));
-$('left').onclick=()=>angle-=viewZoom>1.4?.0025:.008;$('right').onclick=()=>angle+=viewZoom>1.4?.0025:.008;
-$('call-pocket').onchange=()=>{calledPocket=Number($('call-pocket').value);update()};
+let aimZoomTimer;function nudgeAim(direction){angle+=direction*(viewZoom>1.4?.0025:.008);clearTimeout(aimZoomTimer);aimZoomTimer=setTimeout(()=>{manualView=false;focusTightShot(true)},130)}$('left').onclick=()=>nudgeAim(-1);$('right').onclick=()=>nudgeAim(1);
+$('call-pocket').onchange=()=>{calledPocket=Number($('call-pocket').value);update();manualView=false;focusTightShot(true)};
 function gearAllowed(){return !live||(!turn&&!shot&&!placing);}
 function gearRead(message){
  document.querySelectorAll('[data-cue]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.cue===cueStyle)));
@@ -658,7 +664,7 @@ function info(title,content,leave){
  $('ok').textContent=leave?'Forfeit':'Got it';$('cancel').hidden=!leave;
  $('ok').onclick=()=>{d.close();if(leave)run.close()};$('cancel').onclick=()=>d.close();d.showModal()
 }
-$('rules').onclick=()=>info('House rules','<p>Tap to aim. Fine tune with arrows. Set power and shoot, or drag back from white and release. Tap Play view for a larger view of all six pockets and the felt. Full table shows the entire cabinet. Close shot brings the cue and target into view. Tap Walk around and drag to orbit; pinch and pan while walking or tap a pocket to zoom. Choose Angles for all four corners, both rails, both ends, overhead, or cue-level perspectives. Tap Aim at ball when you are ready. Rotate and change elevation without moving any balls. Tight or crowded shots automatically focus on the cue and target, then return to the full table for ball motion. Manual close views also pull back on release so you can follow every moving ball. Manual zoom is for inspecting the shot. Pinch to zoom and move the table with two fingers, or tap Zoom for 1×, 1.5× and 2× views. Tap Spin to choose where your cue hits the white ball: top follows, bottom draws back, left or right changes the cushion rebound. Spin resets after each shot. Open Cue rack to select a cue, chalk color or apply hand powder. Cue styles and hand powder do not change the ball physics. Chalk the cue when the chalk level is low to restore full control of off-center shots. White dots estimate the cue ball path; gold dots estimate the struck ball’s route. The circle on a rail marks the predicted cushion contact. Diamond distances are counted from the far end on the long rails, or from the left on the short rails. The angle is measured from a line square to the cushion; spin and speed can change the rebound. A glowing gold pocket is a possible pot, not a guarantee.</p><p>The break leaves the table open. An eight on the break is spotted again unless you scratch. Your first legal pot after the break sets solids or stripes. Keep shooting when you sink your own.</p><p>Hit your group first, then pocket a ball or reach a rail. A foul gives ball in hand. Clear your group before sinking the eight. Call the pocket only for the final black eight. An early eight, wrong called pocket, or scratch while pocketing it loses. Banks and trick shots are legal.</p>');
+$('rules').onclick=()=>info('House rules','<p>Tap to aim. Fine tune with arrows. Set power and shoot, or drag back from white and release. Tap Play view for a larger view of all six pockets and the felt. Full table shows the entire cabinet. Close shot brings the cue and target into view. Tap Walk around and drag to orbit; pinch and pan while walking or tap a pocket to zoom. Choose Angles for all four corners, both rails, both ends, overhead, or cue-level perspectives. Tap Aim at ball when you are ready. Rotate and change elevation without moving any balls. The camera automatically frames the cue ball, target and first cushion contact after aiming, after every turn and on rack-up. It returns to the full table for ball motion, without altering the shot. Manual close views also pull back on release so you can follow every moving ball. Manual zoom is for inspecting the shot. Pinch to zoom and move the table with two fingers, or tap Zoom for 1×, 1.5× and 2× views. Tap Spin to choose where your cue hits the white ball: top follows, bottom draws back, left or right changes the cushion rebound. Spin resets after each shot. Open Cue rack to select a cue, chalk color or apply hand powder. Cue styles and hand powder do not change the ball physics. Chalk the cue when the chalk level is low to restore full control of off-center shots. White dots estimate the cue ball path; gold dots estimate the struck ball’s route. The circle on a rail marks the predicted cushion contact. Diamond distances are counted from the far end on the long rails, or from the left on the short rails. The angle is measured from a line square to the cushion; spin and speed can change the rebound. A glowing gold pocket is a possible pot, not a guarantee.</p><p>The break leaves the table open. An eight on the break is spotted again unless you scratch. Your first legal pot after the break sets solids or stripes. Keep shooting when you sink your own.</p><p>Hit your group first, then pocket a ball or reach a rail. A foul gives ball in hand. Clear your group before sinking the eight. Call the pocket only for the final black eight. An early eight, wrong called pocket, or scratch while pocketing it loses. Banks and trick shots are legal.</p>');
 $('exit').hidden=!run;$('exit').onclick=()=>live?info('Leave the rack?','<p>You lose your game cash stake.</p>',true):run.close();
 const levels=run?run.levels:[0,1,2];
 levels.forEach((n,i)=>$('level').add(new Option(run?'$'+n.toLocaleString()+' stake':['Low stakes','Mid stakes','High stakes'][i],i)));
@@ -682,6 +688,6 @@ $('start').onclick=()=>{
   if(!run.start(stake)){$('status').textContent='Could not start. Check cash and save availability.';return}
  }else{tier=selected;stake=0;}
  try{audio??=new AudioContext();audio.resume()}catch{}
- rack();walking=false;walkFocus=null;orbitDrag=null;autoZoomActive=false;manualView=false;rackLift=performance.now()+700;viewZoom=1;viewX=viewY=0;live=true;cameraPreset('play');zoomLabel();cameraLabel();$('stakes').textContent=stake?'Pot $'+stake*2:'Practice';say('I’ve got a good feeling about your chances.');update()
+ rack();walking=false;walkFocus=null;orbitDrag=null;autoZoomActive=false;manualView=false;rackLift=performance.now()+700;viewZoom=1;viewX=viewY=0;live=true;cameraPreset('play');zoomLabel();cameraLabel();$('stakes').textContent=stake?'Pot $'+stake*2:'Practice';say('I’ve got a good feeling about your chances.');update();focusTightShot(true)
 };
 rack();resize();if(location.pathname.endsWith("/pool-practice-direct.html"))cameraPreset("play");cameraLabel();requestAnimationFrame(loop);

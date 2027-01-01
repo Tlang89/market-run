@@ -34,5 +34,5 @@ function openPoolRoom(club=false){
   }
  };
  d.oncancel=e=>{e.preventDefault();frame.contentDocument?.getElementById('exit')?.click()};
- frame.src='pool.html?run&v=release-18-venetian-carving';d.append(frame);document.body.append(d);d.showModal();return true
+ frame.src='pool.html?run&v=release-18-venetian-autozoom';d.append(frame);document.body.append(d);d.showModal();return true
 }
