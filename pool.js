@@ -6,7 +6,7 @@ const W=360,H=720,R=8.1,D=2*R,holes=[[0,0],[W,0],[0,H/2],[W,H/2],[0,H],[W,H]];
 const pocketRadius=y=>y===H/2?18.2:16.5; // visual/capture approximations of 5 and 4.5 inch mouths
 const colors=['#fff9e6','#f9b91c','#1665bc','#cf3023','#6b3996','#f17319','#168956','#8a2028','#121114'];
 let balls,white,turn,groups,shot,angle,pull=0,round=0,live=false,stake=0,tier=0,botTurns=0,placing=false,drag=null,ended=false;
-let sound=true,audio,lastSound=0,spinX=0,spinY=0;
+let sound=true,audio,lastSound=0,spinX=0,spinY=0,calledPocket=-1;
 const spinLabels={'-1,1':'Top left','0,1':'Top','1,1':'Top right','-1,0':'Left','0,0':'Center','1,0':'Right','-1,-1':'Bottom left','0,-1':'Bottom','1,-1':'Bottom right'};
 const dist=Math.hypot,clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const group=n=>n===8?8:n<8?1:2;
@@ -27,13 +27,16 @@ function rack(){
  add(0,W/2,H*3/4);white=balls[0];
  const order=[1,10,3,4,8,13,12,7,15,2,6,11,5,14,9];
  for(let row=0;row<5;row++)for(let j=0;j<=row;j++)add(order.shift(),W/2+(j-row/2)*(D+.14),H/4-row*(D+.14)*Math.sqrt(3)/2);
- turn=0;groups=[0,0];round=botTurns=0;shot=null;angle=-Math.PI/2;placing=false;ended=false;spinX=spinY=0;
+ turn=0;groups=[0,0];round=botTurns=0;shot=null;angle=-Math.PI/2;placing=false;ended=false;spinX=spinY=0;calledPocket=-1;
 }
 function launch(a,p){
  if(!live||shot||placing||!Number.isFinite(a)||!Number.isFinite(p))return;
  p=clamp(p,0,1180);if(p<1)return;
+ if(!turn&&target(0)===8&&calledPocket<0){$('status').textContent='Call a pocket for the eight ball first.';return;}
+ if(turn&&target(turn)===8){const path=traceGuide(white.x,white.y,Math.cos(a)*p,Math.sin(a)*p,[white],0,2),e=path.end;if(e?.hit?.n===8){const b=e.hit,dx=b.x-e.x,dy=b.y-e.y,d=dist(dx,dy)||1,imp=.975*(e.vx*dx/d+e.vy*dy/d);const result=traceGuide(b.x,b.y,dx/d*imp,dy/d*imp,[white,b],0,2);calledPocket=result.end?.pocket?holes.findIndex(h=>h[0]===result.end.pocket[0]&&h[1]===result.end.pocket[1]):-1;}else calledPocket=-1;}
+
  const magnitude=Math.max(1,Math.hypot(spinX,spinY));
- shot={first:0,rail:false,sunk:[],target:target(turn),break:round++===0,side:turn?0:spinX/magnitude,draw:turn?0:spinY/magnitude,aimX:Math.cos(a),aimY:Math.sin(a)};
+ shot={first:0,rail:false,sunk:[],called:calledPocket,eightPocket:-1,target:target(turn),break:round++===0,side:turn?0:spinX/magnitude,draw:turn?0:spinY/magnitude,aimX:Math.cos(a),aimY:Math.sin(a)};
  white.vx=Math.cos(a)*p;white.vy=Math.sin(a)*p;pull=0;fx(370,.18,.06);update();
 }
 function step(dt){
@@ -44,7 +47,9 @@ function step(dt){
  for(const b of balls){
   if(b.out)continue;
   b.x+=b.vx*dt;b.y+=b.vy*dt;
-  if(holes.some(([x,y])=>dist(b.x-x,b.y-y)<pocketRadius(y))){
+  const pocketIndex=holes.findIndex(([x,y])=>dist(b.x-x,b.y-y)<pocketRadius(y));
+  if(pocketIndex>=0){
+   if(b.n===8)shot.eightPocket=pocketIndex;
    b.out=true;b.vx=b.vy=0;shot.sunk.push(b.n);fx(115,.22,.19);continue
   }
   for(const [key,v,max] of [['x','vx',W],['y','vy',H]]){
@@ -92,11 +97,11 @@ function spot(b,x,y){
  Object.assign(b,{x,y,out:false,vx:0,vy:0})
 }
 function resolveShot(){
- const s=shot;shot=null;spinX=spinY=0;
+ const s=shot;shot=null;spinX=spinY=0;calledPocket=-1;
  const scratch=s.sunk.includes(0),eight=s.sunk.includes(8);
  const foul=scratch?'Scratch':!s.first?'No contact':!legal(s.first,s.target)?'Wrong ball first':!s.rail&&!s.sunk.length?'No rail':'';
  if(eight&&s.break&&!scratch)spot(balls.find(b=>b.n===8),W/2,H/4);
- else if(eight){finish(s.target===8&&!foul?turn:1-turn,scratch?'Scratch on the eight':s.target!==8?'Early eight':foul||'Eight down');return}
+ else if(eight){const correct=s.called>=0&&s.called===s.eightPocket;finish(s.target===8&&!foul&&correct?turn:1-turn,scratch?'Scratch on the eight':s.target!==8?'Early eight':foul||(!correct?'Wrong called pocket':'Eight down'));return}
  let made=s.sunk.filter(n=>n&&n!==8);
  if(!foul&&!groups[turn]&&made.length&&!s.break){groups[turn]=group(made[0]);groups[1-turn]=3-groups[turn]}
  const keep=!foul&&made.some(n=>s.break||group(n)===groups[turn]);
@@ -139,9 +144,9 @@ function bot(){
  angle=plan.a+(Math.random()<.5?-1:1)*error*(.45+Math.random());
  pull=50;setTimeout(()=>{if(live&&turn&&!shot)launch(angle,plan.p)},490)
 }
-const C=ctx,pi=Math.PI;
+let C=ctx;const pi=Math.PI;
 let scale,ox,oy,viewZoom=1,viewX=0,viewY=0;
-let camera={name:'classic',yaw:0,elevation:45};
+let camera={name:'near',yaw:4,elevation:63};
 const cameraNames={classic:'Classic',top:'Overhead',near:'Near end',far:'Far end',left:'Left rail',right:'Right rail',corner:'Corner',cue:'Cue close-up',custom:'Custom'};
 const radians=d=>d*Math.PI/180;
 function cameraBasis(){const yaw=radians(camera.yaw),elev=radians(camera.elevation);return {c:Math.cos(yaw),s:Math.sin(yaw),h:Math.sin(elev),z:Math.cos(elev)}}
@@ -161,7 +166,7 @@ function changeCamera(name,yaw,elevation,close=false){
  else{centerZoom(viewZoom);}
 }
 function cameraPreset(name){
- const presets={classic:[0,45],top:[0,90],near:[0,32],far:[180,32],left:[-90,32],right:[90,32],corner:[45,45]};
+ const presets={classic:[0,45],top:[0,90],near:[4,63],far:[180,32],left:[-90,32],right:[90,32],corner:[28,48]};
  if(name==='cue'){const yaw=Math.atan2(-Math.cos(angle),-Math.sin(angle))*180/Math.PI;changeCamera(name,yaw,31,true);}
  else if(presets[name])changeCamera(name,...presets[name]);
 }
@@ -209,7 +214,7 @@ function resize(){
  let w=canvas.clientWidth,h=canvas.clientHeight,d=Math.min(2,devicePixelRatio);
  canvas.width=w*d;canvas.height=h*d;C.setTransform(d,0,0,d,0,0);
  if(camera.name==='classic'){scale=Math.max(.001,Math.min(w/442,h/814));ox=w/2;oy=(h-H*scale)/2}
- else{const q=cameraBasis(),cw=Math.abs(q.c)*(W+64)+Math.abs(q.s)*(H+64),ch=(Math.abs(q.s)*(W+64)+Math.abs(q.c)*(H+64))*q.h+208*q.z;scale=Math.max(.001,Math.min(w/(cw+30),h/(ch+30)));ox=w/2;oy=h/2-98*q.z*scale}
+ else{const q=cameraBasis(),cw=Math.abs(q.c)*(W+72)+Math.abs(q.s)*(H+72),ch=(Math.abs(q.s)*(W+72)+Math.abs(q.c)*(H+72))*q.h+221*q.z;scale=Math.max(.001,Math.min(w/(cw+12),h/(ch+12)));ox=w/2;oy=h/2-97*q.z*scale}
  limitView();
 }
 new ResizeObserver(resize).observe(canvas);
@@ -285,68 +290,142 @@ function drawTrajectory(path,color,guideWidth){
  for(const seg of path.segments){if(seg.d>.01)poly([[seg.x,seg.y,R],[seg.X,seg.Y,R]],color,guideWidth)}
  C.setLineDash([]);
 }
-function drawCabinet(ebony,brass){
+// Independent furniture layer. Real material detail is cached; the same world
+// coordinates drive the balls, guides, cushions, and the six pocket mouths.
+function materialTexture(kind){
+ const c=document.createElement('canvas');c.width=320;c.height=320;const t=c.getContext('2d');
+ let seed=kind==='felt'?5723:16271;
+ const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
+ const g=t.createLinearGradient(0,0,0,320);
+ if(kind==='felt'){g.addColorStop(0,'#0d3b25');g.addColorStop(.5,'#164d32');g.addColorStop(1,'#0c3423')}
+ else{g.addColorStop(0,'#211815');g.addColorStop(.28,'#34261b');g.addColorStop(.65,'#16100d');g.addColorStop(1,'#251a15')}
+ t.fillStyle=g;t.fillRect(0,0,320,320);
+ // Real walnut and cloth samples come from the approved furniture reference.
+ // Only material pixels are sampled, never the fixed balls or cue.
+ if(materialPhoto?.complete&&materialPhoto.naturalWidth){
+  const source=kind==='wood'?[520,501,150,30]:[765,312,66,16];
+  t.globalAlpha=kind==='wood'?.78:.48;
+  t.drawImage(materialPhoto,...source,0,0,320,320);t.globalAlpha=1;
+  if(kind==='felt'){t.fillStyle='#072c1f55';t.fillRect(0,0,320,320)}
+ }
+
+ if(kind==='felt'){
+  for(let i=0;i<13000;i++){const x=rand()*320,y=rand()*320;t.fillStyle=rand()<.5?'rgba(0,0,0,.11)':'rgba(150,200,146,.065)';t.fillRect(x,y,1+rand()*2,.8)}
+ }else{
+  for(let i=0;i<265;i++){const y=rand()*320,a=rand()*2.5;t.strokeStyle=rand()>.58?'rgba(175,116,66,.18)':'rgba(0,0,0,.32)';t.lineWidth=.3+rand()*1.3;t.beginPath();t.moveTo(0,y);for(let x=8;x<=320;x+=8)t.lineTo(x,y+Math.sin(x/21+i)*a+Math.sin(x/67+i)*4);t.stroke()}
+ }
+ return c;
+}
+let textures=null,materialPhoto=null;
+if(typeof Image!=='undefined'){
+ materialPhoto=new Image();
+ materialPhoto.onload=()=>{textures=null;tableLayerKey=''};
+ materialPhoto.src='pool-material-reference.webp';
+}
+function surface(p,color,texture){
+ poly(p,color);
+ if(!texture||camera.name==='classic')return;
+ const [a,b,,d]=p.map(x=>pt(...x));
+ C.save();C.beginPath();p.forEach((x,i)=>C[i?'lineTo':'moveTo'](...pt(...x)));C.closePath();C.clip();
+ C.transform((b[0]-a[0])/320,(b[1]-a[1])/320,(d[0]-a[0])/320,(d[1]-a[1])/320,a[0],a[1]);
+ C.drawImage(texture,0,0);C.restore();
+}
+function frameRect(x,y,w,h,z,c){poly([[x,y,z],[x+w,y,z],[x+w,y+h,z],[x,y+h,z]],c)}
+function drawCabinet(ebony,brass,wood){
  if(camera.name==='classic')return;
  const q=cameraBasis();if(q.z<.02)return;
  function box(cx,cy,topW,bottomW,zt,zb,accent=false){
   const ring=(w,z)=>[[-w,-w],[w,-w],[w,w],[-w,w]].map(([x,y])=>[cx+x,cy+y,z]);
   const a=ring(topW,zt),b=ring(bottomW,zb);
-  const sides=a.map((v,i)=>{const j=(i+1)%4;return {v,u:a[j],w:b[j],r:b[i],depth:(pt(...v)[1]+pt(...a[j])[1])/2}}).sort((x,y)=>x.depth-y.depth);
-  for(const face of sides){
-   const {v,u,w,r}=face;poly([v,u,w,r],accent?brass:ebony);
+  const faces=a.map((v,i)=>{const j=(i+1)%4;return {v,u:a[j],w:b[j],r:b[i],depth:(pt(...v)[1]+pt(...a[j])[1])/2}}).sort((x,y)=>x.depth-y.depth);
+  for(const {v,u,w,r} of faces){
+   surface([v,u,w,r],accent?brass:ebony,accent?null:wood);
    if(!accent){
-    // Slender Art Deco brass flutes on each visible leg face.
-    for(const t of [.24,.5,.76]){
-     const lerp=(x,y,n)=>x.map((v,i)=>v+(y[i]-v)*n);
+    const lerp=(x,y,n)=>x.map((v,i)=>v+(y[i]-v)*n);
+    for(const t of [.14,.36,.64,.86]){
      const hi=lerp(v,u,t),lo=lerp(r,w,t);
-     poly([lerp(hi,lo,.09),lerp(hi,lo,.88)],'#b28b43',1.2);
+     poly([lerp(hi,lo,.08),lerp(hi,lo,.93)],'#2b1709',4);
+     poly([lerp(hi,lo,.08),lerp(hi,lo,.93)],brass,2.2);
     }
    }
   }
-  poly(a,accent?brass:ebony);
  }
- const legs=[[0,0],[W,0],[0,H],[W,H]].map(([x,y])=>({x:x?W-16:16,y:y?H-16:16})).sort((a,b)=>pt(a.x,a.y)[1]-pt(b.x,b.y)[1]);
- for(const {x,y} of legs){box(x,y,23,17,-42,-185);box(x,y,17,17,-185,-198,true)}
- const rim=[[-32,-32],[W+32,-32],[W+32,H+32],[-32,H+32]];
+ const legs=[[0,0],[W,0],[0,H],[W,H]].map(([x,y])=>({x:x?W-19:19,y:y?H-19:19})).sort((a,b)=>pt(a.x,a.y)[1]-pt(b.x,b.y)[1]);
+ for(const {x,y} of legs){box(x,y,27,20,-46,-178);box(x,y,22,22,-178,-187);box(x,y,20,20,-187,-195,true);box(x,y,23,23,-195,-201);}
+ const rim=[[-35,-35],[W+35,-35],[W+35,H+35],[-35,H+35]];
  const sides=rim.map((a,i)=>{const b=rim[(i+1)%4];return {a,b,depth:(pt(...a)[1]+pt(...b)[1])/2}}).sort((a,b)=>a.depth-b.depth);
  for(const {a,b} of sides){
-  poly([[...a,-47],[...b,-47],[...b,0],[...a,0]],ebony);
-  poly([[...a,-45],[...b,-45]],'#684c25',2.3);
-  poly([[...a,-10],[...b,-10]],'#d7b66a',1.7);
-  poly([[...a,-37],[...b,-37]],'#96713b',1.1);
-  // Thin horizontal grain and metal inlay rather than flat orange rails.
-  for(const z of [-17,-22,-29,-33])poly([[...a,z],[...b,z]],'#574b3835',.5);
+  surface([[...a,0],[...b,0],[...b,-52],[...a,-52]],ebony,wood);
+  for(const [z,width,c] of [[-2,3,'#0a0807'],[-5,2,brass],[-11,1,'#b39153'],[-43,3,'#090807'],[-47,2,brass],[-51,2,'#4b3623']])poly([[...a,z],[...b,z]],c,width);
  }
- // Recessed decorative ball-return opening at the foot end.
- const y=H+32,x=W/2;
- poly([[x-68,y,-18],[x+68,y,-18],[x+68,y,-33],[x-68,y,-33]],'#050505');
- poly([[x-69,y,-18],[x+69,y,-18]],'#b69654',1.1);
- poly([[x-69,y,-33],[x+69,y,-33]],'#86602b',.8);
+ const y=H+35,x=W/2;
+ poly([[x-67,y,-20],[x+67,y,-20],[x+67,y,-38],[x-67,y,-38]],'#040302');
+ poly([[x-70,y,-18],[x+70,y,-18]],brass,2);
+ poly([[x-70,y,-38],[x+70,y,-38]],brass,1);
+}
+function pocket(x,y,brass){
+ const q=cameraBasis(),r=pocketRadius(y),circle=(radius,z,color)=>{
+  const p=[];for(let i=0;i<36;i++){const a=i*pi/18;p.push([x+Math.cos(a)*radius,y+Math.sin(a)*radius,z])}poly(p,color);
+ };
+ circle(r+5,10,'#090705');circle(r+3,10,brass);
+ circle(r+1,9,'#21150e');circle(r-.8,7,'#030303');circle(r-3,3,'#0c0807');
+ // Recessed lip and black leather pocket liner, not a flat painted dot.
+ const arc=[];for(let i=0;i<=18;i++){const a=pi*i/18;arc.push([x+Math.cos(a)*(r-1),y+Math.sin(a)*(r-1),8])}poly(arc,'#6c5038',1.4);
+}
+function drawFurniture(){
+ if(!textures)textures={wood:materialTexture('wood'),felt:materialTexture('felt')};
+ const ebony=C.createLinearGradient(0,0,canvas.clientWidth,canvas.clientHeight);
+ ['#080706','#3e2d20','#100c09','#302117','#0a0706'].forEach((c,i)=>ebony.addColorStop(i/4,c));
+ const brass=C.createLinearGradient(0,0,canvas.clientWidth,canvas.clientHeight);
+ ['#39250f','#ad7b33','#e7c883','#5a3917','#cfa665','#795322'].forEach((c,i)=>brass.addColorStop(i/5,c));
+ // Subtle floor shadow grounds the cabinet in the existing pool hall.
+ if(camera.name!=='classic')poly([[-38,-38,-203],[W+38,-38,-203],[W+38,H+38,-203],[-38,H+38,-203]],'#0005');
+ drawCabinet(ebony,brass,textures.wood);
+ frameRect(-35,-35,W+70,H+70,0,'#0b0807');
+ surface([[-35,-35,8],[W+35,-35,8],[W+35,H+35,8],[-35,H+35,8]],ebony,textures.wood);
+ // Actual deep bottle-green cloth: textured surface and warm overhead light.
+ surface([[0,0,0],[W,0,0],[W,H,0],[0,H,0]],'#103e28',textures.felt);
+ const [fx,fy]=pt(W/2,H*.47),light=C.createRadialGradient(fx,fy,0,fx,fy,Math.max(1,scale*420));
+ light.addColorStop(0,'rgba(180,210,136,.13)');light.addColorStop(.58,'rgba(98,155,99,.04)');light.addColorStop(1,'rgba(0,8,3,.38)');
+ frameRect(0,0,W,H,0,light);
+ // Separate raised rubber cushion blocks; openings align with the solver.
+ const rail=(a,b,side)=>{
+  const u=side==='left'?[-1,0]:side==='right'?[1,0]:side==='top'?[0,-1]:[0,1];
+  const n=(p,d,z)=>[p[0]+u[0]*d,p[1]+u[1]*d,z];
+  const bands=[[0,1,0,6,'#071e13'],[1,11,6,12,'#18452b'],[11,14,12,10,'#0b2417'],[14,17,10,10,brass],[17,31,10,10,null],[31,34,10,7,brass],[34,35,7,0,'#100b07']];
+  for(const [d,e,z,v,c] of bands){const p=[n(a,d,z),n(b,d,z),n(b,e,v),n(a,e,v)];surface(p,c||ebony,c?null:textures.wood)}
+  for(const p of [a,b])poly([n(p,0,0),n(p,1,6),n(p,11,12),n(p,14,10),n(p,14,0)],'#112b1d');
+ };
+ for(const x of [0,W]){const side=x?'right':'left';rail([x,20],[x,H/2-20],side);rail([x,H/2+20],[x,H-20],side);}
+ for(const y of [0,H])rail([20,y],[W-20,y],y?'bottom':'top');
+ for(let i=1;i<8;i++)if(i!==4)for(const x of [-23,W+23]){const y=i*90;poly([[x,y-3,11],[x+3,y,11],[x,y+3,11],[x-3,y,11]],'#ecd18e')}
+ for(let i=1;i<4;i++)for(const y of [-23,H+23]){const x=90*i;poly([[x,y-3,11],[x+3,y,11],[x,y+3,11],[x-3,y,11]],'#ecd18e')}
+ for(const [x,y] of holes)pocket(x,y,brass);
+}
+let tableLayer=null,tableLayerKey='';
+function paintFurniture(){
+ const width=canvas.clientWidth,height=canvas.clientHeight;
+ if(!width||!height)return;
+ const ratio=Math.min(4,Math.max(2,devicePixelRatio,viewZoom)),key=[width,height,ratio,camera.name,camera.yaw,camera.elevation,scale,ox,oy].join(':');
+ if(key!==tableLayerKey){
+  tableLayer??=document.createElement('canvas');
+  tableLayer.width=Math.ceil(width*ratio);tableLayer.height=Math.ceil(height*ratio);
+  const original=C;C=tableLayer.getContext('2d');C.setTransform(ratio,0,0,ratio,0,0);
+  try{drawFurniture()}finally{C=original}
+  tableLayerKey=key;
+ }
+ C.drawImage(tableLayer,0,0,width,height);
 }
 function draw(){
  C.clearRect(0,0,canvas.clientWidth,canvas.clientHeight);
  C.save();C.translate(viewX,viewY);C.scale(viewZoom,viewZoom);
- const ebony=C.createLinearGradient(0,0,canvas.clientWidth,0);
- ['#090a0a','#262523','#0b0d0c','#2e2b26','#080909','#1e1d1b','#050606'].forEach((c,i)=>ebony.addColorStop(i/6,c));
- const brass=C.createLinearGradient(0,0,canvas.clientWidth,canvas.clientHeight);
- ['#8d622c','#d7bb79','#7c5423','#f0cf83','#8a632c'].forEach((c,i)=>brass.addColorStop(i/4,c));
- const fy=camera.name==='classic'?oy+scale*300:oy;const felt=C.createRadialGradient(ox,fy,10,ox,fy,470*scale);
- felt.addColorStop(0,'#19773b');felt.addColorStop(.55,'#106231');felt.addColorStop(1,'#073c1f');
- drawCabinet(ebony,brass);
- for(const [k,c] of [[32,'#080909'],[30,brass],[27,ebony],[12,'#0d1e13'],[9,'#11592d'],[1,'#377c45'],[0,felt]])
- poly([[-k,-k],[W+k,-k],[W+k,H+k],[-k,H+k]],c);
- // Engraved lines in the black wood and slim gold running edge.
- for(const k of [16,20,24]){
-  const c=k===16?'#95714055':'#a29a7e22';
-  poly([[-k,-k],[W+k,-k],[W+k,H+k],[-k,H+k],[-k,-k]],c,k===16?.75:.45);
+ paintFurniture();
+ if(camera.name!=='classic'&&cameraBasis().c>0&&cameraBasis().z>.05){
+  const out=balls.filter(b=>b.out&&b.n).slice(-8);
+  for(let i=0;i<out.length;i++){const [x,y]=pt(W/2-54+i*15,H+35,-28),r=6*scale;
+   const g=C.createRadialGradient(x-r*.3,y-r*.3,0,x,y,r);g.addColorStop(0,'#fdf4c4');g.addColorStop(.37,out[i].n>8?'#ded0a7':colors[out[i].n]);g.addColorStop(1,'#150f09');dot(x,y,r,g)}
  }
- for(let i=1;i<8;i++)if(i!==4)for(const x of [-19,W+19])dot(...pt(x,i*90),2*scale,'#e7c77b');
- for(let i=1;i<4;i++)for(const y of [-19,H+19])dot(...pt(90*i,y),2*scale,'#e7c77b');
- for(const [x,y] of holes){
-  const q=cameraBasis(),r=pocketRadius(y)*scale*(camera.name==='classic'?.82+.18*y/H:1),[px,py]=pt(x,y);
-  if(camera.name==='classic'){dot(px,py,r+2*scale,'#a4813d');dot(px,py,r,'#080705')}
-  else{for(const [rr,color] of [[r+2*scale,'#a4813d'],[r,'#080705']]){C.beginPath();C.ellipse(px,py,rr,Math.max(.1,rr*q.h),0,0,2*pi);C.fillStyle=color;C.fill()}}
- }
+ if(!turn&&target(0)===8&&calledPocket>=0)markGuidePocket(holes[calledPocket],'#48e9bb');
  poly([[0,H*3/4],[W,H*3/4]],'#ffffff24',1);dot(...pt(W/2,H/4),2*scale,'#ffffff55');
  if(!shot&&!ended&&!placing){
   const point=d=>[white.x+d*Math.cos(angle),white.y+d*Math.sin(angle),R];
@@ -388,10 +467,11 @@ function update(){
  $('you').textContent='You · '+label(0);$('him').textContent='House · '+label(1);
  $('play').hidden=!live;$('entry').hidden=live;
  for(const e of document.querySelectorAll('#play button,input'))e.disabled=!!(turn||shot||placing);$('zoom-pool').disabled=!live;zoomLabel();
+ $('call-pocket').hidden=!(live&&!turn&&target(0)===8&&!shot);$('call-pocket').value=String(calledPocket);
  $('spin-open').textContent='Spin: '+spinLabels[spinX+','+spinY];
  document.querySelectorAll('[data-spin]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.spin===spinX+','+spinY)));
  $('shoot').textContent=(round?'Shoot':'Break')+' · '+$('power').value+'%';
- $('status').textContent=shot?'Balls moving…':turn?'The Comedian is lining up.':placing?'Ball in hand · tap an empty spot for the cue ball.':!round?'Your break · pull back from white or tap Break.':'Your shot · White dots: cue · Gold dots: possible object-ball path.';
+ $('status').textContent=live&&!turn&&!shot&&target(0)===8&&calledPocket<0?'Tap a pocket or choose one for the black eight.':shot?'Balls moving…':turn?'The Comedian is lining up.':placing?'Ball in hand · tap an empty spot for the cue ball.':!round?'Your break · pull back from white or tap Break.':'Your shot · White dots: cue · Gold dots: possible object-ball path.';
 }
 function finish(winner,reason){
  live=false;ended=true;update();
@@ -413,6 +493,10 @@ canvas.onpointerdown=e=>{
  pointers.set(e.pointerId,pointerPos(e));canvas.setPointerCapture?.(e.pointerId);
  if(pointers.size>=2){beginPinch();return}
  if(turn||shot||drag||pinchConsumed)return;
+ if(!placing&&target(0)===8){
+  const p=pointerPos(e),i=holes.findIndex(([x,y])=>{const [a,b]=pt(x,y,8);return dist(p.x-(a*viewZoom+viewX),p.y-(b*viewZoom+viewY))<Math.max(14,23*scale*viewZoom)});
+  if(i>=0){calledPocket=i;update();return}
+ }
  const [x,y]=world(e,placing?0:R);
  drag={id:e.pointerId,back:!placing&&dist(x-white.x,y-white.y)<Math.max(R*2.5,18),place:placing,angleBefore:angle};
  if(!drag.place)aim(e);
@@ -437,6 +521,7 @@ document.querySelectorAll('[data-camera]').forEach(b=>b.onclick=()=>{cameraPrese
 $('camera-yaw').oninput=()=>changeCamera('custom',Number($('camera-yaw').value),Number($('camera-tilt').value));
 $('camera-tilt').oninput=()=>changeCamera('custom',Number($('camera-yaw').value),Number($('camera-tilt').value));
 $('left').onclick=()=>angle-=viewZoom>1.4?.0025:.008;$('right').onclick=()=>angle+=viewZoom>1.4?.0025:.008;
+$('call-pocket').onchange=()=>{calledPocket=Number($('call-pocket').value);update()};
 $('power').oninput=update;$('shoot').onclick=()=>launch(angle,130+Number($('power').value)*10);
 $('spin-open').onclick=()=>{if(live&&!turn&&!shot&&!placing)$('spin-picker').showModal()};
 $('spin-close').onclick=()=>$('spin-picker').close();
@@ -451,7 +536,7 @@ function info(title,content,leave){
  $('ok').textContent=leave?'Forfeit':'Got it';$('cancel').hidden=!leave;
  $('ok').onclick=()=>{d.close();if(leave)run.close()};$('cancel').onclick=()=>d.close();d.showModal()
 }
-$('rules').onclick=()=>info('House rules','<p>Tap to aim. Fine tune with arrows. Set power and shoot, or drag back from white and release. Choose View for overhead, side, end, or cue close-up. Rotate and change elevation without moving any balls. Pinch to zoom and move the table with two fingers, or tap Zoom for 1×, 1.5× and 2× views. Tap Spin to choose where your cue hits the white ball: top follows, bottom draws back, left or right changes the cushion rebound. Spin resets after each shot. White dots estimate the cue ball path; gold dots estimate the struck ball’s route, including banks. A glowing gold pocket is a possible pot, not a guarantee.</p><p>The break leaves the table open. An eight on the break is spotted again unless you scratch. Your first legal pot after the break sets solids or stripes. Keep shooting when you sink your own.</p><p>Hit your group first, then pocket a ball or reach a rail. A foul gives ball in hand. Clear your group before sinking the eight. An early eight or a scratch while pocketing it loses.</p>');
+$('rules').onclick=()=>info('House rules','<p>Tap to aim. Fine tune with arrows. Set power and shoot, or drag back from white and release. Choose View for overhead, side, end, or cue close-up. Rotate and change elevation without moving any balls. Pinch to zoom and move the table with two fingers, or tap Zoom for 1×, 1.5× and 2× views. Tap Spin to choose where your cue hits the white ball: top follows, bottom draws back, left or right changes the cushion rebound. Spin resets after each shot. White dots estimate the cue ball path; gold dots estimate the struck ball’s route, including banks. A glowing gold pocket is a possible pot, not a guarantee.</p><p>The break leaves the table open. An eight on the break is spotted again unless you scratch. Your first legal pot after the break sets solids or stripes. Keep shooting when you sink your own.</p><p>Hit your group first, then pocket a ball or reach a rail. A foul gives ball in hand. Clear your group before sinking the eight. Call the pocket only for the final black eight. An early eight, wrong called pocket, or scratch while pocketing it loses. Banks and trick shots are legal.</p>');
 $('exit').hidden=!run;$('exit').onclick=()=>live?info('Leave the rack?','<p>You lose your game cash stake.</p>',true):run.close();
 const levels=run?run.levels:[0,1,2];
 levels.forEach((n,i)=>$('level').add(new Option(run?'$'+n+' stake':['Low stakes','Mid stakes','High stakes'][i],i)));

@@ -12,7 +12,7 @@ try{
  w.eval('rack();live=true;launch(NaN,450)');assert.equal(w.eval('shot'),null);w.eval('launch(-Math.PI/2,990)');steps();
  let shots=0;
  // Execute shots with same engine as user and AI, including ball-in-hand.
- while(w.eval('live')&&shots++<120){w.eval('if(placing){placing=false;spot(white,180,540)};const plan=bestShot();launch(plan.a,plan.p)');steps()}
+ while(w.eval('live')&&shots++<120){w.eval('if(placing){placing=false;spot(white,180,540)};const plan=bestShot();if(!turn&&target(0)===8)calledPocket=0;launch(plan.a,plan.p)');steps()}
  assert(!errors.length,errors.join(';'));
  console.log('Break + up to 120 alternating real pool-engine shots resolved without NaN or runaway shot. Count:',shots,'finished:',!w.eval('live'));
 }finally{dom.window.close()}

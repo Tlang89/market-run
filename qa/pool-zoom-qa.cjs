@@ -18,6 +18,6 @@ try{
  checkAim(150,250);d.getElementById('zoom-pool').click();assert.equal(w.eval('viewZoom'),1.5);checkAim(180,540);checkAim(220,350);d.getElementById('zoom-pool').click();assert.equal(w.eval('viewZoom'),2);checkAim(220,350);d.getElementById('zoom-pool').click();assert.equal(w.eval('viewZoom'),1);
  const before=w.eval('angle');cv.onpointerdown(event(1,140,200));cv.onpointerdown(event(2,240,200));cv.onpointermove(event(1,100,170));cv.onpointermove(event(2,280,220));assert(w.eval('viewZoom')>1.5);checkAim(190,310);cv.onpointerup(event(2,280,220));cv.onpointerup(event(1,100,170));assert.equal(w.eval('shot'),null);assert.equal(w.eval('angle'),before);
  // World-to-screen-to-world aiming stays correct even after pinch and pan.
- const goal=w.eval('pt(180,180)'),v=w.eval('[viewZoom,viewX,viewY]');const e=event(3,goal[0]*v[0]+v[1],goal[1]*v[0]+v[2]);cv.onpointerdown(e);cv.onpointerup(e);assert(Math.abs(w.eval('angle')+Math.PI/2)<.001);assert.equal(w.eval('shot'),null);
+ const goal=w.eval('pt(180,180,R)'),v=w.eval('[viewZoom,viewX,viewY]');const e=event(3,goal[0]*v[0]+v[1],goal[1]*v[0]+v[2]);cv.onpointerdown(e);cv.onpointerup(e);assert(Math.abs(w.eval('angle')+Math.PI/2)<.001);assert.equal(w.eval('shot'),null);
  assert(!errors.length,errors.join(';'));console.log('PASS fit, 1.5x, 2x, two-finger zoom/pan, precise projected input, no accidental shot, true 2:1 table and ball scale, ray contact.');
 }finally{dom.window.close()}

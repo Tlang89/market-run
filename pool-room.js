@@ -33,5 +33,5 @@ function openPoolRoom(club=false){
   }
  };
  d.oncancel=e=>{e.preventDefault();frame.contentDocument?.getElementById('exit')?.click()};
- frame.src='pool.html?run&v=release-17-pool-guide';d.append(frame);document.body.append(d);d.showModal();return true
+ frame.src='pool.html?run&v=release-17-pool-real';d.append(frame);document.body.append(d);d.showModal();return true
 }
