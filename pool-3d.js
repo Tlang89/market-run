@@ -138,47 +138,18 @@ async function init(canvas){
 }
 const sphereCache=[];
 (function(){const m=12,n=20;const v=(j,k)=>{const a=Math.PI*j/m,b=2*Math.PI*k/n;return [Math.sin(a)*Math.cos(b),Math.sin(a)*Math.sin(b),Math.cos(a)]};for(let j=0;j<m;j++)for(let k=0;k<n;k++){const p=v(j,k),q=v(j+1,k),r=v(j+1,k+1),t=v(j,k+1);sphereCache.push([p,q,r],[p,r,t]);}})();
-const detailSphere=[];
-(function(){const m=8,n=12;const v=(j,k)=>{const a=Math.PI*j/m,b=2*Math.PI*k/n;return [Math.sin(a)*Math.cos(b),Math.sin(a)*Math.sin(b),Math.cos(a)]};for(let j=0;j<m;j++)for(let k=0;k<n;k++){const p=v(j,k),q=v(j+1,k),r=v(j+1,k+1),t=v(j,k+1);detailSphere.push([p,q,r],[p,r,t]);}})();
 function meshForScene(scene){
  const data=[];
  function vert(p,n,mat){data.push([p[0],p[1],p[2],n[0],n[1],n[2],mat]);}
  function qRotate(v,q){if(!q)return v;const [a,b,c,d]=q,[x,y,z]=v;const tx=2*(b*z-c*y),ty=2*(c*x-a*z),tz=2*(a*y-b*x);return [x+d*tx+b*tz-c*ty,y+d*ty+c*tx-a*tz,z+d*tz+a*ty-b*tx]}
  function sphere(b){const base=10+(b.n>8?b.n-8:b.n);for(const tri of sphereCache){const band=tri.reduce((s,n)=>s+n[2],0)/3;const mat=b.n>8&&Math.abs(band)>.57?10:base;for(const n of tri){const nr=qRotate(n,b.roll);vert([b.x+nr[0]*8.1,b.y+nr[1]*8.1,(b.z??8.1)+nr[2]*8.1],nr,mat);}}}
- function ellipsoid(center,radii,dx,dy,mat){const detail=Math.max(...radii)>10?sphereCache:detailSphere;for(const tri of detail){for(const n of tri){const p=[center[0]+dx*n[0]*radii[0]-dy*n[1]*radii[1],center[1]+dy*n[0]*radii[0]+dx*n[1]*radii[1],center[2]+n[2]*radii[2]];const norm=[dx*n[0]/radii[0]-dy*n[1]/radii[1],dy*n[0]/radii[0]+dx*n[1]/radii[1],n[2]/radii[2]],len=Math.hypot(...norm)||1;vert(p,norm.map(x=>x/len),mat);}}}
- function actorHands(q,actor,rear,slope){
-  const dx=Math.cos(q.angle),dy=Math.sin(q.angle),side=-1,skin=33,shirt=36,suit=actor.house?38:35;
-  const at=(d,l,z)=>[q.x-dx*d-dy*l,q.y-dy*d+dx*l,z],height=d=>8.1+Math.max(0,d-8)*slope;
-  // Bridge palm rests alongside the shaft, fingers form a stable open bridge.
-  const bridge=Math.min(63,Math.max(22,rear-12)),palm=at(bridge+7,side*17,Math.max(4.5,height(bridge)-6));
-  ellipsoid(palm,[16,13,4.5],dx,dy,skin);
-  for(let j=0;j<4;j++){const lateral=side*(7+j*6),baseZ=Math.max(4.7,height(bridge)-6);const start=at(bridge-1,lateral,baseZ),joint=at(bridge-11,side*(6+j*7),bridge<rear-7?3.5:14.5),end=at(bridge-23+(j===3?6:0),side*(5+j*8),bridge<rear-7?2.6:14);ellipsoid(start,[4,3.1,2.6],dx,dy,skin);tube(start,joint,3.0,2.65,skin);ellipsoid(joint,[2.9,2.65,2.5],dx,dy,skin);tube(joint,end,2.55,1.9,skin);ellipsoid(end,[3,2.05,1.9],dx,dy,skin);ellipsoid([end[0]+dx,end[1]+dy,end[2]+1.3],[2.1,1.38,.65],dx,dy,41);}
-  // Thumb reaches toward the index without covering the cue path or target.
-  const t0=at(bridge+8,side*8,Math.max(5,height(bridge)-4)),tMid=at(bridge+1,side*4.6,Math.max(6,height(bridge)-1)),t1=at(bridge-7,side*3.6,height(bridge)+.1);ellipsoid(t0,[5,4,3.4],dx,dy,skin);tube(t0,tMid,3.3,2.9,skin);ellipsoid(tMid,[3,2.8,2.5],dx,dy,skin);tube(tMid,t1,2.8,2.4,skin);ellipsoid(t1,[2.9,2.4,2.0],dx,dy,skin);
-  const wrist=at(bridge+25,side*17,Math.max(7,height(bridge)-1));ellipsoid(wrist,[9,7,4.8],dx,dy,skin);tube(palm,wrist,7,6,skin);const cuff=at(bridge+39,side*17,Math.max(13,height(bridge)+8));tube(wrist,cuff,6,8,shirt);
-  // Take the visible forearm to an actual rail, so the sleeve never ends on the felt.
-  // Prefer the bridge-hand side/behind the shot; the rest of the arm stays outside play.
-  const edges=[[-45,cuff[1]],[405,cuff[1]],[cuff[0],-45],[cuff[0],765]];
-  const score=e=>{const x=e[0]-cuff[0],y=e[1]-cuff[1],ahead=x*dx+y*dy,lateral=side*(-dy*x+dx*y);return Math.hypot(x,y)+(ahead>8?ahead*4:0)+(lateral<0?-lateral*3:0)};
-  const edge=edges.reduce((a,b)=>score(a)<score(b)?a:b),length=Math.hypot(edge[0]-cuff[0],edge[1]-cuff[1]);
-  const elbow=[edge[0],edge[1],Math.max(24,cuff[2]+length*.1)],mid=[cuff[0]+(elbow[0]-cuff[0])*.48,cuff[1]+(elbow[1]-cuff[1])*.48,cuff[2]+(elbow[2]-cuff[2])*.42];
-  tube(cuff,mid,8,10,suit);ellipsoid(mid,[10,10,9],dx,dy,suit);tube(mid,elbow,10,12,suit);const out=length>1?[(edge[0]-cuff[0])/length,(edge[1]-cuff[1])/length]:[0,1];const sleeve=[elbow[0]+out[0]*44,elbow[1]+out[1]*44,elbow[2]+10];tube(elbow,sleeve,12,14,suit);
-  // Grip palm follows the moving cue precisely. Fingers curl below the shaft.
-  const gd=q.pull+13+286,gz=height(gd),grip=at(gd,7,gz+3);ellipsoid(grip,[15,8,6],dx,dy,skin);
-  for(let j=0;j<4;j++){const d=gd-10+j*6,top=at(d,5,gz+7),bottom=at(d,-2,gz-5);tube(top,bottom,2.7,2.4,skin);ellipsoid(bottom,[3,2.4,2.3],dx,dy,skin);}
-  const gw=at(gd+19,12,gz+6),gc=at(gd+33,16,gz+10);tube(grip,gw,7,6,skin);tube(gw,gc,6,9,shirt);
-  // Only show the full person when the camera is looking from another side;
-  // in the player's first-person view only the practical hands and cue appear.
-  if(actor.showBody){const body=Math.max(rear+103,gd-q.pull-55),hip=at(body,26,-82),chest=at(body-36,20,15),head=at(body-58,15,77);ellipsoid(hip,[31,35,28],dx,dy,suit);ellipsoid(chest,[42,38,48],dx,dy,suit);ellipsoid(head,[18,19,23],dx,dy,skin);ellipsoid([head[0]+dx*16,head[1]+dy*16,head[2]-3],[5,4.5,5],dx,dy,skin);for(const l of [-1,1])ellipsoid([head[0]-dy*18*l,head[1]+dx*18*l,head[2]-1],[4,3,6],dx,dy,skin);ellipsoid([head[0]-dx*3,head[1]-dy*3,head[2]+11],[18,20,13],dx,dy,37);const neck=at(body-51,16,48);tube(chest,neck,14,12,suit);tube(neck,head,10,10,skin);const shoulder=at(body-39,39,29);const elbow=at(body-20,51,gz+17);tube(shoulder,elbow,11,10,suit);tube(elbow,gc,10,9,suit);const shoulder2=at(body-40,-19,17);tube(shoulder2,sleeve,11,10,suit);for(const l of [11,42]){const upper=at(body,l,-95),knee=at(body+9,l,-153),foot=at(body+4,l,-207);tube(upper,knee,15,12,39);tube(knee,foot,12,7,39);ellipsoid(at(body-8,l,-213),[22,11,6],dx,dy,39);}}
- }
-
  function tube(a,b,r0,r1,mat){
   const dv=b.map((v,i)=>v-a[i]),length=Math.hypot(...dv);if(length<.001)return;
   const d=dv.map(x=>x/length),u0=[-d[1],d[0],0],ul=Math.hypot(...u0)||1,u=u0.map(x=>x/ul),v=[d[1]*u[2]-d[2]*u[1],d[2]*u[0]-d[0]*u[2],d[0]*u[1]-d[1]*u[0]];
   for(let k=0;k<12;k++){const ns=[k,k+1].map(i=>u.map((x,j)=>x*Math.cos(i*Math.PI/6)+v[j]*Math.sin(i*Math.PI/6)));const [x,y]=ns,A=a.map((q,i)=>q+x[i]*r0),B=a.map((q,i)=>q+y[i]*r0),C=b.map((q,i)=>q+y[i]*r1),D=b.map((q,i)=>q+x[i]*r1);for(const [p,n] of [[A,x],[B,y],[C,y],[A,x],[C,y],[D,x]])vert(p,n,mat);}
  }
  for(const b of scene?.balls||[])if(!b.out&&Number.isFinite(b.x)&&Number.isFinite(b.y))sphere(b);
- if(scene?.cue){const q=scene.cue,dx=Math.cos(q.angle),dy=Math.sin(q.angle),rearX=dx>0?q.x/Math.max(.001,dx):(360-q.x)/Math.max(.001,-dx),rearY=dy>0?q.y/Math.max(.001,dy):(720-q.y)/Math.max(.001,-dy),rear=Math.min(rearX,rearY),slope=Math.min(.85,Math.max(.035,9.6/Math.max(11,rear-8))),at=d=>[q.x-dx*(q.pull+13+d),q.y-dy*(q.pull+13+d),8.1+Math.max(0,q.pull+5+d)*slope];const tip={blue:23,green:28,red:29}[q.tip]||23,butt={maple:26,walnut:21,ebony:25}[q.style]||21;tube(at(0),at(3),2.2,2.2,tip);tube(at(3),at(14),2.2,2.25,22);tube(at(14),at(255),2.25,4,20);tube(at(255),at(400),4,5.1,butt);tube(at(400),at(415),5.1,5.1,q.style==='ebony'?25:22);if(q.style==='ebony'){tube(at(256),at(261),4.08,4.08,2);tube(at(393),at(398),5.14,5.14,2);}if(scene.actor)actorHands(q,scene.actor,rear,slope);}
+ if(scene?.cue){const q=scene.cue,dx=Math.cos(q.angle),dy=Math.sin(q.angle),rearX=dx>0?q.x/Math.max(.001,dx):(360-q.x)/Math.max(.001,-dx),rearY=dy>0?q.y/Math.max(.001,dy):(720-q.y)/Math.max(.001,-dy),rear=Math.min(rearX,rearY),slope=Math.min(.85,Math.max(.035,9.6/Math.max(11,rear-8))),at=d=>[q.x-dx*(q.pull+13+d),q.y-dy*(q.pull+13+d),8.1+Math.max(0,q.pull+5+d)*slope];const tip={blue:23,green:28,red:29}[q.tip]||23,butt={maple:26,walnut:21,ebony:25}[q.style]||21;tube(at(0),at(3),2.2,2.2,tip);tube(at(3),at(14),2.2,2.25,22);tube(at(14),at(255),2.25,4,20);tube(at(255),at(400),4,5.1,butt);tube(at(400),at(415),5.1,5.1,q.style==='ebony'?25:22);if(q.style==='ebony'){tube(at(256),at(261),4.08,4.08,2);tube(at(393),at(398),5.14,5.14,2);}}
  for(const b of scene?.drops||[])if(Number.isFinite(b.z)){sphere(b);const r=b.pocket===2||b.pocket===3?19:17.5,v=Math.sin(b.phase*6.283*1.4)*(1-b.phase)*6;for(let j=0;j<7;j++){const a=j*Math.PI*2/7;const top=[b.x+(r+1)*Math.cos(a),b.y+(r+1)*Math.sin(a),-7],middle=[b.x+(r*.78+v)*Math.cos(a),b.y+(r*.78+v)*Math.sin(a),-29],end=[b.x+(r*.5+v*.5)*Math.cos(a),b.y+(r*.5+v*.5)*Math.sin(a),-49];tube(top,middle,.65,.65,32);tube(middle,end,.65,.65,32);}}
  if(scene?.rack){const z=scene.rack.z,shift=scene.rack.shift,a=[180,199+shift,z],b=[131,114+shift,z],c=[229,114+shift,z];tube(a,b,2.7,2.7,2);tube(b,c,2.7,2.7,2);tube(c,a,2.7,2.7,2);}
  const out=new ArrayBuffer(data.length*10),v=new DataView(out);let i=0;

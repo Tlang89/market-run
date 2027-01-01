@@ -526,8 +526,7 @@ function draw(){
  const stick=live&&!shot&&!ended&&!placing?{x:white.x,y:white.y,angle,pull}:stroke;
  const rack=!ended&&!round&&!shot&&(!live||now<rackLift)?{z:5+46*(live?clamp(1-(rackLift-now)/700,0,1):0),shift:50*(live?clamp(1-(rackLift-now)/700,0,1):0)}:null;
  pocketDrops=pocketDrops.filter(b=>now-b.start<440);const drops=pocketDrops.map(b=>{const t=clamp((now-b.start)/440,0,1),[x,y]=holes[b.pocket];return {n:b.n,x,y,z:8.1-58*t*t,pocket:b.pocket,phase:t,roll:visualRoll.get(b.n)}});
- const body=stick&&(turn||camera.name!=='play')&&camera.name!=='cue'&&viewZoom<1.25&&orbitCamera&&((orbitCamera.eye[0]-stick.x)*Math.cos(stick.angle)+(orbitCamera.eye[1]-stick.y)*Math.sin(stick.angle))>-100;
- const scene3D={balls:balls.map(b=>({n:b.n,x:b.x,y:b.y,out:b.out,roll:visualRoll.get(b.n)})),cue:stick?{x:stick.x,y:stick.y,angle:stick.angle,pull:stick.pull,style:stick.style||cueStyle,tip:stick.tip||chalkStyle}:null,actor:stick?{house:!!turn,showBody:!!body}:null,drops,rack,ambientTick:live?Math.floor(now/200):0};
+ const scene3D={balls:balls.map(b=>({n:b.n,x:b.x,y:b.y,out:b.out,roll:visualRoll.get(b.n)})),cue:stick?{x:stick.x,y:stick.y,angle:stick.angle,pull:stick.pull,style:stick.style||cueStyle,tip:stick.tip||chalkStyle}:null,drops,rack,ambientTick:live?Math.floor(now/200):0};
  const modelReady=!!(!isPhoto()&&modelCanvas&&window.Pool3D?.draw(modelCanvas,orbitCamera,canvas.clientWidth,canvas.clientHeight,viewX,viewY,viewZoom,scene3D));
  if(modelCanvas)modelCanvas.style.visibility=modelReady?'visible':'hidden';
  C.save();C.translate(viewX,viewY);C.scale(viewZoom,viewZoom);
