@@ -58,3 +58,11 @@ for yaw,elev,name in [(42,28,'standing'),(90,28,'standing-side'),(-138,28,'stand
  clear(0x4100);draw(4,0,len(raw)//10);assert err()==0
  img=c.create_string_buffer(w*h*4);read(0,0,w,h,0x1908,0x1401,img);Image.frombytes('RGBA',(w,h),img.raw).transpose(Image.Transpose.FLIP_TOP_BOTTOM).convert('RGB').save('/workspace/scratch/07f78b041c53/venetian-gpu-'+name+'.jpg',quality=90)
  print('PASS real EGL OpenGL ES table render',name,flush=True)
+# Render a real gameplay camera captured from the geometry/aim integration test.
+if os.environ.get('POOL_CAMERA_JSON'):
+ q=json.load(open(os.environ['POOL_CAMERA_JSON']));cam=q['camera'];ratio=w/q['width']
+ for k,val in [('uEye',cam['eye']),('uRight',cam['right']),('uUp',cam['up']),('uForward',cam['forward'])]:u3(uniform(p,k.encode()),*val)
+ u2(uniform(p,b'uSize'),w,h);u2(uniform(p,b'uCenter'),(cam['cx']*q['zoom']+q['panX'])*ratio,(cam['cy']*q['zoom']+q['panY'])*ratio);u1(uniform(p,b'uFocal'),cam['focal']*q['zoom']*ratio)
+ clear(0x4100);draw(4,0,len(raw)//10);assert err()==0
+ img=c.create_string_buffer(w*h*4);read(0,0,w,h,0x1908,0x1401,img);Image.frombytes('RGBA',(w,h),img.raw).transpose(Image.Transpose.FLIP_TOP_BOTTOM).convert('RGB').save('/workspace/scratch/07f78b041c53/venetian-gpu-autoshot.jpg',quality=92)
+ print('PASS actual far-end auto-shot camera render',flush=True)

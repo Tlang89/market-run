@@ -89,7 +89,7 @@ function resolveShot(){
  if(turn)botTurns++;
  const lines=turn?['I learned this one waiting for a cab.','That pocket owes me money.','Watch the side pocket. Or don’t.']:['Your shot. I’ll try not to heckle.','Nice leave. For one of us.','The chalk is free. Advice costs extra.'];
  say(foul?foul+'. Ball in hand.':turn&&botTurns===1?'Which end of this thing do I use?':turn&&botTurns===2&&tier?'All right. Warm-up’s over.':lines[round%3]);
- angle=bestShot().a;manualView=false;update();if(!turn)focusTightShot();
+ angle=bestShot().a;manualView=false;update();if(!turn){if(!walking){cameraPreset('play');}focusTightShot(true);}
  if(turn)setTimeout(bot,1050)
 }
 function pathClear(x,y,u,v,ignore){
@@ -150,7 +150,7 @@ function changeCamera(name,yaw,elevation,close=false){
 }
 function cameraPreset(name){
  walking=false;orbitDrag=null;
- const presets={play:[0,48],walk:[STANDING_YAW,STANDING_ELEV],photo:[0,33],classic:[0,45],top:[0,90],near:[0,28],far:[180,28],left:[-90,28],right:[90,28],corner:[42,28],'near-left':[-42,28],'far-left':[-138,28],'far-right':[138,28]};
+ const presets={play:[white&&white.y<H/2?180:0,56],walk:[STANDING_YAW,STANDING_ELEV],photo:[0,33],classic:[0,45],top:[0,90],near:[0,28],far:[180,28],left:[-90,28],right:[90,28],corner:[42,28],'near-left':[-42,28],'far-left':[-138,28],'far-right':[138,28]};
  if(name==='photo'||name==='wide-photo'){changeCamera(name,0,50);return;}
  if(name==='cue'){const yaw=Math.atan2(-Math.cos(angle),-Math.sin(angle))*180/Math.PI;changeCamera(name,yaw,31,true);}
  else if(presets[name])changeCamera(name,...presets[name]);
@@ -163,7 +163,7 @@ function limitView(){
 }
 function zoomLabel(){$('zoom-pool').textContent=(autoZoomActive?'Auto ':'Zoom ')+Number(viewZoom.toFixed(1))+'×';$('zoom-pool').setAttribute('aria-label','Zoom table view, '+Number(viewZoom.toFixed(1))+' times')}
 function zoomTo(z,x,y,bx,by){
- viewZoom=clamp(z,1,3.5);viewX=x-bx*viewZoom;viewY=y-by*viewZoom;limitView();zoomLabel();
+ viewZoom=clamp(z,1,4.3);viewX=x-bx*viewZoom;viewY=y-by*viewZoom;limitView();zoomLabel();
 }
 function centerZoom(z){const [x,y]=pt(white.x,white.y,R);zoomTo(z,canvas.clientWidth/2,canvas.clientHeight*.55,x,y)}
 function focusTightShot(force=false){
@@ -172,18 +172,27 @@ function focusTightShot(force=false){
  const {cue,object}=predictGuide(),first=cue.segments[0],hit=cue.segments.find(seg=>seg.kind==='ball')?.hit;
  const points=[[white.x,white.y,R]];
  if(first){for(const seg of cue.segments){points.push([seg.X,seg.Y,R]);if(seg.kind==='ball'||seg.kind==='pocket'||points.length>=4)break;}}
- if(hit)points.push([hit.x,hit.y,R]);
+ if(hit){points.push([hit.x,hit.y,R]);
+  // Keep nearby cushion landmarks in view where they are part of a close shot.
+  for(const b of [white,hit]){const candidates=[[0,b.y],[W,b.y],[b.x,0],[b.x,H]],near=candidates.reduce((a,c)=>dist(c[0]-b.x,c[1]-b.y)<dist(a[0]-b.x,a[1]-b.y)?c:a);if(dist(near[0]-b.x,near[1]-b.y)<95)points.push([...near,0]);}
+  const objectContact=object?.segments?.find(seg=>seg.kind==='rail'||seg.kind==='pocket');if(objectContact&&dist(objectContact.X-hit.x,objectContact.Y-hit.y)<180)points.push([objectContact.X,objectContact.Y,R]);
+ }
  if(calledPocket>=0&&target(0)===8)points.push([...holes[calledPocket],R]);
  if(points.length<2){if(autoZoomActive){centerZoom(1);autoZoomActive=false;}return false;}
- const w=canvas.clientWidth,h=canvas.clientHeight,projected=points.map(p=>pt(...p));
+ const w=canvas.clientWidth,h=canvas.clientHeight;
+ // In Play view stand at the short end nearest the cue ball. This preserves
+ // a portrait-friendly table, and puts the cluster close rather than tiny at
+ // the far end. Keep this orientation stable while the player fine-aims.
+ if(camera.name==='play'&&!autoZoomActive){const y=white.y<H/2?180:0;if(camera.yaw!==y){camera.yaw=y;setupOrbit(w,h);cameraLabel();}}
+ const projected=points.map(p=>pt(...p));
  if(!w||!h||!projected.flat().every(Number.isFinite))return false;
  const minX=Math.min(...projected.map(p=>p[0])),maxX=Math.max(...projected.map(p=>p[0])),minY=Math.min(...projected.map(p=>p[1])),maxY=Math.max(...projected.map(p=>p[1]));
  const targetPoint=hit||white,ballPixels=D*visibleBallScale(targetPoint.x,targetPoint.y);
  const crowded=!!hit&&balls.some(b=>!b.out&&b!==white&&b!==hit&&Math.hypot(b.x-hit.x,b.y-hit.y)<D*2.35);
  const nearRail=!!hit&&Math.min(hit.x,W-hit.x,hit.y,H-hit.y)<D*2.2;
- const wanted=crowded||nearRail?32:25;
+ const wanted=crowded||nearRail?39:32;
  // Never crop cue ball, target, or first cushion contact to gain magnification.
- const cap=Math.max(1,Math.min(3.25,w*.77/Math.max(ballPixels*2,maxX-minX+ballPixels*2),h*.69/Math.max(ballPixels*2,maxY-minY+ballPixels*2)));
+ const cap=Math.max(1,Math.min(4.2,w*.84/Math.max(ballPixels*2,maxX-minX+ballPixels*2),h*.78/Math.max(ballPixels*2,maxY-minY+ballPixels*2)));
  const z=Math.max(1,Math.min(cap,Math.max(1,wanted/Math.max(1,ballPixels))));
  if(z<1.15){centerZoom(1);autoZoomActive=false;zoomLabel();return false;}
  zoomTo(z,w/2,h*.5,(minX+maxX)/2,(minY+maxY)/2);autoZoomActive=true;zoomLabel();return true;
@@ -250,11 +259,11 @@ const vdot=(a,b)=>a.reduce((sum,x,i)=>sum+x*b[i],0);
 function setupOrbit(w,h){
  const yaw=radians(camera.yaw),el=radians(camera.elevation),c=Math.cos(yaw),s=Math.sin(yaw),ce=Math.cos(el),se=Math.sin(el);
  const right=[c,-s,0],up=[-s*se,-c*se,ce],forward=[-s*ce,-c*ce,-se];
- const play=camera.name==='play',distance=clamp(382/Math.max(.01,se),play?650:810,1240),target=[W/2,H/2,play?0:-72],eye=target.map((x,i)=>x-forward[i]*distance);
+ const play=camera.name==='play',distance=play?1020:clamp(382/Math.max(.01,se),810,1240),target=[W/2,H/2,play?5:-72],eye=target.map((x,i)=>x-forward[i]*distance);
  let loX=Infinity,hiX=-Infinity,loY=Infinity,hiY=-Infinity;
  const rel=(x,y,z)=>[x-eye[0],y-eye[1],z-eye[2]];
- const margin=play?42:60;
- for(const x of [-margin,W+margin])for(const y of [-margin,H+margin])for(const z of [play?-12:-220,14]){
+ const margin=play?24:60;
+ for(const x of [-margin,W+margin])for(const y of [-margin,H+margin])for(const z of [play?0:-220,14]){
   const p=rel(x,y,z),d=vdot(p,forward),u=vdot(p,right)/d,v=-vdot(p,up)/d;
   loX=Math.min(loX,u);hiX=Math.max(hiX,u);loY=Math.min(loY,v);hiY=Math.max(hiY,v);
  }
@@ -664,7 +673,7 @@ function info(title,content,leave){
  $('ok').textContent=leave?'Forfeit':'Got it';$('cancel').hidden=!leave;
  $('ok').onclick=()=>{d.close();if(leave)run.close()};$('cancel').onclick=()=>d.close();d.showModal()
 }
-$('rules').onclick=()=>info('House rules','<p>Tap to aim. Fine tune with arrows. Set power and shoot, or drag back from white and release. Tap Play view for a larger view of all six pockets and the felt. Full table shows the entire cabinet. Close shot brings the cue and target into view. Tap Walk around and drag to orbit; pinch and pan while walking or tap a pocket to zoom. Choose Angles for all four corners, both rails, both ends, overhead, or cue-level perspectives. Tap Aim at ball when you are ready. Rotate and change elevation without moving any balls. The camera automatically frames the cue ball, target and first cushion contact after aiming, after every turn and on rack-up. It returns to the full table for ball motion, without altering the shot. Manual close views also pull back on release so you can follow every moving ball. Manual zoom is for inspecting the shot. Pinch to zoom and move the table with two fingers, or tap Zoom for 1×, 1.5× and 2× views. Tap Spin to choose where your cue hits the white ball: top follows, bottom draws back, left or right changes the cushion rebound. Spin resets after each shot. Open Cue rack to select a cue, chalk color or apply hand powder. Cue styles and hand powder do not change the ball physics. Chalk the cue when the chalk level is low to restore full control of off-center shots. White dots estimate the cue ball path; gold dots estimate the struck ball’s route. The circle on a rail marks the predicted cushion contact. Diamond distances are counted from the far end on the long rails, or from the left on the short rails. The angle is measured from a line square to the cushion; spin and speed can change the rebound. A glowing gold pocket is a possible pot, not a guarantee.</p><p>The break leaves the table open. An eight on the break is spotted again unless you scratch. Your first legal pot after the break sets solids or stripes. Keep shooting when you sink your own.</p><p>Hit your group first, then pocket a ball or reach a rail. A foul gives ball in hand. Clear your group before sinking the eight. Call the pocket only for the final black eight. An early eight, wrong called pocket, or scratch while pocketing it loses. Banks and trick shots are legal.</p>');
+$('rules').onclick=()=>info('House rules','<p>Tap to aim. Fine tune with arrows. Set power and shoot, or drag back from white and release. Tap Play view for a larger view of all six pockets and the felt. Full table shows the entire cabinet. Close shot brings the cue and target into view. Tap Walk around and drag to orbit; pinch and pan while walking or tap a pocket to zoom. Choose Angles for all four corners, both rails, both ends, overhead, or cue-level perspectives. Tap Aim at ball when you are ready. Rotate and change elevation without moving any balls. The camera automatically frames the cue ball, target and first cushion contact after aiming, after every turn and on rack-up. It returns to the complete felt for ball motion, without altering the shot. Manual close views also pull back on release so you can follow every moving ball. Manual zoom is for inspecting the shot. Pinch to zoom and move the table with two fingers, or tap Zoom for 1×, 1.5× and 2× views. Tap Spin to choose where your cue hits the white ball: top follows, bottom draws back, left or right changes the cushion rebound. Spin resets after each shot. Open Cue rack to select a cue, chalk color or apply hand powder. Cue styles and hand powder do not change the ball physics. Chalk the cue when the chalk level is low to restore full control of off-center shots. White dots estimate the cue ball path; gold dots estimate the struck ball’s route. The circle on a rail marks the predicted cushion contact. Diamond distances are counted from the far end on the long rails, or from the left on the short rails. The angle is measured from a line square to the cushion; spin and speed can change the rebound. A glowing gold pocket is a possible pot, not a guarantee.</p><p>The break leaves the table open. An eight on the break is spotted again unless you scratch. Your first legal pot after the break sets solids or stripes. Keep shooting when you sink your own.</p><p>Hit your group first, then pocket a ball or reach a rail. A foul gives ball in hand. Clear your group before sinking the eight. Call the pocket only for the final black eight. An early eight, wrong called pocket, or scratch while pocketing it loses. Banks and trick shots are legal.</p>');
 $('exit').hidden=!run;$('exit').onclick=()=>live?info('Leave the rack?','<p>You lose your game cash stake.</p>',true):run.close();
 const levels=run?run.levels:[0,1,2];
 levels.forEach((n,i)=>$('level').add(new Option(run?'$'+n.toLocaleString()+' stake':['Low stakes','Mid stakes','High stakes'][i],i)));
