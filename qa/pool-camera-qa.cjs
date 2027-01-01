@@ -16,19 +16,20 @@ try{
  const end=w.eval('bankDiamond({x:100,y:600,X:180,Y:711.9,kind:"rail"})');assert.equal(end.rail,'Near');assert.equal(end.diamond,2);
 
  function checkProjection(x,y,z=0){const p=w.eval('pt('+x+','+y+','+z+')'),v=w.eval('[viewZoom,viewX,viewY]');const a=w.eval('world({clientX:'+ (12+v[1]+p[0]*v[0])+',clientY:'+(50+v[2]+p[1]*v[0])+'},'+z+')');assert(Math.abs(a[0]-x)<.001&&Math.abs(a[1]-y)<.001,'camera inverse mismatch '+a);}
- for(const view of ['walk','photo','wide-photo','classic','top','near','far','left','right','corner','cue']){
+ for(const view of ['walk','photo','wide-photo','classic','top','near','far','left','right','corner','near-left','far-right','far-left','cue']){
   d.getElementById('camera-open').click();assert(d.getElementById('camera-picker').hasAttribute('open'));d.querySelector('[data-camera="'+view+'"]').click();assert.equal(w.eval('camera.name'),view);assert.equal(w.eval('JSON.stringify(balls)'),baseline);assert.equal(w.eval('angle'),aim);assert.equal(w.eval('aimContact().distance'),contact);
   checkProjection(185,460,0);checkProjection(210,260,8.1);w.eval('draw()');
-  if(view==='cue')assert(w.eval('viewZoom')>1);
+  if(view==='cue')assert(w.eval('viewZoom')>1);else if(!view.includes('photo')){assert.equal(w.eval('viewZoom'),1);for(let i=0;i<6;i++){const [x,y]=w.eval('pt(...holes['+i+'])');assert(x>=0&&x<=390&&y>=0&&y<=575,'full view clips pocket '+view+': '+i)}}
  }
- for(let yaw=-180;yaw<=180;yaw+=15)for(const elev of [25,45,65,90]){w.eval('changeCamera("custom",'+yaw+','+elev+')');checkProjection(180,540,8.1);checkProjection(200,300,0);assert.equal(w.eval('aimContact().distance'),contact);}
+ for(let yaw=-180;yaw<=180;yaw+=15)for(const elev of [15,25,45,65,90]){w.eval('changeCamera("custom",'+yaw+','+elev+')');checkProjection(180,540,8.1);checkProjection(200,300,0);assert.equal(w.eval('aimContact().distance'),contact);}
  w.eval('cameraPreset("cue")');let a=w.eval('angle');d.getElementById('left').click();assert(Math.abs(w.eval('angle')-a+.0025)<1e-8);
  // Close-up projection point for aim through the cue/target centers.
  const p=w.eval('pt(180,180,R)'),v=w.eval('[viewZoom,viewX,viewY]');const e={pointerId:1,clientX:12+v[1]+p[0]*v[0],clientY:50+v[2]+p[1]*v[0]};cv.onpointerdown(e);cv.onpointerup(e);assert(Math.abs(w.eval('angle')+Math.PI/2)<.001);assert.equal(w.eval('shot'),null);
  // Same exact shot trajectory from every camera.
  function shootFrom(view){w.eval('rack();live=true;cameraPreset("'+view+'");launch(-Math.PI/2,950);for(let i=0;i<240;i++)if(shot)step(1/240)');return w.eval('JSON.stringify(balls)')}
  d.getElementById('close-shot').click();assert(w.eval('viewZoom')>1);d.getElementById('full-table').click();assert.equal(w.eval('viewZoom'),1);assert.equal(w.eval('camera.name'),'walk');
- const original=shootFrom('classic');assert.equal(shootFrom('left'),original);assert.equal(shootFrom('cue'),original);
+ const original=shootFrom('classic');assert.equal(shootFrom('left'),original);assert.equal(shootFrom('cue'),original);for(const name of ['near-left','far-left','far-right'])assert.equal(shootFrom(name),original);
+ w.eval('rack();live=true;cameraPreset("right");centerZoom(2);launch(-Math.PI/2,950)');assert.equal(w.eval('viewZoom'),1);assert.equal(w.eval('camera.name'),'right');
  // Direct finger orbit, not menu clicks; the table rotates continuously and does not fire.
  w.eval('rack();live=true;shot=null;turn=0;cameraPreset("walk");');const state=w.eval('JSON.stringify(balls)'),angle0=w.eval('angle'),yaw0=w.eval('camera.yaw');d.getElementById('walk-table').click();
  cv.onpointerdown({pointerId:7,clientX:150,clientY:220});cv.onpointermove({pointerId:7,clientX:370,clientY:270});cv.onpointerup({pointerId:7,clientX:370,clientY:270});
