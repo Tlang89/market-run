@@ -38,7 +38,7 @@ function launch(a,p){
  const magnitude=Math.max(1,Math.hypot(spinX,spinY)),grip=turn?1:chalkGrip();
  shot={first:0,rail:false,sunk:[],called:calledPocket,eightPocket:-1,target:target(turn),break:round++===0,side:turn?0:spinX/magnitude*grip,draw:turn?0:spinY/magnitude*grip,aimX:Math.cos(a),aimY:Math.sin(a)};
  if(!turn)chalk=Math.max(0,chalk-(7+Math.hypot(spinX,spinY)*8));
- white.vx=Math.cos(a)*p;white.vy=Math.sin(a)*p;pull=0;fx(370,.18,.06);update();
+ white.vx=Math.cos(a)*p;white.vy=Math.sin(a)*p;pull=0;resetAutoView();fx(370,.18,.06);update();
 }
 function step(dt){
  let moving=false;
@@ -111,7 +111,7 @@ function resolveShot(){
  if(turn)botTurns++;
  const lines=turn?['I learned this one waiting for a cab.','That pocket owes me money.','Watch the side pocket. Or don’t.']:['Your shot. I’ll try not to heckle.','Nice leave. For one of us.','The chalk is free. Advice costs extra.'];
  say(foul?foul+'. Ball in hand.':turn&&botTurns===1?'Which end of this thing do I use?':turn&&botTurns===2&&tier?'All right. Warm-up’s over.':lines[round%3]);
- angle=bestShot().a;update();
+ angle=bestShot().a;manualView=false;update();if(!turn)focusTightShot();
  if(turn)setTimeout(bot,1050)
 }
 function pathClear(x,y,u,v,ignore){
@@ -146,7 +146,7 @@ function bot(){
  pull=50;setTimeout(()=>{if(live&&turn&&!shot)launch(angle,plan.p)},490)
 }
 let C=ctx;const pi=Math.PI;
-let scale,ox,oy,viewZoom=1,viewX=0,viewY=0;
+let scale,ox,oy,viewZoom=1,viewX=0,viewY=0,autoZoomEnabled=true,autoZoomActive=false,manualView=false;
 let camera={name:'photo',yaw:0,elevation:50};
 const cameraNames={photo:'Photo table','wide-photo':'Room view',classic:'Classic',top:'Overhead',near:'Near end',far:'Far end',left:'Left rail',right:'Right rail',corner:'Corner',cue:'Cue close-up',custom:'Custom'};
 const radians=d=>d*Math.PI/180;
@@ -178,13 +178,32 @@ function limitView(){
  const w=canvas.clientWidth,h=canvas.clientHeight;
  viewX=clamp(viewX,w*(1-viewZoom),0);viewY=clamp(viewY,h*(1-viewZoom),0);
 }
-function zoomLabel(){$('zoom-pool').textContent='Zoom '+Number(viewZoom.toFixed(1))+'×';$('zoom-pool').setAttribute('aria-label','Zoom table view, '+Number(viewZoom.toFixed(1))+' times')}
+function zoomLabel(){$('auto-zoom').textContent='Auto zoom '+(autoZoomEnabled?'on':'off');$('auto-zoom').setAttribute('aria-pressed',String(autoZoomEnabled));$('zoom-pool').textContent='Zoom '+Number(viewZoom.toFixed(1))+'×';$('zoom-pool').setAttribute('aria-label','Zoom table view, '+Number(viewZoom.toFixed(1))+' times')}
 function zoomTo(z,x,y,bx,by){
  viewZoom=clamp(z,1,3.5);viewX=x-bx*viewZoom;viewY=y-by*viewZoom;limitView();zoomLabel();
 }
 function centerZoom(z){const [x,y]=pt(white.x,white.y,R);zoomTo(z,canvas.clientWidth/2,canvas.clientHeight*.55,x,y)}
+function focusTightShot(force=false){
+ if(!live||turn||shot||placing||!round||!autoZoomEnabled&&!force||manualView&&!force)return false;
+ const {hit,distance}=aimContact();
+ if(!hit)return false;
+ const crowded=balls.some(b=>!b.out&&b!==white&&b!==hit&&Math.hypot(b.x-hit.x,b.y-hit.y)<D*2.35);
+ const nearRail=Math.min(hit.x,W-hit.x,hit.y,H-hit.y)<D*2.2;
+ if(!force&&distance>R*10&&!crowded&&!nearRail){if(autoZoomActive){centerZoom(1);autoZoomActive=false}return false;}
+ const a=pt(white.x,white.y,R),b=pt(hit.x,hit.y,R);
+ const w=canvas.clientWidth,h=canvas.clientHeight;
+ const needed=Math.max(1.6,Math.min(3.25,32/Math.max(1,D*visibleBallScale(hit.x,hit.y))));
+ const fit=Math.min(w*.77/Math.max(1,Math.abs(a[0]-b[0])),h*.64/Math.max(1,Math.abs(a[1]-b[1])));
+ const z=Math.max(1,Math.min(needed,fit));
+ if(z<1.3)return false;
+ zoomTo(z,w/2,h*.49,(a[0]+b[0])/2,(a[1]+b[1])/2);
+ autoZoomActive=true;return true;
+}
+function resetAutoView(){if(autoZoomActive){centerZoom(1);autoZoomActive=false;}manualView=false;}
+
 function pointerPos(e){const b=canvas.getBoundingClientRect();return {x:e.clientX-b.left,y:e.clientY-b.top}}
 function beginPinch(){
+ autoZoomActive=false;manualView=true;
  const [a,b]=[...pointers.values()];if(!a||!b)return;
  if(drag){angle=drag.angleBefore;drag=null;pull=0}
  const cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;
@@ -584,13 +603,14 @@ canvas.onpointerup=e=>{
  if(pinchConsumed){if(pointers.size===0){pinchConsumed=false;pinch=null;}else if(pointers.size<2)pinch=null;return}
  if(drag?.id!==e.pointerId)return;
  if(drag.place){const [x,y]=world(e);drag=null;if(free(x,y,white)){spot(white,x,y);placing=false;angle=bestShot().a;update()}return}
- aim(e);const fire=drag.back&&pull>12;drag=null;if(fire)launch(angle,130+pull*10);pull=0
+ aim(e);const fire=drag.back&&pull>12;drag=null;if(fire)launch(angle,130+pull*10);else focusTightShot();pull=0
 };
 canvas.onpointercancel=e=>{pointers.delete(e.pointerId);drag=null;pull=0;if(!pointers.size){pinch=null;pinchConsumed=false}};
-$('zoom-pool').onclick=()=>centerZoom(viewZoom<1.2?1.5:viewZoom<1.8?2:1);
+$('zoom-pool').onclick=()=>{autoZoomActive=false;manualView=true;centerZoom(viewZoom<1.2?1.5:viewZoom<1.8?2:1)};
+$('auto-zoom').onclick=()=>{autoZoomEnabled=!autoZoomEnabled;manualView=false;if(!autoZoomEnabled)resetAutoView();else focusTightShot();zoomLabel()};
 $('camera-open').onclick=()=>{$('camera-picker').showModal();cameraLabel()};
 $('camera-close').onclick=()=>$('camera-picker').close();
-document.querySelectorAll('[data-camera]').forEach(b=>b.onclick=()=>{cameraPreset(b.dataset.camera);$('camera-picker').close()});
+document.querySelectorAll('[data-camera]').forEach(b=>b.onclick=()=>{autoZoomActive=false;manualView=true;cameraPreset(b.dataset.camera);$('camera-picker').close()});
 $('camera-yaw').oninput=()=>changeCamera('custom',Number($('camera-yaw').value),Number($('camera-tilt').value));
 $('camera-tilt').oninput=()=>changeCamera('custom',Number($('camera-yaw').value),Number($('camera-tilt').value));
 $('left').onclick=()=>angle-=viewZoom>1.4?.0025:.008;$('right').onclick=()=>angle+=viewZoom>1.4?.0025:.008;
@@ -610,7 +630,7 @@ function info(title,content,leave){
  $('ok').textContent=leave?'Forfeit':'Got it';$('cancel').hidden=!leave;
  $('ok').onclick=()=>{d.close();if(leave)run.close()};$('cancel').onclick=()=>d.close();d.showModal()
 }
-$('rules').onclick=()=>info('House rules','<p>Tap to aim. Fine tune with arrows. Set power and shoot, or drag back from white and release. Choose View for overhead, side, end, or cue close-up. Rotate and change elevation without moving any balls. Pinch to zoom and move the table with two fingers, or tap Zoom for 1×, 1.5× and 2× views. Tap Spin to choose where your cue hits the white ball: top follows, bottom draws back, left or right changes the cushion rebound. Spin resets after each shot. Chalk the cue when the chalk level is low to restore full control of off-center shots. White dots estimate the cue ball path; gold dots estimate the struck ball’s route, including banks. A glowing gold pocket is a possible pot, not a guarantee.</p><p>The break leaves the table open. An eight on the break is spotted again unless you scratch. Your first legal pot after the break sets solids or stripes. Keep shooting when you sink your own.</p><p>Hit your group first, then pocket a ball or reach a rail. A foul gives ball in hand. Clear your group before sinking the eight. Call the pocket only for the final black eight. An early eight, wrong called pocket, or scratch while pocketing it loses. Banks and trick shots are legal.</p>');
+$('rules').onclick=()=>info('House rules','<p>Tap to aim. Fine tune with arrows. Set power and shoot, or drag back from white and release. Choose View for overhead, side, end, or cue close-up. Rotate and change elevation without moving any balls. Auto zoom on focuses on tight or crowded shots, then returns to the full table for ball motion. Turn it off any time. Pinch to zoom and move the table with two fingers, or tap Zoom for 1×, 1.5× and 2× views. Tap Spin to choose where your cue hits the white ball: top follows, bottom draws back, left or right changes the cushion rebound. Spin resets after each shot. Chalk the cue when the chalk level is low to restore full control of off-center shots. White dots estimate the cue ball path; gold dots estimate the struck ball’s route, including banks. A glowing gold pocket is a possible pot, not a guarantee.</p><p>The break leaves the table open. An eight on the break is spotted again unless you scratch. Your first legal pot after the break sets solids or stripes. Keep shooting when you sink your own.</p><p>Hit your group first, then pocket a ball or reach a rail. A foul gives ball in hand. Clear your group before sinking the eight. Call the pocket only for the final black eight. An early eight, wrong called pocket, or scratch while pocketing it loses. Banks and trick shots are legal.</p>');
 $('exit').hidden=!run;$('exit').onclick=()=>live?info('Leave the rack?','<p>You lose your game cash stake.</p>',true):run.close();
 const levels=run?run.levels:[0,1,2];
 levels.forEach((n,i)=>$('level').add(new Option(run?'$'+n+' stake':['Low stakes','Mid stakes','High stakes'][i],i)));
@@ -623,6 +643,6 @@ $('start').onclick=()=>{
  tier=Number($('level').value);stake=run?levels[tier]:0;
  if(run&&!run.start(stake)){$('status').textContent='Could not start. Check cash and save availability.';return}
  try{audio??=new AudioContext();audio.resume()}catch{}
- rack();rackLift=performance.now()+700;viewZoom=1;viewX=viewY=0;zoomLabel();cameraLabel();live=true;$('stakes').textContent=stake?'Pot $'+stake*2:'Practice';say('I’ve got a good feeling about your chances.');update()
+ rack();autoZoomActive=false;manualView=false;rackLift=performance.now()+700;viewZoom=1;viewX=viewY=0;zoomLabel();cameraLabel();live=true;$('stakes').textContent=stake?'Pot $'+stake*2:'Practice';say('I’ve got a good feeling about your chances.');update()
 };
 rack();resize();cameraLabel();requestAnimationFrame(loop);
