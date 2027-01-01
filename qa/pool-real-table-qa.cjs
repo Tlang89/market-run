@@ -25,5 +25,6 @@ try{
  pick(0);settle();assert.match(d.getElementById('status').textContent,/You won/);
  prepare();pick(1);settle();assert.match(d.getElementById('status').textContent,/You lost.*Wrong called pocket/);
  prepare();w.eval('balls[1].n=1;update()');assert.equal(d.getElementById('call-pocket').hidden,true);
- assert(!errors.length,errors.join(';'));console.log('PASS full cabinet fits three iPhone viewports; black eight requires a called pocket; actual correct pot wins, wrong pocket loses; ordinary pots uncalled.');
+ w.eval('rack();live=true;chalk=10;spinX=1;spinY=0;update()');assert(w.eval('chalkGrip()')<.7);assert.equal(d.getElementById('chalk-cue').textContent,'Chalk needed');d.getElementById('chalk-cue').click();assert.equal(w.eval('chalk'),100);assert.equal(w.eval('chalkGrip()'),1);w.eval('launch(angle,400)');assert(w.eval('chalk')<100);assert(w.eval('shot.side')===1);
+ assert(!errors.length,errors.join(';'));console.log('PASS full cabinet fits three iPhone viewports; black eight requires a called pocket; actual correct pot wins, wrong pocket loses; ordinary pots uncalled; chalk restores full English and wears on shots.');
 }finally{dom.window.close()}
