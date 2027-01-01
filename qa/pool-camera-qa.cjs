@@ -9,14 +9,14 @@ const w=dom.window,d=w.document;
 
 try{
  const cv=d.querySelector('canvas');Object.defineProperty(cv,'clientWidth',{value:390});Object.defineProperty(cv,'clientHeight',{value:575});cv.getBoundingClientRect=()=>({left:12,top:50,width:390,height:575});cv.setPointerCapture=()=>{};
- d.getElementById('start').click();w.eval('resize()');
+ d.getElementById('start').click();w.eval('resize()');assert.equal(w.eval('camera.name'),'play');assert.equal(d.getElementById('play').hidden,false);assert.match(d.getElementById('shoot').textContent,/Break/);for(let i=0;i<6;i++){const [x,y]=w.eval('pt(...holes['+i+'])');assert(x>=0&&x<=390&&y>=0&&y<=575,'play view clips pocket '+i)}; d.getElementById('full-table').click();
  const baseline=w.eval('JSON.stringify(balls)'),aim=w.eval('angle'),contact=w.eval('aimContact().distance');
  assert(Math.abs(w.eval('orbitCamera.eye[2]')-310)<5,'standing view must match approximate human eye level above the cloth');
  const bank=w.eval('bankDiamond({x:180,y:270,X:8.1,Y:360,kind:"rail"})');assert.equal(bank.rail,'Left');assert.equal(bank.diamond,4);assert(bank.angle>=27&&bank.angle<=29);
  const end=w.eval('bankDiamond({x:100,y:600,X:180,Y:711.9,kind:"rail"})');assert.equal(end.rail,'Near');assert.equal(end.diamond,2);
 
  function checkProjection(x,y,z=0){const p=w.eval('pt('+x+','+y+','+z+')'),v=w.eval('[viewZoom,viewX,viewY]');const a=w.eval('world({clientX:'+ (12+v[1]+p[0]*v[0])+',clientY:'+(50+v[2]+p[1]*v[0])+'},'+z+')');assert(Math.abs(a[0]-x)<.001&&Math.abs(a[1]-y)<.001,'camera inverse mismatch '+a);}
- for(const view of ['walk','photo','wide-photo','classic','top','near','far','left','right','corner','near-left','far-right','far-left','cue']){
+ for(const view of ['play','walk','photo','wide-photo','classic','top','near','far','left','right','corner','near-left','far-right','far-left','cue']){
   d.getElementById('camera-open').click();assert(d.getElementById('camera-picker').hasAttribute('open'));d.querySelector('[data-camera="'+view+'"]').click();assert.equal(w.eval('camera.name'),view);assert.equal(w.eval('JSON.stringify(balls)'),baseline);assert.equal(w.eval('angle'),aim);assert.equal(w.eval('aimContact().distance'),contact);
   checkProjection(185,460,0);checkProjection(210,260,8.1);w.eval('draw()');
   if(view==='cue')assert(w.eval('viewZoom')>1);else if(!view.includes('photo')){assert.equal(w.eval('viewZoom'),1);for(let i=0;i<6;i++){const [x,y]=w.eval('pt(...holes['+i+'])');assert(x>=0&&x<=390&&y>=0&&y<=575,'full view clips pocket '+view+': '+i)}}
@@ -48,5 +48,5 @@ try{
  d.getElementById('full-table').click();d.getElementById('walk-table').click();
  cv.onpointerdown({pointerId:4,clientX:145,clientY:240});cv.onpointerdown({pointerId:5,clientX:245,clientY:240});cv.onpointermove({pointerId:5,clientX:320,clientY:240});assert(w.eval('viewZoom')>1.5);cv.onpointerup({pointerId:5,clientX:320,clientY:240});cv.onpointerup({pointerId:4,clientX:145,clientY:240});
  assert.equal(w.eval('JSON.stringify(balls)'),originalState);assert.equal(w.eval('angle'),a0);assert.equal(w.eval('shot'),null);
- assert(!errors.length,errors.join(';'));console.log('PASS camera presets and 100 rotation/elevation combinations, exact aim conversion, 3× close-up, fine aim, identical shot physics in classic/side/cue views.');
+ assert(!errors.length,errors.join(';'));console.log('PASS immediate mobile play view, camera presets and 125 rotation/elevation combinations, exact aim conversion, 3× close-up, fine aim, identical shot physics in classic/side/cue views.');
 }finally{dom.window.close()}
