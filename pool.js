@@ -6,7 +6,7 @@ const W=360,H=720,R=8.1,D=2*R,holes=[[0,0],[W,0],[0,H/2],[W,H/2],[0,H],[W,H]];
 const pocketRadius=y=>y===H/2?18.2:16.5; // visual/capture approximations of 5 and 4.5 inch mouths
 const colors=['#fff9e6','#f9b91c','#1665bc','#cf3023','#6b3996','#f17319','#168956','#8a2028','#121114'];
 let balls,white,turn,groups,shot,angle,pull=0,round=0,live=false,stake=0,tier=0,botTurns=0,placing=false,drag=null,ended=false;
-let sound=true,audio,lastSound=0,spinX=0,spinY=0,calledPocket=-1;
+let sound=true,audio,lastSound=0,spinX=0,spinY=0,calledPocket=-1,rackLift=0;
 const spinLabels={'-1,1':'Top left','0,1':'Top','1,1':'Top right','-1,0':'Left','0,0':'Center','1,0':'Right','-1,-1':'Bottom left','0,-1':'Bottom','1,-1':'Bottom right'};
 const dist=Math.hypot,clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const group=n=>n===8?8:n<8?1:2;
@@ -392,14 +392,14 @@ function drawFurniture(){
  const rail=(a,b,side)=>{
   const u=side==='left'?[-1,0]:side==='right'?[1,0]:side==='top'?[0,-1]:[0,1];
   const n=(p,d,z)=>[p[0]+u[0]*d,p[1]+u[1]*d,z];
-  const bands=[[0,1,0,6,'#071e13'],[1,11,6,12,'#18452b'],[11,14,12,10,'#0b2417'],[14,17,10,10,brass],[17,31,10,10,null],[31,34,10,7,brass],[34,35,7,0,'#100b07']];
+  const bands=[[0,1,0,6,'#071e13'],[1,11,6,12,'#284c31'],[11,14,12,10,'#571e24'],[14,17,10,10,brass],[17,31,10,10,null],[31,34,10,7,brass],[34,35,7,0,'#100b07']];
   for(const [d,e,z,v,c] of bands){const p=[n(a,d,z),n(b,d,z),n(b,e,v),n(a,e,v)];surface(p,c||ebony,c?null:textures.wood)}
   for(const p of [a,b])poly([n(p,0,0),n(p,1,6),n(p,11,12),n(p,14,10),n(p,14,0)],'#112b1d');
  };
  for(const x of [0,W]){const side=x?'right':'left';rail([x,20],[x,H/2-20],side);rail([x,H/2+20],[x,H-20],side);}
  for(const y of [0,H])rail([20,y],[W-20,y],y?'bottom':'top');
- for(let i=1;i<8;i++)if(i!==4)for(const x of [-23,W+23]){const y=i*90;poly([[x,y-3,11],[x+3,y,11],[x,y+3,11],[x-3,y,11]],'#ecd18e')}
- for(let i=1;i<4;i++)for(const y of [-23,H+23]){const x=90*i;poly([[x,y-3,11],[x+3,y,11],[x,y+3,11],[x-3,y,11]],'#ecd18e')}
+ for(let i=1;i<8;i++)if(i!==4)for(const x of [-23,W+23]){const y=i*90;poly([[x,y-4,11],[x+4,y,11],[x,y+4,11],[x-4,y,11]],'#5b391c');poly([[x,y-2.7,11],[x+2.7,y,11],[x,y+2.7,11],[x-2.7,y,11]],'#f2dca6')}
+ for(let i=1;i<4;i++)for(const y of [-23,H+23]){const x=90*i;poly([[x,y-4,11],[x+4,y,11],[x,y+4,11],[x-4,y,11]],'#5b391c');poly([[x,y-2.7,11],[x+2.7,y,11],[x,y+2.7,11],[x-2.7,y,11]],'#f2dca6')}
  for(const [x,y] of holes)pocket(x,y,brass);
 }
 let tableLayer=null,tableLayerKey='';
@@ -416,6 +416,14 @@ function paintFurniture(){
  }
  C.drawImage(tableLayer,0,0,width,height);
 }
+function drawTriangle(){
+ if(ended||round||shot||live&&performance.now()>=rackLift)return;
+ const t=live?clamp(1-(rackLift-performance.now())/700,0,1):0;
+ const z=5+46*t,shift=50*t,a=[W/2,H/4+19+shift,z],b=[W/2-49,H/4-66+shift,z],c=[W/2+49,H/4-66+shift,z];
+ C.save();C.globalAlpha=1-t*.92;
+ poly([a,b,c,a],'#35220b',6);poly([a,b,c,a],'#b2853b',4.6);
+ poly([[a[0],a[1],z+2],[b[0],b[1],z+2],[c[0],c[1],z+2],[a[0],a[1],z+2]],'#ebc77e',1.5);C.restore();
+}
 function draw(){
  C.clearRect(0,0,canvas.clientWidth,canvas.clientHeight);
  C.save();C.translate(viewX,viewY);C.scale(viewZoom,viewZoom);
@@ -427,7 +435,7 @@ function draw(){
  }
  if(!turn&&target(0)===8&&calledPocket>=0)markGuidePocket(holes[calledPocket],'#48e9bb');
  poly([[0,H*3/4],[W,H*3/4]],'#ffffff24',1);dot(...pt(W/2,H/4),2*scale,'#ffffff55');
- if(!shot&&!ended&&!placing){
+ if(live&&!shot&&!ended&&!placing){
   const point=d=>[white.x+d*Math.cos(angle),white.y+d*Math.sin(angle),R];
   if(!turn){
    const {cue,object}=predictGuide(),e=cue.end;
@@ -444,6 +452,7 @@ function draw(){
   poly([point(k),point(k-340)],'#2b140a',8);poly([point(k),point(k-165)],'#ebcc94',5);
   poly([point(k),point(k-5)],'#6cabc9',5);poly([point(k-168),point(k-300)],'#a54d24',6);
  }
+ drawTriangle();
  for(const b of [...balls].sort((a,b)=>pt(a.x,a.y)[1]-pt(b.x,b.y)[1])){
   if(b.out)continue;
   let [x,y]=pt(b.x,b.y,R),r=R*scale*(camera.name==='classic'?.82+.18*b.y/H:1);
@@ -549,6 +558,6 @@ $('start').onclick=()=>{
  tier=Number($('level').value);stake=run?levels[tier]:0;
  if(run&&!run.start(stake)){$('status').textContent='Could not start. Check cash and save availability.';return}
  try{audio??=new AudioContext();audio.resume()}catch{}
- rack();viewZoom=1;viewX=viewY=0;zoomLabel();cameraLabel();live=true;$('stakes').textContent=stake?'Pot $'+stake*2:'Practice';say('I’ve got a good feeling about your chances.');update()
+ rack();rackLift=performance.now()+700;viewZoom=1;viewX=viewY=0;zoomLabel();cameraLabel();live=true;$('stakes').textContent=stake?'Pot $'+stake*2:'Practice';say('I’ve got a good feeling about your chances.');update()
 };
 rack();resize();cameraLabel();requestAnimationFrame(loop);
