@@ -29,7 +29,7 @@ try{
  function shootFrom(view){w.eval('rack();live=true;cameraPreset("'+view+'");launch(-Math.PI/2,950);for(let i=0;i<240;i++)if(shot)step(1/240)');return w.eval('JSON.stringify(balls)')}
  d.getElementById('close-shot').click();assert(w.eval('viewZoom')>1);d.getElementById('full-table').click();assert.equal(w.eval('viewZoom'),1);assert.equal(w.eval('camera.name'),'walk');
  const original=shootFrom('classic');assert.equal(shootFrom('left'),original);assert.equal(shootFrom('cue'),original);for(const name of ['near-left','far-left','far-right'])assert.equal(shootFrom(name),original);
- w.eval('rack();live=true;cameraPreset("right");centerZoom(2);launch(-Math.PI/2,950)');assert.equal(w.eval('viewZoom'),1);assert.equal(w.eval('camera.name'),'right');
+ w.eval('rack();live=true;cameraPreset("right");centerZoom(2);launch(-Math.PI/2,950);for(let i=0;i<160&&shot&&!shot.zoomReleased;i++)step(1/240)');assert.equal(w.eval('viewZoom'),1);assert.equal(w.eval('camera.name'),'right');
  // Direct finger orbit, not menu clicks; the table rotates continuously and does not fire.
  w.eval('rack();live=true;shot=null;turn=0;cameraPreset("walk");');const state=w.eval('JSON.stringify(balls)'),angle0=w.eval('angle'),yaw0=w.eval('camera.yaw');d.getElementById('walk-table').click();
  cv.onpointerdown({pointerId:7,clientX:150,clientY:220});cv.onpointermove({pointerId:7,clientX:370,clientY:270});cv.onpointerup({pointerId:7,clientX:370,clientY:270});

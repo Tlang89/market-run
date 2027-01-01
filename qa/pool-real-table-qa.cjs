@@ -31,6 +31,6 @@ try{
  w.eval('rack();live=true;round=1;white.x=180;white.y=400;balls=[white,{n:1,x:180,y:345,vx:0,vy:0,out:false},{n:2,x:203,y:345,vx:0,vy:0,out:false}];angle=-Math.PI/2;autoZoomActive=false;manualView=false;centerZoom(1);update()');
  const before=w.eval('JSON.stringify([balls,angle,spinX,spinY])');assert(w.eval('focusTightShot()'));assert(w.eval('viewZoom')>1.3);assert.equal(w.eval('JSON.stringify([balls,angle,spinX,spinY])'),before);
  assert.equal(d.getElementById('auto-zoom'),null);w.eval('manualView=true;centerZoom(1)');assert.equal(w.eval('focusTightShot()'),false);w.eval('manualView=false');assert(w.eval('focusTightShot()'));
- w.eval('launch(angle,400)');assert.equal(w.eval('viewZoom'),1);assert(w.eval('shot'));
+ w.eval('launch(angle,400);for(let i=0;i<160&&shot&&!shot.zoomReleased;i++)step(1/240)');assert.equal(w.eval('viewZoom'),1);assert(w.eval('shot'));
  assert(!errors.length,errors.join(';'));console.log('PASS full cabinet fits three iPhone viewports; black eight requires a called pocket; actual correct pot wins, wrong pocket loses; ordinary pots uncalled; chalk restores full English; automatic tight-shot zoom changes no geometry or shot settings.');
 }finally{dom.window.close()}

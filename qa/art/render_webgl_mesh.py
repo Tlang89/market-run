@@ -43,7 +43,7 @@ bind(gl,'glUniform3fv',None,[I,I,c.POINTER(F)])(uniform(p,b'uBallShadows[0]'),16
 vp=bind(gl,'glViewport',None,[I,I,I,I]);vp(0,0,w,h);bind(gl,'glEnable',None,[U])(0x0B71)
 bind(gl,'glDepthFunc',None,[U])(0x0203);bind(gl,'glClearColor',None,[F,F,F,F])(.028,.018,.012,1)
 clear=bind(gl,'glClear',None,[U]);draw=bind(gl,'glDrawArrays',None,[U,I,I]);read=bind(gl,'glReadPixels',None,[I,I,I,I,U,U,P]);err=bind(gl,'glGetError',U,[])
-for yaw,elev,name in [(42,28,'standing'),(90,28,'standing-side'),(-138,28,'standing-far'),(0,90,'top'),(0,48,'play')]:
+for yaw,elev,name in ([] if os.environ.get('POOL_FRAME_ONLY') else [(42,28,'standing'),(90,28,'standing-side'),(-138,28,'standing-far'),(0,90,'top'),(0,48,'play')]):
  y,e=map(math.radians,(yaw,elev));co,si,ce,se=math.cos(y),math.sin(y),math.cos(e),math.sin(e)
  R=np.array([co,-si,0]);UP=np.array([-si*se,-co*se,ce]);FW=np.array([-si*ce,-co*ce,-se]);play=name=='play';eye=np.array([180,360,0 if play else -72])-FW*max(650 if play else 810,min(1240,382/max(.01,se)))
  coords=[]
@@ -64,5 +64,5 @@ if os.environ.get('POOL_CAMERA_JSON'):
  for k,val in [('uEye',cam['eye']),('uRight',cam['right']),('uUp',cam['up']),('uForward',cam['forward'])]:u3(uniform(p,k.encode()),*val)
  u2(uniform(p,b'uSize'),w,h);u2(uniform(p,b'uCenter'),(cam['cx']*q['zoom']+q['panX'])*ratio,(cam['cy']*q['zoom']+q['panY'])*ratio);u1(uniform(p,b'uFocal'),cam['focal']*q['zoom']*ratio)
  clear(0x4100);draw(4,0,len(raw)//10);assert err()==0
- img=c.create_string_buffer(w*h*4);read(0,0,w,h,0x1908,0x1401,img);Image.frombytes('RGBA',(w,h),img.raw).transpose(Image.Transpose.FLIP_TOP_BOTTOM).convert('RGB').save('/workspace/scratch/07f78b041c53/venetian-gpu-autoshot.jpg',quality=92)
+ img=c.create_string_buffer(w*h*4);read(0,0,w,h,0x1908,0x1401,img);Image.frombytes('RGBA',(w,h),img.raw).transpose(Image.Transpose.FLIP_TOP_BOTTOM).convert('RGB').save(os.environ.get('POOL_RENDER_OUTPUT','/workspace/scratch/07f78b041c53/venetian-gpu-autoshot.jpg'),quality=92)
  print('PASS actual far-end auto-shot camera render',flush=True)

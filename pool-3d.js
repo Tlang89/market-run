@@ -52,7 +52,14 @@ void main(){
  else if(mat<3.5){base=vec3(.025,.147,.065)*(.83+.24*noise(p*1.4));base=mix(base,texture2D(uFeltTexture,1.0-abs(mod(p.xy/155.0,2.0)-1.0)).rgb*.93,uHasTextures*.55);rough=.95;}
  else if(mat<4.5){base=vec3(.20,.057,.042)*(.85+.2*noise(p*.4));rough=.6;}
  else if(mat<5.5){base=vec3(.014,.010,.008);rough=.9;}
- else if(mat<6.5){float pat=.6+.18*sin(.13*p.x)*sin(.13*p.y)+.22*noise(p*.45);base=vec3(.17,.085,.059)*pat;rough=.95;}
+ else if(mat<6.5){
+  vec2 q=fract((p.xy+vec2(38.0,24.0))/73.0)-.5;float rad=length(q),a=atan(q.y,q.x);
+  float petal=.21+.065*cos(a*8.0);float flower=1.0-smoothstep(.009,.020,abs(rad-petal));
+  float ring=1.0-smoothstep(.010,.021,abs(rad-.34));float small=1.0-smoothstep(.045,.071,rad);
+  float edgeDist=min(277.5-abs(p.x-180.0),457.5-abs(p.y-360.0));
+  float border=1.0-smoothstep(1.3,2.5,abs(edgeDist-14.0));float band=(1.0-smoothstep(6.0,8.0,abs(edgeDist-29.0)))*(.48+.42*sin((p.x+p.y)*.23));
+  float cream=clamp(flower*.65+ring*.18+small*.64+border*.9+band*.65,0.0,1.0);base=mix(vec3(.055,.028,.021),vec3(.39,.28,.14),cream)*(.85+.19*noise(p*.48));rough=.96;
+ }
  else if(mat<7.5){float plank=step(.975,fract((p.x+18.0*floor(p.y/240.0))/77.0));base=vec3(.14,.079,.043)*(.65+.37*noise(vec3(p.x*.27,p.y*.023,p.z))) * (1.0-plank*.65);rough=.73;}
  else if(mat<9.5){base=vec3(.75,.55,.27);metal=.18;rough=.36;}
  else if(mat<18.5){
@@ -75,7 +82,8 @@ void main(){
  else if(mat<26.5){base=vec3(.54,.30,.13);rough=.29;}
  else if(mat<28.5){base=vec3(.18,.42,.24);rough=.78;}
  else if(mat<29.5){base=vec3(.48,.13,.09);rough=.78;}
- else {base=(mat<30.5?vec3(.07,.035,.02):vec3(.115,.057,.03))*(.8+.22*noise(p*.07));rough=.82;}
+ else if(mat<31.5){base=(mat<30.5?vec3(.07,.035,.02):vec3(.115,.057,.03))*(.8+.22*noise(p*.07));rough=.82;}
+ else{base=vec3(.68,.45,.16)*(.84+.19*sin(p.z*2.8)+.09*noise(p*1.7));rough=.85;}
 
  vec3 lamp=vec3(55,250,460),l=normalize(lamp-p),halfv=normalize(l+v);
  float diffuse=max(0.0,dot(n,l));
@@ -104,7 +112,7 @@ async function init(canvas){
   if(!gl)throw Error('WebGL unavailable');
   program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vertex));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fragment));gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
-  const res=await fetch('pool-venetian.mesh.gz?v=release-18-venetian-carving');if(!res.ok)throw Error('table mesh '+res.status);
+  const res=await fetch('pool-venetian.mesh.gz?v=release-18-brunswick-blend');if(!res.ok)throw Error('table mesh '+res.status);
   let bytes=await res.arrayBuffer();
   const head=new Uint8Array(bytes,0,2);
   if(head[0]===31&&head[1]===139){

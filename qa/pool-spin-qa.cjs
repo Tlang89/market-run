@@ -23,7 +23,7 @@ try{
  assert.equal(gearShot('maple',0),gearShot('ebony',3));assert.equal(w.eval('powderShots'),2);console.log('PASS cue rack, chalk colors, hand powder and unchanged shot outcomes');
  const center=head(0),top=head(1),draw=head(-1);assert(top<center-5,'top must follow forward');assert(draw>center+5,'bottom must draw back');
  function rail(x){
-  setup('white.x=300;white.y=280;balls=[white,{n:1,x:50,y:500,vx:0,vy:0,out:false}]');select(x,0);w.eval('launch(0,500)');return w.eval('(()=>{for(let i=0;i<1000&&white.vx>0;i++)step(1/240);return white.vy})()')
+  setup('white.x=300;white.y=280;balls=[white,{n:1,x:50,y:500,vx:0,vy:0,out:false}]');select(x,0);w.eval('launch(0,500)');return w.eval('(()=>{for(let i=0;i<120&&shot&&!shot.struck;i++)step(1/240);for(let i=0;i<1000&&white.vx>0;i++)step(1/240);return white.vy})()')
  }
  const neutral=rail(0),left=rail(-1),right=rail(1);assert(Math.abs(neutral)<1e-6);assert(left*right<0&&Math.abs(left)>10&&Math.abs(right)>10,'left and right need opposite rail rebound');
  w.eval('while(shot)step(1/240)');assert.equal(w.eval('spinX'),0);assert.equal(w.eval('spinY'),0);assert(!errors.length,errors.join(';'));

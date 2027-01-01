@@ -23,6 +23,7 @@ trim=mat('Black lacquered molding',(.027,.012,.006),0,.35)
 burgundy=mat('Burgundy cushion cap cloth',(.23,.022,.025),0,.82)
 wall=mat('Smoky room walnut',(.032,.018,.012),0,.7)
 walltrim=mat('Dim wall paneling',(.054,.031,.019),0,.7)
+fringe=mat('Woven old-gold pocket cord',(.62,.37,.09),0,.88)
 # Fine procedural material grain for the model proof render; the browser
 # shader uses the same material identifiers and directional grain.
 for m in (wood,wood2,floor):
@@ -89,18 +90,23 @@ def rail(a,b,side):
   return prism(name,q,z0,z1,m,bv)
  # Sculpted Venetian apron: lower edge descends at middle, rises toward legs.
  # Visual body stays outside the cushion collision geometry.
- N=36;ts=[i*L/N for i in range(N+1)];bottom=lambda t:-33-34*sin(pi*t/L)**.68
+ N=36;ts=[i*L/N for i in range(N+1)];bottom=lambda t:-55-17*sin(pi*t/L)**.68
  outer=[local(t,37,bottom(t)) for t in ts]+[local(t,37,-5) for t in reversed(ts)]
  inner=[local(t,15,bottom(t)) for t in ts]+[local(t,15,-5) for t in reversed(ts)]
  n=len(outer);faces=[tuple(range(n)),tuple(range(2*n-1,n-1,-1))]+[(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]
  bevel(mesh('Sculpted Venetian walnut apron',outer+inner,faces,wood),2.0)
  tube('Curved lower molding',[local(t,37.7,bottom(t)+2.0) for t in ts],2.1,trim,8)
  tube('Raised apron highlight',[local(t,38,bottom(t)+5.2) for t in ts],1.15,gold,8)
+ strip('Brunswick heavy apron shoulder',25,39,-48,-40,wood2,1.1,4,L-4)
+ strip('Heavy lower oak rail',26,40,-54,-50,wood,1.1,4,L-4)
  # Recessed panels shaped within the apron. No fake ball return on a drop-pocket table.
  for t0,t1 in [(L*.07,L*.47),(L*.53,L*.93)]:
   panel=[local(t,37.55,bottom(t)+10) for t in [t0+(t1-t0)*j/12 for j in range(13)]]+[local(t,37.55,-21) for t in [t1,t0]]
   mesh('Raised walnut panel',panel,[tuple(range(len(panel)))],wood2)
   tube('Carved panel outline',panel+[panel[0]],1.1,trim,7)
+  t=(t0+t1)/2;z=-30
+  disc=[local(t+4.6*cos(2*pi*j/30),38.7,z+4.6*sin(2*pi*j/30)) for j in range(30)];mesh('Round brass apron rosette',disc,[tuple(range(30))],gold)
+  tube('Embossed round rosette rim',disc+[disc[0]],.55,ivory,5)
  strip('Upper dark sculpted molding',31,40,-12,-7,trim,1)
  strip('Polished rail',12,38,-8,12,wood,3)
  strip('Brass rail cap edge',35,39,6,10,gold,1.4)
@@ -120,7 +126,7 @@ def rail(a,b,side):
 for x in (0,W):
  rail((x,20),(x,338),'left' if x==0 else 'right');rail((x,382),(x,H-20),'left' if x==0 else 'right')
 for y in (0,H):rail((20,y),(W-20,y),'top' if y==0 else 'bottom')
-# Brass diamond sights at the standard 12.5 inch increments.
+# Brass diamond sights remain on the physical geometry landmarks.
 for x in (-24,W+24):
  for y in range(90,H,90):
   if y==H/2:continue
@@ -134,6 +140,10 @@ for x,y in ((2,2),(W-2,2),(2,H-2),(W-2,H-2)):
  cX=x+16*sx;cY=y+16*sy
  rings=[(-217,11,-3*sx,-3*sy),(-212,13,-2*sx,-2*sy),(-203,12,-2*sx,-2*sy),(-193,10,-7*sx,-7*sy),(-181,9,-19*sx,-19*sy),(-163,10,-16*sx,-16*sy),(-145,12,-3*sx,-3*sy),(-126,16,4*sx,4*sy),(-105,23,14*sx,14*sy),(-88,24,10*sx,10*sy),(-68,18,0,0),(-52,19,0,0)]
  lathe('Carved cabriole leg',cX,cY,rings,wood,24)
+ # Brunswick's stepped plinth and substantial oak shoulder blend into the carved leg.
+ box('Brunswick stepped foot plinth',cX-3*sx,cY-3*sy,-216,29,29,8,wood2,1.6)
+ box('Brunswick carved foot base',cX-3*sx,cY-3*sy,-209,25,25,7,wood,1.4)
+ box('Heavy oak shoulder under apron',cX,cY,-61,43,43,19,wood,2)
  lathe('Brass toe band',cX,cY,[(-218,11,-3*sx,-3*sy),(-214,13,-2*sx,-2*sy),(-211,13,-2*sx,-2*sy)],gold,24)
  lathe('Carved knee collar',cX,cY,[(-74,18,1*sx,1*sy),(-70,20,1*sx,1*sy),(-66,20,0,0),(-62,19,0,0)],wood2,24)
  # Raised carved scrolls curl against the outer face instead of flat gilded lines.
@@ -171,11 +181,18 @@ for x,y in ((0,0),(W,0),(0,H/2),(W,H/2),(0,H),(W,H)):
   for d in (-1,1):
    pts=[(x+(r+1-(r*.48)*i/5)*cos(a+d*.8*i/5),y+(r+1-(r*.48)*i/5)*sin(a+d*.8*i/5),-3-48*i/5) for i in range(6)]
    tube('Woven pocket net',pts,.8,gold,5)
- # Decorative hanging leather fringe sits exclusively outside the playing bed.
- for j in range(7):
-  a=lo+(hi-lo)*(j+.5)/7; rr=outer-3
-  ox,oy=x+rr*cos(a),y+rr*sin(a)
-  tube('Hanging leather fringe',[(ox,oy,-8),(ox+1.5*cos(a),oy+1.5*sin(a),-27),(ox+4*cos(a),oy+4*sin(a),-47-(j%3)*4)],1.65,leather,6)
+ # Dense hand-knotted golden pocket tassels, entirely outside the cloth.
+ # A braided band joins the hanging cords; no change to pocket collision mouths.
+ ncord=22 if y!=H/2 else 16;rr=outer-2.2
+ tube('Woven tassel head band',[(x+rr*cos(lo+(hi-lo)*j/30),y+rr*sin(lo+(hi-lo)*j/30),-9) for j in range(31)],2.6,fringe,8)
+ for j in range(ncord):
+  a=lo+(hi-lo)*(j+.5)/ncord;rr=outer-2
+  ox,oy=x+rr*cos(a),y+rr*sin(a);end=-48-(j%4)*2
+  pts=[]
+  for k in range(6):
+   t=k/5;w=.55*sin(j*1.7+k*2.7);q=(rr+5*t*t);pts.append((x+q*cos(a)+w*sin(a),y+q*sin(a)-w*cos(a),-9+(end+9)*t))
+  tube('Individual gold woven cord',pts,1.35,fringe,6)
+  tube('Tassel knotted end',[(pts[-1][0],pts[-1][1],end+3),(pts[-1][0],pts[-1][1],end-1)],1.85,fringe,6)
 
 # Room floor and dark rug give the table a grounded shadow; no second table.
 box('Floor',180,360,-225,4000,4000,8,floor,0)
@@ -199,7 +216,7 @@ dg=bpy.context.evaluated_depsgraph_get();out=bytearray();tri=0
 for obj in list(bpy.context.scene.objects):
  if obj.type!='MESH':continue
  eo=obj.evaluated_get(dg);me=eo.to_mesh();me.calc_loop_triangles();M=eo.matrix_world;N=M.to_3x3().inverted().transposed()
- mi=24 if obj.data.materials[0]==burgundy else 30 if obj.data.materials[0]==wall else 31 if obj.data.materials[0]==walltrim else mats.index(obj.data.materials[0])
+ mi=24 if obj.data.materials[0]==burgundy else 30 if obj.data.materials[0]==wall else 31 if obj.data.materials[0]==walltrim else 32 if obj.data.materials[0]==fringe else mats.index(obj.data.materials[0])
  for t in me.loop_triangles:
   tri+=1
   for li in t.loops:
