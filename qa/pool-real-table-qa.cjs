@@ -28,9 +28,9 @@ try{
  prepare();w.eval('balls[1].n=1;update()');assert.equal(d.getElementById('call-pocket').hidden,true);
  w.eval('rack();live=true;chalk=10;spinX=1;spinY=0;update()');assert(w.eval('chalkGrip()')<.7);assert.equal(d.getElementById('chalk-cue').textContent,'Chalk needed');d.getElementById('chalk-cue').click();assert.equal(w.eval('chalk'),100);assert.equal(w.eval('chalkGrip()'),1);w.eval('launch(angle,400)');assert(w.eval('chalk')<100);assert(w.eval('shot.side')===1);
  // Tight aim assistance must not alter any actual geometry or shot settings.
- w.eval('rack();live=true;round=1;white.x=180;white.y=400;balls=[white,{n:1,x:180,y:345,vx:0,vy:0,out:false},{n:2,x:203,y:345,vx:0,vy:0,out:false}];angle=-Math.PI/2;autoZoomEnabled=true;autoZoomActive=false;manualView=false;centerZoom(1);update()');
+ w.eval('rack();live=true;round=1;white.x=180;white.y=400;balls=[white,{n:1,x:180,y:345,vx:0,vy:0,out:false},{n:2,x:203,y:345,vx:0,vy:0,out:false}];angle=-Math.PI/2;autoZoomActive=false;manualView=false;centerZoom(1);update()');
  const before=w.eval('JSON.stringify([balls,angle,spinX,spinY])');assert(w.eval('focusTightShot()'));assert(w.eval('viewZoom')>1.3);assert.equal(w.eval('JSON.stringify([balls,angle,spinX,spinY])'),before);
- d.getElementById('auto-zoom').click();assert.equal(w.eval('viewZoom'),1);assert.equal(w.eval('focusTightShot()'),false);assert.equal(w.eval('viewZoom'),1);d.getElementById('auto-zoom').click();assert(w.eval('viewZoom')>1.3);
+ assert.equal(d.getElementById('auto-zoom'),null);w.eval('manualView=true;centerZoom(1)');assert.equal(w.eval('focusTightShot()'),false);w.eval('manualView=false');assert(w.eval('focusTightShot()'));
  w.eval('launch(angle,400)');assert.equal(w.eval('viewZoom'),1);assert(w.eval('shot'));
- assert(!errors.length,errors.join(';'));console.log('PASS full cabinet fits three iPhone viewports; black eight requires a called pocket; actual correct pot wins, wrong pocket loses; ordinary pots uncalled; chalk restores full English; optional tight-shot zoom changes no geometry or shot settings.');
+ assert(!errors.length,errors.join(';'));console.log('PASS full cabinet fits three iPhone viewports; black eight requires a called pocket; actual correct pot wins, wrong pocket loses; ordinary pots uncalled; chalk restores full English; automatic tight-shot zoom changes no geometry or shot settings.');
 }finally{dom.window.close()}

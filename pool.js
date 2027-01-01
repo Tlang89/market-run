@@ -146,7 +146,7 @@ function bot(){
  pull=50;setTimeout(()=>{if(live&&turn&&!shot)launch(angle,plan.p)},490)
 }
 let C=ctx;const pi=Math.PI;
-let scale,ox,oy,viewZoom=1,viewX=0,viewY=0,autoZoomEnabled=true,autoZoomActive=false,manualView=false;
+let scale,ox,oy,viewZoom=1,viewX=0,viewY=0,autoZoomActive=false,manualView=false;
 let camera={name:'photo',yaw:0,elevation:50};
 const cameraNames={photo:'Photo table','wide-photo':'Room view',classic:'Classic',top:'Overhead',near:'Near end',far:'Far end',left:'Left rail',right:'Right rail',corner:'Corner',cue:'Cue close-up',custom:'Custom'};
 const radians=d=>d*Math.PI/180;
@@ -178,13 +178,13 @@ function limitView(){
  const w=canvas.clientWidth,h=canvas.clientHeight;
  viewX=clamp(viewX,w*(1-viewZoom),0);viewY=clamp(viewY,h*(1-viewZoom),0);
 }
-function zoomLabel(){$('auto-zoom').textContent='Auto zoom '+(autoZoomEnabled?'on':'off');$('auto-zoom').setAttribute('aria-pressed',String(autoZoomEnabled));$('zoom-pool').textContent='Zoom '+Number(viewZoom.toFixed(1))+'×';$('zoom-pool').setAttribute('aria-label','Zoom table view, '+Number(viewZoom.toFixed(1))+' times')}
+function zoomLabel(){$('zoom-pool').textContent='Zoom '+Number(viewZoom.toFixed(1))+'×';$('zoom-pool').setAttribute('aria-label','Zoom table view, '+Number(viewZoom.toFixed(1))+' times')}
 function zoomTo(z,x,y,bx,by){
  viewZoom=clamp(z,1,3.5);viewX=x-bx*viewZoom;viewY=y-by*viewZoom;limitView();zoomLabel();
 }
 function centerZoom(z){const [x,y]=pt(white.x,white.y,R);zoomTo(z,canvas.clientWidth/2,canvas.clientHeight*.55,x,y)}
 function focusTightShot(force=false){
- if(!live||turn||shot||placing||!round||!autoZoomEnabled&&!force||manualView&&!force)return false;
+ if(!live||turn||shot||placing||!round||manualView&&!force)return false;
  const {hit,distance}=aimContact();
  if(!hit)return false;
  const crowded=balls.some(b=>!b.out&&b!==white&&b!==hit&&Math.hypot(b.x-hit.x,b.y-hit.y)<D*2.35);
@@ -607,7 +607,6 @@ canvas.onpointerup=e=>{
 };
 canvas.onpointercancel=e=>{pointers.delete(e.pointerId);drag=null;pull=0;if(!pointers.size){pinch=null;pinchConsumed=false}};
 $('zoom-pool').onclick=()=>{autoZoomActive=false;manualView=true;centerZoom(viewZoom<1.2?1.5:viewZoom<1.8?2:1)};
-$('auto-zoom').onclick=()=>{autoZoomEnabled=!autoZoomEnabled;manualView=false;if(!autoZoomEnabled)resetAutoView();else focusTightShot();zoomLabel()};
 $('camera-open').onclick=()=>{$('camera-picker').showModal();cameraLabel()};
 $('camera-close').onclick=()=>$('camera-picker').close();
 document.querySelectorAll('[data-camera]').forEach(b=>b.onclick=()=>{autoZoomActive=false;manualView=true;cameraPreset(b.dataset.camera);$('camera-picker').close()});
@@ -630,7 +629,7 @@ function info(title,content,leave){
  $('ok').textContent=leave?'Forfeit':'Got it';$('cancel').hidden=!leave;
  $('ok').onclick=()=>{d.close();if(leave)run.close()};$('cancel').onclick=()=>d.close();d.showModal()
 }
-$('rules').onclick=()=>info('House rules','<p>Tap to aim. Fine tune with arrows. Set power and shoot, or drag back from white and release. Choose View for overhead, side, end, or cue close-up. Rotate and change elevation without moving any balls. Auto zoom on focuses on tight or crowded shots, then returns to the full table for ball motion. Turn it off any time. Pinch to zoom and move the table with two fingers, or tap Zoom for 1×, 1.5× and 2× views. Tap Spin to choose where your cue hits the white ball: top follows, bottom draws back, left or right changes the cushion rebound. Spin resets after each shot. Chalk the cue when the chalk level is low to restore full control of off-center shots. White dots estimate the cue ball path; gold dots estimate the struck ball’s route, including banks. A glowing gold pocket is a possible pot, not a guarantee.</p><p>The break leaves the table open. An eight on the break is spotted again unless you scratch. Your first legal pot after the break sets solids or stripes. Keep shooting when you sink your own.</p><p>Hit your group first, then pocket a ball or reach a rail. A foul gives ball in hand. Clear your group before sinking the eight. Call the pocket only for the final black eight. An early eight, wrong called pocket, or scratch while pocketing it loses. Banks and trick shots are legal.</p>');
+$('rules').onclick=()=>info('House rules','<p>Tap to aim. Fine tune with arrows. Set power and shoot, or drag back from white and release. Choose View for overhead, side, end, or cue close-up. Rotate and change elevation without moving any balls. Tight or crowded shots automatically focus on the cue and target, then return to the full table for ball motion. Manual zoom is for inspecting the shot. Pinch to zoom and move the table with two fingers, or tap Zoom for 1×, 1.5× and 2× views. Tap Spin to choose where your cue hits the white ball: top follows, bottom draws back, left or right changes the cushion rebound. Spin resets after each shot. Chalk the cue when the chalk level is low to restore full control of off-center shots. White dots estimate the cue ball path; gold dots estimate the struck ball’s route, including banks. A glowing gold pocket is a possible pot, not a guarantee.</p><p>The break leaves the table open. An eight on the break is spotted again unless you scratch. Your first legal pot after the break sets solids or stripes. Keep shooting when you sink your own.</p><p>Hit your group first, then pocket a ball or reach a rail. A foul gives ball in hand. Clear your group before sinking the eight. Call the pocket only for the final black eight. An early eight, wrong called pocket, or scratch while pocketing it loses. Banks and trick shots are legal.</p>');
 $('exit').hidden=!run;$('exit').onclick=()=>live?info('Leave the rack?','<p>You lose your game cash stake.</p>',true):run.close();
 const levels=run?run.levels:[0,1,2];
 levels.forEach((n,i)=>$('level').add(new Option(run?'$'+n+' stake':['Low stakes','Mid stakes','High stakes'][i],i)));
