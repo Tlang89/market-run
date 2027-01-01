@@ -1348,3 +1348,65 @@ button:focus-visible,
 .pusher-domino-overlay{padding:0!important;inset:0;display:block!important;background:#0a0907;z-index:9999!important;overflow:hidden}.pusher-domino-overlay iframe{display:block;width:100%;height:100%;height:100dvh;border:0;background:#0a0907}
 
 .pusher-eddy-overlay{padding:0!important;inset:0;display:block!important;background:#0a0907;z-index:9999!important;overflow:hidden}.pusher-eddy-overlay iframe{display:block;width:100%;height:100%;height:100dvh;border:0;background:#0a0907}
+
+/* Release 17: ATM reward receipts, ticket clues and mechanical Blue Lantern.
+   Existing entrance, street art and menu identity are unchanged. */
+.secret-reward-card{margin:0 0 12px;border:2px solid #ac8a47;border-radius:8px;overflow:hidden;position:relative;background:#16100a;min-height:140px}
+.secret-reward-card img{display:block;width:100%;height:clamp(150px,30vh,270px);object-fit:cover;filter:brightness(.78)}
+.secret-reward-card figcaption{padding:10px;background:linear-gradient(#251d10,#0c0a07);display:grid;grid-template-columns:42px 1fr;gap:2px 8px;align-items:center;color:#f6deb0}
+.secret-reward-card figcaption span{grid-row:1/3;color:#efc66b;font-size:34px;text-align:center}
+.secret-reward-card figcaption b{font-size:18px}.secret-reward-card figcaption small{font-size:14px;color:#e1c58e}
+.secret-confirmation{color:#b4e0ae;text-align:center;line-height:1.5}.secret-ticket-clue{display:grid;gap:5px;margin:12px 0 0;padding:12px;background:#241d12;color:#f4d391;border:1px dashed #b08b53;border-radius:6px;text-align:left}
+.secret-ticket-clue small{color:#cfb48b}.secret-ticket-clue strong{font-size:19px;letter-spacing:.2px}.secret-ticket-clue span{font-size:13px;color:#e3ceb0}
+.blue-lantern-room{background:linear-gradient(#070d12,#040709)!important}
+.blue-lantern-machine{width:min(100%,420px);margin:auto;padding:12px;border:4px ridge #9b7642;border-radius:26px 26px 10px 10px;background:linear-gradient(130deg,#322519,#100e0b 43%,#33251a);box-shadow:0 0 20px #000b;text-align:center;color:#fff1c3}
+.blue-lantern-marquee{background:linear-gradient(#0b2f41,#12202c);border:2px solid #8fbcbb;border-radius:12px;padding:12px 4px 10px;box-shadow:inset 0 0 15px #4acadf44;font:700 clamp(18px,6vw,28px) Georgia,serif;text-shadow:0 0 12px #77e8f0;color:#ceffff}
+.blue-lantern-marquee small{display:block;font:700 10px system-ui;letter-spacing:2px;color:#b3e5e9}
+.blue-lantern-reels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:8px;margin:12px 0;border:4px ridge #b7a077;background:#080707;border-radius:8px;overflow:hidden}
+.blue-lantern-reels span{background:linear-gradient(#9d927e,#f3eedb 22%,#fffbe9 50%,#f2e9d5 75%,#958675);border:1px solid #756846;border-radius:3px;min-height:82px;display:grid;place-items:center;font:900 clamp(32px,12vw,62px) Georgia,serif;color:#982925;text-shadow:0 1px #fff}
+.blue-lantern-reels span.spinning{animation:slotRoll .12s linear infinite}
+@keyframes slotRoll{0%{transform:translateY(-24%);filter:blur(2px)}50%{transform:translateY(12%);filter:blur(4px)}100%{transform:translateY(24%);filter:blur(2px)}}
+.blue-lantern-wallet{border:1px solid #6b744f;background:#0c120b;border-radius:5px;padding:8px;margin:10px 0;color:#acf3a2}
+.blue-lantern-wallet small{display:block;font-size:11px;letter-spacing:1px}.blue-lantern-wallet strong{font:700 24px monospace}
+.blue-lantern-machine #blue-result{min-height:2.7em;font-weight:700}
+.blue-lantern-machine .blue-lantern-spin{width:100%;min-height:52px;background:linear-gradient(#ffe1a3,#bb873e);color:#1b1005;font-weight:900;border:2px solid #bf945d}
+.blue-lantern-machine details{margin-top:12px;text-align:left;font-size:13px;color:#ece0c6}.blue-lantern-machine details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:center;font-weight:700}
+@media(prefers-reduced-motion:reduce){.blue-lantern-reels span.spinning{animation:none}}
+
+.blue-lantern-cabinet{position:relative;width:min(100%,360px);margin:8px auto 0;overflow:hidden;border-radius:8px;aspect-ratio:1122/1402}
+.blue-lantern-cabinet img{display:block!important;width:100%!important;height:100%!important;max-height:none!important;object-fit:fill!important;border:0!important;margin:0!important}
+.blue-lantern-cabinet .blue-lantern-reels{position:absolute;top:37.7%;left:27.3%;width:50.6%;height:19.6%;gap:7%;margin:0;padding:0;background:transparent;border:0;overflow:hidden;border-radius:0;grid-template-columns:repeat(3,minmax(0,1fr))}
+.blue-lantern-cabinet .blue-lantern-reels span{min-height:0;font-size:clamp(21px,9vw,38px);border-radius:3px;border:1px solid #705d47}
+
+/* No-fare banking shortcut stays visible in the main header on every tab. */
+.gameBarTools{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.gameBarTools #global-atm{min-width:58px;min-height:44px;font-weight:1000;background:linear-gradient(#f5d96e,#c89a26);color:#181004;border:1px solid #ffdf80}
+@media(max-width:520px){.gameBar{gap:5px}.gameBarTitle{font-size:clamp(17px,4.8vw,24px);white-space:nowrap}.gameBarTools{gap:4px}.gameBarTools button{padding-inline:7px;min-height:44px;font-size:11px}.gameBarTools #global-atm{min-width:52px;font-size:13px}}
+
+/* A discovered location is a real destination, never a repeated reward. */
+#blue-destination{display:flex;align-items:center;justify-content:space-between;gap:9px;width:100%;min-height:54px;padding:10px 12px;border:1px solid #78c1d2;background:linear-gradient(105deg,#0f3545,#101c24);color:#defaff}
+#blue-destination[hidden]{display:none!important}#blue-destination strong{font-size:16px;color:#bdefff}#blue-destination small{font-size:12px;color:#c8e4ea}
+.atm-closeup #atm-blue-lantern{width:100%;min-height:48px;margin:9px 0 4px;background:linear-gradient(#143a48,#0d2632);color:#d8f5ff;border:1px solid #84bccd;font-weight:900;letter-spacing:.5px}
+.atm-closeup #repeat-blue-lantern{display:block;width:100%;margin:8px 0;min-height:48px}
+
+/* Original Comedian portrait as the rare Joker reel face. */
+.blue-lantern-cabinet .blue-lantern-reels .joker-symbol{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px}
+.blue-lantern-cabinet .blue-lantern-reels .joker-symbol img{width:100%!important;height:76%!important;object-fit:cover!important;object-position:53% 30%!important;border-radius:2px!important;filter:sepia(.12)}
+.blue-lantern-reels .joker-symbol b{color:#982925;font:900 clamp(8px,2vw,13px) Georgia,serif;line-height:1.05;letter-spacing:-.2px}
+.blue-lantern-machine #blue-result.jackpot{color:#ffe598;font-weight:1000;text-shadow:0 0 8px #bf872b}
+
+/* The original photographic cabinet stays intact. The original handle is
+   composited over its matching wall only while the mechanism moves. */
+.blue-lantern-cabinet .blue-lever-motion{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;visibility:hidden;overflow:hidden}
+.blue-lantern-cabinet.lever-pulled .blue-lever-motion{visibility:visible}
+.blue-moving-lever{transform-box:view-box;transform-origin:89.5% 52.55%}
+.blue-lantern-cabinet.lever-pulled .blue-moving-lever{animation:blueLeverPull .76s cubic-bezier(.29,.68,.31,1) both}
+@keyframes blueLeverPull{0%{transform:none}38%{transform:rotate(-8deg) scaleY(.28)}55%{transform:rotate(-6deg) scaleY(.34)}84%{transform:rotate(2deg) scaleY(1.025)}100%{transform:none}}
+.blue-lantern-cabinet button.blue-handle{position:absolute;left:85.5%;top:27%;width:14.5%;height:27%;z-index:3;min-height:44px;min-width:44px;border:0!important;background:transparent!important;box-shadow:none!important;padding:0;margin:0;cursor:pointer;touch-action:manipulation}
+.blue-lantern-cabinet button.blue-handle:focus-visible{outline:2px solid #d8c38d;outline-offset:-3px;border-radius:14px}
+.blue-lantern-cabinet button.blue-handle:disabled{cursor:default;opacity:1}
+@media(prefers-reduced-motion:reduce){.blue-lantern-cabinet .blue-lever-motion{visibility:hidden!important}.blue-moving-lever{animation:none!important}}
+
+.blue-lantern-wallet .blue-cash-ledger{margin-top:5px;letter-spacing:0;color:#d6dcc3;font-size:12px;line-height:1.35}
+
+.music-off-control{min-height:44px;padding:7px 10px;border:1px solid #8b7444;border-radius:8px;background:#17140f;color:#eee0af;font-weight:700}.music-off-control[aria-pressed=true]{border-color:#a6b9a3;color:#d7e8cf}#music-off-action{display:block;width:100%;margin:6px 0;background:#191710;text-align:center}
