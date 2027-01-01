@@ -30,6 +30,7 @@ uniform vec3 uEye;
 uniform vec2 uSize;
 uniform sampler2D uWoodTexture,uFeltTexture;
 uniform float uHasTextures;
+uniform float uLampTime;
 uniform vec3 uBallShadows[16];
 float hash(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
 float noise(vec3 p){
@@ -83,7 +84,15 @@ void main(){
  else if(mat<28.5){base=vec3(.18,.42,.24);rough=.78;}
  else if(mat<29.5){base=vec3(.48,.13,.09);rough=.78;}
  else if(mat<31.5){base=(mat<30.5?vec3(.07,.035,.02):vec3(.115,.057,.03))*(.8+.22*noise(p*.07));rough=.82;}
- else{base=vec3(.68,.45,.16)*(.84+.19*sin(p.z*2.8)+.09*noise(p*1.7));rough=.85;}
+ else if(mat<32.5){base=vec3(.68,.45,.16)*(.84+.19*sin(p.z*2.8)+.09*noise(p*1.7));rough=.85;}
+ else if(mat<33.5){base=vec3(.47,.33,.26);rough=.58;}
+ else if(mat<34.5){base=vec3(.35,.15,.09);rough=.64;}
+ else if(mat<35.5){base=vec3(.075,.078,.077)*(.9+.1*noise(p*.3));rough=.87;}
+ else if(mat<36.5){base=vec3(.78,.72,.61);rough=.75;}
+ else if(mat<37.5){base=vec3(.045,.026,.018);rough=.55;}
+ else if(mat<38.5){base=vec3(.16,.04,.048)*(.9+.1*noise(p*.3));rough=.82;}
+ else if(mat<40.5){base=vec3(.038,.035,.031);rough=.6;}
+ else {base=vec3(.60,.47,.39);rough=.74;}
 
  vec3 lamp=vec3(55,250,460),l=normalize(lamp-p),halfv=normalize(l+v);
  float diffuse=max(0.0,dot(n,l));
@@ -91,12 +100,12 @@ void main(){
  float spec=pow(max(0.0,dot(n,halfv)),mix(90.0,7.0,rough))*(.12+metal*.55+(mat>=9.5&&mat<18.5?.85:0.0));
  float edge=pow(1.0-max(0.0,dot(n,v)),3.0)*(.035+metal*.12);
  float att=1.0/(1.0+dot((lamp-p)/720.0,(lamp-p)/720.0)*.48);
- vec3 lightColor=vec3(1.0,.83,.61);
+ vec3 lightColor=vec3(1.0,.83,.61);float lampLife=.985+.015*sin(uLampTime*.65);
  float occlusion=(mat>5.5&&mat<7.5)?1.0-.45*exp(-pow((p.x-180.0)/210.0,4.0)-pow((p.y-360.0)/390.0,4.0)):1.0;
  // Contact shadows on cloth make the balls sit on the bed, rather than float.
  if(mat>2.5&&mat<3.5){for(int i=0;i<16;i++){vec3 b=uBallShadows[i];vec2 d=(p.xy-b.xy)/vec2(9.5,10.5);occlusion*=1.0-b.z*.62*exp(-dot(d,d)*1.6);}float rail=min(min(p.x,360.0-p.x),min(p.y,720.0-p.y));occlusion*=.72+.28*smoothstep(0.0,23.0,rail);}
  float ambient=(mat<1.5||(mat>8.5&&mat<9.5))?.66:.38;
- vec3 col=base*(ambient+diffuse*1.48*att+bounce*.30)*occlusion*vec3(1.07,.95,.85)+lightColor*(spec*att+edge);
+ vec3 col=base*(ambient+diffuse*1.48*att*lampLife+bounce*.30)*occlusion*vec3(1.07,.95,.85)+lightColor*(spec*att+edge);
  float fog=clamp((vDepth-1600.0)/1800.0,0.0,.86);
  col=mix(col,vec3(.038,.022,.016),fog);
  gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);
@@ -129,17 +138,41 @@ async function init(canvas){
 }
 const sphereCache=[];
 (function(){const m=12,n=20;const v=(j,k)=>{const a=Math.PI*j/m,b=2*Math.PI*k/n;return [Math.sin(a)*Math.cos(b),Math.sin(a)*Math.sin(b),Math.cos(a)]};for(let j=0;j<m;j++)for(let k=0;k<n;k++){const p=v(j,k),q=v(j+1,k),r=v(j+1,k+1),t=v(j,k+1);sphereCache.push([p,q,r],[p,r,t]);}})();
+const detailSphere=[];
+(function(){const m=8,n=12;const v=(j,k)=>{const a=Math.PI*j/m,b=2*Math.PI*k/n;return [Math.sin(a)*Math.cos(b),Math.sin(a)*Math.sin(b),Math.cos(a)]};for(let j=0;j<m;j++)for(let k=0;k<n;k++){const p=v(j,k),q=v(j+1,k),r=v(j+1,k+1),t=v(j,k+1);detailSphere.push([p,q,r],[p,r,t]);}})();
 function meshForScene(scene){
  const data=[];
  function vert(p,n,mat){data.push([p[0],p[1],p[2],n[0],n[1],n[2],mat]);}
- function sphere(b){const base=10+(b.n>8?b.n-8:b.n);for(const tri of sphereCache){const band=tri.reduce((s,n)=>s+n[2],0)/3;const mat=b.n>8&&Math.abs(band)>.57?10:base;for(const n of tri)vert([b.x+n[0]*8.1,b.y+n[1]*8.1,8.1+n[2]*8.1],n,mat);}}
+ function qRotate(v,q){if(!q)return v;const [a,b,c,d]=q,[x,y,z]=v;const tx=2*(b*z-c*y),ty=2*(c*x-a*z),tz=2*(a*y-b*x);return [x+d*tx+b*tz-c*ty,y+d*ty+c*tx-a*tz,z+d*tz+a*ty-b*tx]}
+ function sphere(b){const base=10+(b.n>8?b.n-8:b.n);for(const tri of sphereCache){const band=tri.reduce((s,n)=>s+n[2],0)/3;const mat=b.n>8&&Math.abs(band)>.57?10:base;for(const n of tri){const nr=qRotate(n,b.roll);vert([b.x+nr[0]*8.1,b.y+nr[1]*8.1,(b.z??8.1)+nr[2]*8.1],nr,mat);}}}
+ function ellipsoid(center,radii,dx,dy,mat){const detail=Math.max(...radii)>10?sphereCache:detailSphere;for(const tri of detail){for(const n of tri){const p=[center[0]+dx*n[0]*radii[0]-dy*n[1]*radii[1],center[1]+dy*n[0]*radii[0]+dx*n[1]*radii[1],center[2]+n[2]*radii[2]];const norm=[dx*n[0]/radii[0]-dy*n[1]/radii[1],dy*n[0]/radii[0]+dx*n[1]/radii[1],n[2]/radii[2]],len=Math.hypot(...norm)||1;vert(p,norm.map(x=>x/len),mat);}}}
+ function actorHands(q,actor,rear,slope){
+  const dx=Math.cos(q.angle),dy=Math.sin(q.angle),side=-1,skin=33,shirt=36,suit=actor.house?38:35;
+  const at=(d,l,z)=>[q.x-dx*d-dy*l,q.y-dy*d+dx*l,z],height=d=>8.1+Math.max(0,d-8)*slope;
+  // Bridge palm rests alongside the shaft, fingers form a stable open bridge.
+  const bridge=Math.min(63,Math.max(22,rear-12)),palm=at(bridge+7,side*17,Math.max(4.5,height(bridge)-6));
+  ellipsoid(palm,[16,13,4.5],dx,dy,skin);
+  for(let j=0;j<4;j++){const lateral=side*(7+j*6),baseZ=Math.max(4.7,height(bridge)-6);const start=at(bridge-1,lateral,baseZ),joint=at(bridge-11,side*(6+j*7),bridge<rear-7?3.5:14.5),end=at(bridge-23+(j===3?6:0),side*(5+j*8),bridge<rear-7?2.6:14);ellipsoid(start,[4,3.1,2.6],dx,dy,skin);tube(start,joint,3.0,2.65,skin);ellipsoid(joint,[2.9,2.65,2.5],dx,dy,skin);tube(joint,end,2.55,1.9,skin);ellipsoid(end,[3,2.05,1.9],dx,dy,skin);ellipsoid([end[0]+dx,end[1]+dy,end[2]+1.3],[2.1,1.38,.65],dx,dy,41);}
+  // Thumb reaches toward the index without covering the cue path or target.
+  const t0=at(bridge+8,side*8,Math.max(5,height(bridge)-4)),tMid=at(bridge+1,side*4.6,Math.max(6,height(bridge)-1)),t1=at(bridge-7,side*3.6,height(bridge)+.1);ellipsoid(t0,[5,4,3.4],dx,dy,skin);tube(t0,tMid,3.3,2.9,skin);ellipsoid(tMid,[3,2.8,2.5],dx,dy,skin);tube(tMid,t1,2.8,2.4,skin);ellipsoid(t1,[2.9,2.4,2.0],dx,dy,skin);
+  const wrist=at(bridge+25,side*17,Math.max(7,height(bridge)-1));ellipsoid(wrist,[9,7,4.8],dx,dy,skin);tube(palm,wrist,7,6,skin);const cuff=at(bridge+39,side*17,Math.max(13,height(bridge)+8));tube(wrist,cuff,6,8,shirt);const sleeve=at(bridge+80,side*23,Math.max(20,height(bridge)+18));tube(cuff,sleeve,8,11,suit);
+  // Grip palm follows the moving cue precisely. Fingers curl below the shaft.
+  const gd=q.pull+13+286,gz=height(gd),grip=at(gd,7,gz+3);ellipsoid(grip,[15,8,6],dx,dy,skin);
+  for(let j=0;j<4;j++){const d=gd-10+j*6,top=at(d,5,gz+7),bottom=at(d,-2,gz-5);tube(top,bottom,2.7,2.4,skin);ellipsoid(bottom,[3,2.4,2.3],dx,dy,skin);}
+  const gw=at(gd+19,12,gz+6),gc=at(gd+33,16,gz+10);tube(grip,gw,7,6,skin);tube(gw,gc,6,9,shirt);
+  // Only show the full person when the camera is looking from another side;
+  // in the player's first-person view only the practical hands and cue appear.
+  if(actor.showBody){const body=Math.max(rear+103,gd-q.pull-55),hip=at(body,26,-82),chest=at(body-36,20,15),head=at(body-58,15,77);ellipsoid(hip,[31,35,28],dx,dy,suit);ellipsoid(chest,[42,38,48],dx,dy,suit);ellipsoid(head,[18,19,23],dx,dy,skin);ellipsoid([head[0]+dx*16,head[1]+dy*16,head[2]-3],[5,4.5,5],dx,dy,skin);for(const l of [-1,1])ellipsoid([head[0]-dy*18*l,head[1]+dx*18*l,head[2]-1],[4,3,6],dx,dy,skin);ellipsoid([head[0]-dx*3,head[1]-dy*3,head[2]+11],[18,20,13],dx,dy,37);const neck=at(body-51,16,48);tube(chest,neck,14,12,suit);tube(neck,head,10,10,skin);const shoulder=at(body-39,39,29);const elbow=at(body-20,51,gz+17);tube(shoulder,elbow,11,10,suit);tube(elbow,gc,10,9,suit);const shoulder2=at(body-40,-19,17);tube(shoulder2,sleeve,11,10,suit);for(const l of [11,42]){const upper=at(body,l,-95),knee=at(body+9,l,-153),foot=at(body+4,l,-207);tube(upper,knee,15,12,39);tube(knee,foot,12,7,39);ellipsoid(at(body-8,l,-213),[22,11,6],dx,dy,39);}}
+ }
+
  function tube(a,b,r0,r1,mat){
   const dv=b.map((v,i)=>v-a[i]),length=Math.hypot(...dv);if(length<.001)return;
   const d=dv.map(x=>x/length),u0=[-d[1],d[0],0],ul=Math.hypot(...u0)||1,u=u0.map(x=>x/ul),v=[d[1]*u[2]-d[2]*u[1],d[2]*u[0]-d[0]*u[2],d[0]*u[1]-d[1]*u[0]];
   for(let k=0;k<12;k++){const ns=[k,k+1].map(i=>u.map((x,j)=>x*Math.cos(i*Math.PI/6)+v[j]*Math.sin(i*Math.PI/6)));const [x,y]=ns,A=a.map((q,i)=>q+x[i]*r0),B=a.map((q,i)=>q+y[i]*r0),C=b.map((q,i)=>q+y[i]*r1),D=b.map((q,i)=>q+x[i]*r1);for(const [p,n] of [[A,x],[B,y],[C,y],[A,x],[C,y],[D,x]])vert(p,n,mat);}
  }
  for(const b of scene?.balls||[])if(!b.out&&Number.isFinite(b.x)&&Number.isFinite(b.y))sphere(b);
- if(scene?.cue){const q=scene.cue,dx=Math.cos(q.angle),dy=Math.sin(q.angle),rearX=dx>0?q.x/Math.max(.001,dx):(360-q.x)/Math.max(.001,-dx),rearY=dy>0?q.y/Math.max(.001,dy):(720-q.y)/Math.max(.001,-dy),rear=Math.min(rearX,rearY),slope=Math.min(.85,Math.max(.035,9.6/Math.max(11,rear-8))),at=d=>[q.x-dx*(q.pull+13+d),q.y-dy*(q.pull+13+d),8.1+Math.max(0,q.pull+5+d)*slope];const tip={blue:23,green:28,red:29}[q.tip]||23,butt={maple:26,walnut:21,ebony:25}[q.style]||21;tube(at(0),at(3),2.2,2.2,tip);tube(at(3),at(14),2.2,2.25,22);tube(at(14),at(255),2.25,4,20);tube(at(255),at(400),4,5.1,butt);tube(at(400),at(415),5.1,5.1,q.style==='ebony'?25:22);if(q.style==='ebony'){tube(at(256),at(261),4.08,4.08,2);tube(at(393),at(398),5.14,5.14,2);}}
+ if(scene?.cue){const q=scene.cue,dx=Math.cos(q.angle),dy=Math.sin(q.angle),rearX=dx>0?q.x/Math.max(.001,dx):(360-q.x)/Math.max(.001,-dx),rearY=dy>0?q.y/Math.max(.001,dy):(720-q.y)/Math.max(.001,-dy),rear=Math.min(rearX,rearY),slope=Math.min(.85,Math.max(.035,9.6/Math.max(11,rear-8))),at=d=>[q.x-dx*(q.pull+13+d),q.y-dy*(q.pull+13+d),8.1+Math.max(0,q.pull+5+d)*slope];const tip={blue:23,green:28,red:29}[q.tip]||23,butt={maple:26,walnut:21,ebony:25}[q.style]||21;tube(at(0),at(3),2.2,2.2,tip);tube(at(3),at(14),2.2,2.25,22);tube(at(14),at(255),2.25,4,20);tube(at(255),at(400),4,5.1,butt);tube(at(400),at(415),5.1,5.1,q.style==='ebony'?25:22);if(q.style==='ebony'){tube(at(256),at(261),4.08,4.08,2);tube(at(393),at(398),5.14,5.14,2);}if(scene.actor)actorHands(q,scene.actor,rear,slope);}
+ for(const b of scene?.drops||[])if(Number.isFinite(b.z)){sphere(b);const r=b.pocket===2||b.pocket===3?19:17.5,v=Math.sin(b.phase*6.283*1.4)*(1-b.phase)*6;for(let j=0;j<7;j++){const a=j*Math.PI*2/7;const top=[b.x+(r+1)*Math.cos(a),b.y+(r+1)*Math.sin(a),-7],middle=[b.x+(r*.78+v)*Math.cos(a),b.y+(r*.78+v)*Math.sin(a),-29],end=[b.x+(r*.5+v*.5)*Math.cos(a),b.y+(r*.5+v*.5)*Math.sin(a),-49];tube(top,middle,.65,.65,32);tube(middle,end,.65,.65,32);}}
  if(scene?.rack){const z=scene.rack.z,shift=scene.rack.shift,a=[180,199+shift,z],b=[131,114+shift,z],c=[229,114+shift,z];tube(a,b,2.7,2.7,2);tube(b,c,2.7,2.7,2);tube(c,a,2.7,2.7,2);}
  const out=new ArrayBuffer(data.length*10),v=new DataView(out);let i=0;
  for(const p of data){v.setInt16(i,Math.round(p[0]*10),true);v.setInt16(i+2,Math.round(p[1]*10),true);v.setInt16(i+4,Math.round(p[2]*10),true);v.setInt8(i+6,Math.round(p[3]*127));v.setInt8(i+7,Math.round(p[4]*127));v.setInt8(i+8,Math.round(p[5]*127));v.setUint8(i+9,p[6]);i+=10;}return out;
@@ -147,7 +180,7 @@ function meshForScene(scene){
 function draw(canvas,c,w,h,panX,panY,zoom,scene){
  if(!ready)return false;
  const ratio=Math.min(2,window.devicePixelRatio||1),pw=Math.max(1,Math.round(w*ratio)),ph=Math.max(1,Math.round(h*ratio));
- const dk=JSON.stringify(scene||{});const key=[dk,pw,ph,...c.eye,...c.right,...c.up,...c.forward,c.focal,c.cx,c.cy,panX,panY,zoom].join(',');
+ const {ambientTick=0,...geometry}=scene||{};const dk=JSON.stringify(geometry);const key=[dk,ambientTick,pw,ph,...c.eye,...c.right,...c.up,...c.forward,c.focal,c.cx,c.cy,panX,panY,zoom].join(',');
  if(last===key)return true;
  last=key;if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph;}
  if(dk!==dynamicKey){dynamicKey=dk;const bytes=meshForScene(scene);dynamicCount=bytes.byteLength/10;gl.bindBuffer(gl.ARRAY_BUFFER,dynamicBuffer);gl.bufferData(gl.ARRAY_BUFFER,bytes,gl.DYNAMIC_DRAW);}
@@ -157,7 +190,7 @@ function draw(canvas,c,w,h,panX,panY,zoom,scene){
  layout();
  const u=n=>gl.getUniformLocation(program,n);
  gl.uniform3fv(u('uEye'),c.eye);gl.uniform3fv(u('uRight'),c.right);gl.uniform3fv(u('uUp'),c.up);gl.uniform3fv(u('uForward'),c.forward);
- gl.uniform2f(u('uSize'),w,h);gl.uniform2f(u('uCenter'),c.cx*zoom+panX,c.cy*zoom+panY);gl.uniform1f(u('uFocal'),c.focal*zoom);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,woodTexture);gl.uniform1i(u('uWoodTexture'),0);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,feltTexture);gl.uniform1i(u('uFeltTexture'),1);gl.uniform1f(u('uHasTextures'),hasTextures);const shadow=new Float32Array(48);for(const b of scene?.balls||[])if(!b.out&&b.n>=0&&b.n<16){shadow[b.n*3]=b.x;shadow[b.n*3+1]=b.y;shadow[b.n*3+2]=1;}gl.uniform3fv(u('uBallShadows[0]'),shadow);
+ gl.uniform2f(u('uSize'),w,h);gl.uniform2f(u('uCenter'),c.cx*zoom+panX,c.cy*zoom+panY);gl.uniform1f(u('uFocal'),c.focal*zoom);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,woodTexture);gl.uniform1i(u('uWoodTexture'),0);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,feltTexture);gl.uniform1i(u('uFeltTexture'),1);gl.uniform1f(u('uHasTextures'),hasTextures);gl.uniform1f(u('uLampTime'),ambientTick*.2);const shadow=new Float32Array(48);for(const b of scene?.balls||[])if(!b.out&&b.n>=0&&b.n<16){shadow[b.n*3]=b.x;shadow[b.n*3+1]=b.y;shadow[b.n*3+2]=1;}gl.uniform3fv(u('uBallShadows[0]'),shadow);
  gl.drawArrays(gl.TRIANGLES,0,count);if(dynamicCount){gl.bindBuffer(gl.ARRAY_BUFFER,dynamicBuffer);layout();gl.drawArrays(gl.TRIANGLES,0,dynamicCount);}return true;
 }
 window.Pool3D={init,draw,meshForScene,isReady:()=>ready,hasFailed:()=>failed};

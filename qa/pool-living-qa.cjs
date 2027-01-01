@@ -1,0 +1,6 @@
+const assert=require('node:assert/strict');global.window={};require('../pool-3d.js');const mesh=window.Pool3D.meshForScene;
+const cue={x:180,y:85,angle:Math.PI/2,pull:40,style:'maple',tip:'blue'};const scene={balls:[{n:0,x:180,y:85},{n:10,x:180,y:140}],cue,actor:{house:false,showBody:false}};
+const materials=b=>{const a=new Uint8Array(b),m=new Set();for(let i=9;i<a.length;i+=10)m.add(a[i]);return m};
+const hands=mesh(scene),mat=materials(hands);for(const id of [10,12,20,23,33,35,36,41])assert(mat.has(id),'missing material '+id);assert(hands.byteLength%30===0);const actor=mesh({...scene,actor:{house:true,showBody:true}});assert(actor.byteLength>hands.byteLength);const a=materials(actor);for(const id of [33,37,38,39])assert(a.has(id));
+const rolling=mesh({balls:[{n:10,x:180,y:140,roll:[Math.SQRT1_2,0,0,Math.SQRT1_2]}]});const stationary=mesh({balls:[{n:10,x:180,y:140}]});assert.notDeepEqual(Buffer.from(rolling),Buffer.from(stationary));assert.equal(rolling.byteLength,stationary.byteLength);
+const drop=mesh({balls:[],drops:[{n:1,x:0,y:0,z:-20,pocket:0,phase:.45}]});const d=materials(drop);assert(d.has(11));assert(d.has(32));assert(drop.byteLength%30===0);console.log('PASS actual hand and clothed actor meshes, real rolling stripe rotation, descending ball and responding woven pocket strands.');

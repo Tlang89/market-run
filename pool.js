@@ -7,6 +7,7 @@ const W=360,H=720,R=8.1,D=2*R,holes=[[0,0],[W,0],[0,H/2],[W,H/2],[0,H],[W,H]];
 const pocketRadius=y=>y===H/2?18.2:16.5; // visual/capture approximations of 5 and 4.5 inch mouths
 const colors=['#fff9e6','#f9b91c','#1665bc','#cf3023','#6b3996','#f17319','#168956','#8a2028','#121114'];
 let balls,white,turn,groups,shot,angle,pull=0,round=0,live=false,stake=0,tier=0,botTurns=0,placing=false,drag=null,ended=false;
+let visualRoll=new Map(),pocketDrops=[];
 let sound=true,audio,lastSound=0,spinX=0,spinY=0,calledPocket=-1,rackLift=0,chalk=100,chalkingUntil=0,cueStroke=null;
 const cueChoices={maple:{name:"House maple",butt:"#a16d3b",material:26},walnut:{name:"Classic walnut",butt:"#6d371b",material:21},ebony:{name:"Black & gold",butt:"#181319",material:25}};
 const chalkChoices={blue:{color:"#528eb5",material:23},green:{color:"#6c9272",material:28},red:{color:"#a65348",material:29}};
@@ -34,8 +35,14 @@ function playPoolImpact(kind,gain){
  const t=audio.currentTime;if(t-impactBurstTime>.018){impactBurstTime=t;impactBurstCount=0;}if(impactBurstCount++>=4)return;
  try{const player=audio.createBufferSource(),a=audio.createGain();player.buffer=impactSample(kind);a.gain.value=Math.max(.008,Math.min(.72,gain));player.connect(a).connect(audio.destination);player.start(t);}catch{}
 }
+let roomTone=null,roomToneGain=null;
+function startRoomTone(){
+ if(!audio||roomTone)return;
+ try{const n=audio.sampleRate*2,buf=audio.createBuffer(1,n,audio.sampleRate),v=buf.getChannelData(0);let seed=82391,low=0;for(let i=0;i<n;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;low=.985*low+.015*(seed/2147483648-1);const edge=Math.min(1,i/500,(n-1-i)/500);v[i]=low*edge;}roomTone=audio.createBufferSource();roomTone.buffer=buf;roomTone.loop=true;roomToneGain=audio.createGain();roomToneGain.gain.value=sound?.075:0;roomTone.connect(roomToneGain).connect(audio.destination);roomTone.start();}catch{roomTone=null;roomToneGain=null;}
+}
+function stopRoomTone(){try{roomTone?.stop()}catch{}roomTone=null;roomToneGain=null;}
 function rack(){
- balls=[];function add(n,x,y){balls.push({n,x,y,vx:0,vy:0,out:false})}
+ balls=[];visualRoll=new Map();pocketDrops=[];function add(n,x,y){balls.push({n,x,y,vx:0,vy:0,out:false})}
  add(0,W/2,H*3/4);white=balls[0];
  const order=[1,10,3,4,8,13,12,7,15,2,6,11,5,14,9];
  for(let row=0;row<5;row++)for(let j=0;j<=row;j++)add(order.shift(),W/2+(j-row/2)*(D+.14),H/4-row*(D+.14)*Math.sqrt(3)/2);
@@ -74,9 +81,10 @@ function step(dt){
  shot.followElapsed+=dt;
  if(!shot.zoomReleased&&shot.followElapsed>=.10){shot.zoomReleased=true;resetAutoView();}
  const result=PoolPhysics.tick(balls,dt);
+ for(const b of balls)if(!b.out){const ax=-(b.ry||0)/R,ay=(b.rx||0)/R,az=(b.side||0)/R,m=Math.hypot(ax,ay,az);if(m>.01){const half=m*dt*.5,k=Math.sin(half)/m,[x,y,z,w]=visualRoll.get(b.n)||[0,0,0,1],a=ax*k,c=ay*k,d=az*k,e=Math.cos(half),q=[e*x+a*w+c*z-d*y,e*y-a*z+c*w+d*x,e*z+a*y-c*x+d*w,e*w-a*x-c*y-d*z],len=Math.hypot(...q)||1;visualRoll.set(b.n,q.map(v=>v/len));}}
  for(const e of result.events){
   if(e.type==='pocket'){
-   if(e.ball===8)shot.eightPocket=e.pocket;shot.sunk.push(e.ball);playPoolImpact("pocket",.44);
+   if(e.ball===8)shot.eightPocket=e.pocket;shot.sunk.push(e.ball);pocketDrops.push({n:e.ball,pocket:e.pocket,start:performance.now()});playPoolImpact("pocket",.44);
   }else if(e.type==='rail'){
    if(shot.first)shot.rail=true;if(e.impact>60)playPoolImpact("rail",.12+Math.min(.32,e.impact/2200));
   }else if(e.type==='ball'){
@@ -517,7 +525,9 @@ function draw(){
  const now=performance.now(),stroke=strokePosition();
  const stick=live&&!shot&&!ended&&!placing?{x:white.x,y:white.y,angle,pull}:stroke;
  const rack=!ended&&!round&&!shot&&(!live||now<rackLift)?{z:5+46*(live?clamp(1-(rackLift-now)/700,0,1):0),shift:50*(live?clamp(1-(rackLift-now)/700,0,1):0)}:null;
- const scene3D={balls:balls.map(b=>({n:b.n,x:b.x,y:b.y,out:b.out})),cue:stick?{x:stick.x,y:stick.y,angle:stick.angle,pull:stick.pull,style:stick.style||cueStyle,tip:stick.tip||chalkStyle}:null,rack};
+ pocketDrops=pocketDrops.filter(b=>now-b.start<440);const drops=pocketDrops.map(b=>{const t=clamp((now-b.start)/440,0,1),[x,y]=holes[b.pocket];return {n:b.n,x,y,z:8.1-58*t*t,pocket:b.pocket,phase:t,roll:visualRoll.get(b.n)}});
+ const body=stick&&(turn||camera.name!=='play')&&camera.name!=='cue'&&viewZoom<1.25&&orbitCamera&&((orbitCamera.eye[0]-stick.x)*Math.cos(stick.angle)+(orbitCamera.eye[1]-stick.y)*Math.sin(stick.angle))>-100;
+ const scene3D={balls:balls.map(b=>({n:b.n,x:b.x,y:b.y,out:b.out,roll:visualRoll.get(b.n)})),cue:stick?{x:stick.x,y:stick.y,angle:stick.angle,pull:stick.pull,style:stick.style||cueStyle,tip:stick.tip||chalkStyle}:null,actor:stick?{house:!!turn,showBody:!!body}:null,drops,rack,ambientTick:live?Math.floor(now/200):0};
  const modelReady=!!(!isPhoto()&&modelCanvas&&window.Pool3D?.draw(modelCanvas,orbitCamera,canvas.clientWidth,canvas.clientHeight,viewX,viewY,viewZoom,scene3D));
  if(modelCanvas)modelCanvas.style.visibility=modelReady?'visible':'hidden';
  C.save();C.translate(viewX,viewY);C.scale(viewZoom,viewZoom);
@@ -594,7 +604,7 @@ function update(){
  $('status').textContent=!live&&!ended&&!walking?'Tap Rack up to begin. Choose your practice difficulty or walk around first.':walking?'Drag to walk around. Pinch to zoom, or tap a pocket. Tap white ball or Aim at ball to shoot.':live&&!turn&&!shot&&target(0)===8&&calledPocket<0?'Tap a pocket or choose one for the black eight.':shot?(!shot.struck?'Cue sliding into contact…':'Balls moving…'):turn?'House turn · The Comedian aims and shoots automatically.':placing?'Ball in hand · tap an empty spot for the cue ball.':!round?'Your break · pull back from white or tap Break.':'Your turn · Tap the ball to aim, adjust power, then Shoot.';
 }
 function finish(winner,reason){
- live=false;ended=true;update();
+ stopRoomTone();live=false;ended=true;update();
  $('start').textContent=run?'Back to run':'Play again';$('level').hidden=!!run;
  const paid=!run||run.settle(winner===0);
  $('status').textContent=(winner?'You lost':'You won')+' · '+reason+(stake?' · '+(winner?'−':'+')+'$'+stake:'');
@@ -698,11 +708,11 @@ document.querySelectorAll('[data-spin]').forEach(b=>b.onclick=()=>{
  [spinX,spinY]=b.dataset.spin.split(',').map(Number);update();
  $('spin-help').textContent=spinLabels[spinX+','+spinY]+': '+(spinY>0?'follows forward after contact. ':spinY<0?'draws back after contact. ':'')+(spinX?'changes the cushion rebound. ':'')+(!spinX&&!spinY?'normal shot. ':'')+'Resets after each shot.';
 });
-$('sound').onclick=()=>{$('sound').textContent=(sound=!sound)?'Sound on':'Muted'};
+$('sound').onclick=()=>{$('sound').textContent=(sound=!sound)?'Sound on':'Muted';if(roomToneGain)roomToneGain.gain.value=sound?.075:0};
 function info(title,content,leave){
  const d=document.querySelector('dialog');$('title').textContent=title;$('copy').innerHTML=content;
  $('ok').textContent=leave?'Forfeit':'Got it';$('cancel').hidden=!leave;
- $('ok').onclick=()=>{d.close();if(leave)run.close()};$('cancel').onclick=()=>d.close();d.showModal()
+ $('ok').onclick=()=>{d.close();if(leave){stopRoomTone();run.close()}};$('cancel').onclick=()=>d.close();d.showModal()
 }
 $('rules').onclick=()=>info('House rules','<p>Tap to aim. Fine tune with arrows. Set power and tap Shoot, or touch the white ball, drag backward along the cue and release. The stick slides back and then contacts the cue ball before motion begins. Tap Play view for a larger view of all six pockets and the felt. Full table shows the entire cabinet. Close shot brings the cue and target into view. Tap Walk around and drag to orbit; pinch and pan while walking or tap a pocket to zoom. Choose Angles for all four corners, both rails, both ends, overhead, or cue-level perspectives. Tap Aim at ball when you are ready. Rotate and change elevation without moving any balls. The camera automatically frames the cue ball, target and first cushion contact after aiming, after every turn and on rack-up. It returns to the complete felt for ball motion, without altering the shot. Manual close views also pull back on release so you can follow every moving ball. Manual zoom is for inspecting the shot. Pinch to zoom and move the table with two fingers, or tap Zoom for 1×, 1.5× and 2× views. Tap Spin to choose where your cue hits the white ball: top follows, bottom draws back, left or right changes the cushion rebound. Spin resets after each shot. More options holds the camera angles, zoom, cue rack, chalk and spin. Open Cue rack to select a cue, chalk color or apply hand powder. Cue styles and hand powder do not change the ball physics. Chalk the cue when the chalk level is low to restore full control of off-center shots. White dots estimate the cue ball path; gold dots estimate the struck ball’s route. The circle on a rail marks the predicted cushion contact. Diamond distances are counted from the far end on the long rails, or from the left on the short rails. The angle is measured from a line square to the cushion; spin and speed can change the rebound. A glowing gold pocket is a possible pot, not a guarantee.</p><p>The break leaves the table open. An eight on the break is spotted again unless you scratch. Your first legal pot after the break sets solids or stripes. Keep shooting when you sink your own.</p><p>Hit your group first, then pocket a ball or reach a rail. A foul gives ball in hand. Clear your group before sinking the eight. Call the pocket only for the final black eight. An early eight, wrong called pocket, or scratch while pocketing it loses. Banks and trick shots are legal.</p>');
 $('exit').hidden=!run;$('exit').onclick=()=>live?info('Leave the rack?','<p>You lose your game cash stake.</p>',true):run.close();
@@ -727,7 +737,7 @@ $('start').onclick=()=>{
   tier=stake>=500?2:stake>=100?1:0;
   if(!run.start(stake)){$('status').textContent='Could not start. Check cash and save availability.';return}
  }else{tier=selected;stake=0;}
- try{audio??=new AudioContext();audio.resume()}catch{}
+ try{audio??=new AudioContext();audio.resume();startRoomTone()}catch{}
  rack();cueStroke=null;walking=false;walkFocus=null;orbitDrag=null;autoZoomActive=false;manualView=false;rackLift=performance.now()+700;viewZoom=1;viewX=viewY=0;live=true;cameraPreset('play');zoomLabel();cameraLabel();$('stakes').textContent=stake?'Pot $'+stake*2:'Practice';say('I’ve got a good feeling about your chances.');update();focusTightShot(true)
 };
 rack();resize();if(location.pathname.endsWith("/pool-practice-direct.html"))cameraPreset("play");cameraLabel();requestAnimationFrame(loop);
