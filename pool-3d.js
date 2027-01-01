@@ -42,12 +42,12 @@ void main(){
  float mat=floor(vMaterial+.5);
  vec3 base=vec3(.15,.075,.035);float rough=.4,metal=0.0;
  if(mat<.5||(mat>8.5&&mat<9.5)){
-  base=mat>8.5?vec3(.072,.034,.019):vec3(.21,.121,.068);
+  base=mat>8.5?vec3(.072,.034,.019):vec3(.36,.205,.105);
   float g=sin(p.z*.40+noise(p*vec3(.012,.013,.051))*7.0+sin(p.y*.027)*2.0)+.35*sin(p.x*.93+p.z*.79);
   base*=.85+.10*g+.16*noise(p*.13);rough=.31;
   vec2 uv=abs(n.z)>.65?vec2(p.x/260.0,p.y/76.0):(abs(n.x)>abs(n.y)?vec2(p.y/260.0,p.z/90.0):vec2(p.x/260.0,p.z/90.0));
-  base=mix(base,texture2D(uWoodTexture,1.0-abs(mod(uv,2.0)-1.0)).rgb*1.18,uHasTextures*.78);
- }else if(mat<1.5){base=vec3(.24,.126,.052)*(.72+.35*noise(p*vec3(.12,.015,.24)));rough=.38;}
+  base=mix(base,texture2D(uWoodTexture,1.0-abs(mod(uv,2.0)-1.0)).rgb*1.52+vec3(.055,.026,.010),uHasTextures*.43);
+ }else if(mat<1.5){base=vec3(.39,.225,.125)*(.72+.35*noise(p*vec3(.12,.015,.24)));rough=.38;}
  else if(mat<2.5){base=vec3(.48,.31,.13);metal=.62;rough=.37;}
  else if(mat<3.5){base=vec3(.025,.147,.065)*(.83+.24*noise(p*1.4));base=mix(base,texture2D(uFeltTexture,1.0-abs(mod(p.xy/155.0,2.0)-1.0)).rgb*.93,uHasTextures*.55);rough=.95;}
  else if(mat<4.5){base=vec3(.20,.057,.042)*(.85+.2*noise(p*.4));rough=.6;}
@@ -74,7 +74,8 @@ void main(){
  else if(mat<25.5){base=vec3(.035,.031,.039);rough=.22;}
  else if(mat<26.5){base=vec3(.54,.30,.13);rough=.29;}
  else if(mat<28.5){base=vec3(.18,.42,.24);rough=.78;}
- else{base=vec3(.48,.13,.09);rough=.78;}
+ else if(mat<29.5){base=vec3(.48,.13,.09);rough=.78;}
+ else {base=(mat<30.5?vec3(.07,.035,.02):vec3(.115,.057,.03))*(.8+.22*noise(p*.07));rough=.82;}
 
  vec3 lamp=vec3(55,250,460),l=normalize(lamp-p),halfv=normalize(l+v);
  float diffuse=max(0.0,dot(n,l));
@@ -86,7 +87,8 @@ void main(){
  float occlusion=(mat>5.5&&mat<7.5)?1.0-.45*exp(-pow((p.x-180.0)/210.0,4.0)-pow((p.y-360.0)/390.0,4.0)):1.0;
  // Contact shadows on cloth make the balls sit on the bed, rather than float.
  if(mat>2.5&&mat<3.5){for(int i=0;i<16;i++){vec3 b=uBallShadows[i];vec2 d=(p.xy-b.xy)/vec2(9.5,10.5);occlusion*=1.0-b.z*.62*exp(-dot(d,d)*1.6);}float rail=min(min(p.x,360.0-p.x),min(p.y,720.0-p.y));occlusion*=.72+.28*smoothstep(0.0,23.0,rail);}
- vec3 col=base*(.38+diffuse*1.48*att+bounce*.30)*occlusion*vec3(1.07,.95,.85)+lightColor*(spec*att+edge);
+ float ambient=(mat<1.5||(mat>8.5&&mat<9.5))?.66:.38;
+ vec3 col=base*(ambient+diffuse*1.48*att+bounce*.30)*occlusion*vec3(1.07,.95,.85)+lightColor*(spec*att+edge);
  float fog=clamp((vDepth-1600.0)/1800.0,0.0,.86);
  col=mix(col,vec3(.038,.022,.016),fog);
  gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);
@@ -102,7 +104,7 @@ async function init(canvas){
   if(!gl)throw Error('WebGL unavailable');
   program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vertex));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fragment));gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
-  const res=await fetch('pool-venetian.mesh.gz?v=release-17-standing-diamonds');if(!res.ok)throw Error('table mesh '+res.status);
+  const res=await fetch('pool-venetian.mesh.gz?v=release-18-venetian-carving');if(!res.ok)throw Error('table mesh '+res.status);
   let bytes=await res.arrayBuffer();
   const head=new Uint8Array(bytes,0,2);
   if(head[0]===31&&head[1]===139){

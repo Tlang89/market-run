@@ -21,6 +21,8 @@ floor=mat('Dark plank oak',(.085,.038,.017),0,.68)
 ivory=mat('Ivory diamond sights',(.80,.59,.32),.15,.35)
 trim=mat('Black lacquered molding',(.027,.012,.006),0,.35)
 burgundy=mat('Burgundy cushion cap cloth',(.23,.022,.025),0,.82)
+wall=mat('Smoky room walnut',(.032,.018,.012),0,.7)
+walltrim=mat('Dim wall paneling',(.054,.031,.019),0,.7)
 # Fine procedural material grain for the model proof render; the browser
 # shader uses the same material identifiers and directional grain.
 for m in (wood,wood2,floor):
@@ -85,10 +87,20 @@ def rail(a,b,side):
   if end is None:end=L
   q=[local(start,n0,0)[:2],local(end,n0,0)[:2],local(end,n1,0)[:2],local(start,n1,0)[:2]]
   return prism(name,q,z0,z1,m,bv)
- # Deep shaped apron and raised rolled wood rails.
- strip('Walnut apron',12,36,-57,-5,wood,2)
- strip('Inset apron panel',33,37,-44,-18,wood2,2,5,L-5)
- strip('Lower gilded molding',34,37,-54,-50,gold,.8,3,L-3)
+ # Sculpted Venetian apron: lower edge descends at middle, rises toward legs.
+ # Visual body stays outside the cushion collision geometry.
+ N=36;ts=[i*L/N for i in range(N+1)];bottom=lambda t:-33-34*sin(pi*t/L)**.68
+ outer=[local(t,37,bottom(t)) for t in ts]+[local(t,37,-5) for t in reversed(ts)]
+ inner=[local(t,15,bottom(t)) for t in ts]+[local(t,15,-5) for t in reversed(ts)]
+ n=len(outer);faces=[tuple(range(n)),tuple(range(2*n-1,n-1,-1))]+[(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]
+ bevel(mesh('Sculpted Venetian walnut apron',outer+inner,faces,wood),2.0)
+ tube('Curved lower molding',[local(t,37.7,bottom(t)+2.0) for t in ts],2.1,trim,8)
+ tube('Raised apron highlight',[local(t,38,bottom(t)+5.2) for t in ts],1.15,gold,8)
+ # Recessed panels shaped within the apron. No fake ball return on a drop-pocket table.
+ for t0,t1 in [(L*.07,L*.47),(L*.53,L*.93)]:
+  panel=[local(t,37.55,bottom(t)+10) for t in [t0+(t1-t0)*j/12 for j in range(13)]]+[local(t,37.55,-21) for t in [t1,t0]]
+  mesh('Raised walnut panel',panel,[tuple(range(len(panel)))],wood2)
+  tube('Carved panel outline',panel+[panel[0]],1.1,trim,7)
  strip('Upper dark sculpted molding',31,40,-12,-7,trim,1)
  strip('Polished rail',12,38,-8,12,wood,3)
  strip('Brass rail cap edge',35,39,6,10,gold,1.4)
@@ -99,8 +111,11 @@ def rail(a,b,side):
  fs=[(0,1,2,3,4),(9,8,7,6,5)]+[(i,(i+1)%5,(i+1)%5+5,i+5) for i in range(5)]
  bevel(mesh('Raised tapered cushion',ps,fs,felt),.9)
  strip('Burgundy rail cloth accent',7.8,12.5,11.5,12.65,burgundy,.25,2,L-2)
- # Restrained horizontal brass inlay along the smooth Art Deco apron.
- strip('Fine apron inlay',36,37.2,-26,-25,gold,.05,6,L-6)
+ # Carved dentil frieze along the apron under the polished rail.
+ for i in range(1,max(2,int(L/8))):
+  t=i*L/max(2,int(L/8));q=local(t,38.5,-15)
+  if side in ('left','right'):box('Carved walnut dentil',*q,2.7,4.1,5.2,wood2,.6)
+  else:box('Carved walnut dentil',*q,4.1,2.7,5.2,wood2,.6)
 
 for x in (0,W):
  rail((x,20),(x,338),'left' if x==0 else 'right');rail((x,382),(x,H-20),'left' if x==0 else 'right')
@@ -113,22 +128,24 @@ for x in (-24,W+24):
 for y in (-24,H+24):
  for x in (90,180,270):
   prism('Brass diamond',[(x,y-3),(x+3.5,y),(x,y+3),(x-3.5,y)],12.05,12.8,ivory,.15)
-# Match the approved image: broad black walnut rectangular pedestal legs,
-# three elongated brass reeds per visible face and solid brass toe sleeves.
-for x,y in ((0,0),(W,0),(0,H),(W,H)):
+# Sculpted cabriole legs, curved knee and foot with slim proportions.
+for x,y in ((2,2),(W-2,2),(2,H-2),(W-2,H-2)):
  sx=-1 if x<W/2 else 1;sy=-1 if y<H/2 else 1
- cx=x+8*sx;cy=y+8*sy
- box('Solid Art Deco pedestal',cx,cy,-132,55,58,160,wood,2)
- box('Squared brass toe sleeve',cx,cy,-211,59,62,17,gold,1.6)
- box('Pedestal collar',cx,cy,-53,57,60,10,trim,1.8)
- for k,offset in enumerate((-14,0,14)):
-  length=101 if k==1 else 84
-  box('Vertical brass reed',cx+sx*27.7,cy+offset,-128,1.9,3.0,length,gold,.7)
-  box('Vertical brass reed',cx+offset,cy+sy*29.2,-128,3.0,1.9,length,gold,.7)
-# Recessed end ball-return window, with its own face and thin brass surround.
-box('End return shadow',W/2,H+38,-30,190,2,23,inside,1.1)
-for z in (-42,-18):box('Return horizontal brass edge',W/2,H+39,z,194,2.2,1.8,gold,.4)
-for x in (W/2-96,W/2+96):box('Return vertical brass edge',x,H+39,-30,1.8,2.2,26,gold,.4)
+ cX=x+16*sx;cY=y+16*sy
+ rings=[(-217,11,-3*sx,-3*sy),(-212,13,-2*sx,-2*sy),(-203,12,-2*sx,-2*sy),(-193,10,-7*sx,-7*sy),(-181,9,-19*sx,-19*sy),(-163,10,-16*sx,-16*sy),(-145,12,-3*sx,-3*sy),(-126,16,4*sx,4*sy),(-105,23,14*sx,14*sy),(-88,24,10*sx,10*sy),(-68,18,0,0),(-52,19,0,0)]
+ lathe('Carved cabriole leg',cX,cY,rings,wood,24)
+ lathe('Brass toe band',cX,cY,[(-218,11,-3*sx,-3*sy),(-214,13,-2*sx,-2*sy),(-211,13,-2*sx,-2*sy)],gold,24)
+ lathe('Carved knee collar',cX,cY,[(-74,18,1*sx,1*sy),(-70,20,1*sx,1*sy),(-66,20,0,0),(-62,19,0,0)],wood2,24)
+ # Raised carved scrolls curl against the outer face instead of flat gilded lines.
+ for side in (-1,1):
+  xx=cX+sx*14;yy=cY+sy*14; points=[]
+  for j in range(30):
+   t=j/29;ang=t*2*pi*1.27;r=13*(1-t)+1
+   points.append((xx+side*r*cos(ang)*.72,yy+sx*side*r*cos(ang)*.72,-196+r*sin(ang)))
+  tube('Cabriole curled foot carving',points,1.9,wood2,8)
+  knee=[(cX+sx*(30+3*sin(j*pi/9)),cY+sy*(30+3*sin(j*pi/9)),-112+j*3.2) for j in range(10)]
+  tube('Raised knee carving',knee,1.8,wood2,8)
+
 # Six recessed burgundy leather drop pockets with actual open top.
 for x,y in ((0,0),(W,0),(0,H/2),(W,H/2),(0,H),(W,H)):
  r=19 if y==H/2 else 17.5
@@ -142,7 +159,7 @@ for x,y in ((0,0),(W,0),(0,H/2),(W,H/2),(0,H),(W,H)):
   else:lo,hi=-pi/2,pi
  outer=r+19;inner=r+3
  ring=arc(x,y,outer,lo,hi,18)+arc(x,y,inner,hi,lo,18)
- prism('Continuous curved walnut pocket casing',ring,-42,8,wood,1.8)
+ prism('Continuous curved walnut pocket casing',ring,-18,8,wood,1.8)
  tube('Pocket casing brass edge',[(x+outer*cos(lo+(hi-lo)*j/24),y+outer*sin(lo+(hi-lo)*j/24),7) for j in range(25)],1.2,gold,8)
  lathe('Pocket liner',x,y,[(-47,r*.55,0,0),(-25,r*.79,0,0),(2,r,0,0),(8,r+2,0,0),(12,r+2,0,0)],inside,24,False)
  lathe('Leather pocket collar',x,y,[(5,r+1,0,0),(8,r+2,0,0),(12,r+2,0,0)],leather,24,False)
@@ -154,17 +171,23 @@ for x,y in ((0,0),(W,0),(0,H/2),(W,H/2),(0,H),(W,H)):
   for d in (-1,1):
    pts=[(x+(r+1-(r*.48)*i/5)*cos(a+d*.8*i/5),y+(r+1-(r*.48)*i/5)*sin(a+d*.8*i/5),-3-48*i/5) for i in range(6)]
    tube('Woven pocket net',pts,.8,gold,5)
+ # Decorative hanging leather fringe sits exclusively outside the playing bed.
+ for j in range(7):
+  a=lo+(hi-lo)*(j+.5)/7; rr=outer-3
+  ox,oy=x+rr*cos(a),y+rr*sin(a)
+  tube('Hanging leather fringe',[(ox,oy,-8),(ox+1.5*cos(a),oy+1.5*sin(a),-27),(ox+4*cos(a),oy+4*sin(a),-47-(j%3)*4)],1.65,leather,6)
+
 # Room floor and dark rug give the table a grounded shadow; no second table.
 box('Floor',180,360,-225,4000,4000,8,floor,0)
 # Dark far wall paneling sits outside the entire walk-around camera orbit.
 for x in (-1550,1910):
- box('Paneled room wall',x,360,135,28,3460,720,wood,0)
+ box('Paneled room wall',x,360,135,28,3460,720,wall,0)
  for y in range(-1100,1900,360):
-  box('Wall moulding',x+(-1 if x>0 else 1)*17,y,35,10,325,285,wood2,2)
+  box('Wall moulding',x+(-1 if x>0 else 1)*17,y,35,10,325,285,walltrim,2)
 for y in (-1390,2110):
- box('Paneled room wall',180,y,135,3460,28,720,wood,0)
+ box('Paneled room wall',180,y,135,3460,28,720,wall,0)
  for x in range(-1280,1570,360):
-  box('Wall moulding',x,y+(-1 if y>0 else 1)*17,35,325,10,285,wood2,2)
+  box('Wall moulding',x,y+(-1 if y>0 else 1)*17,35,325,10,285,walltrim,2)
 
 box('Smoky Persian runner',180,360,-220,555,915,3,rug,1)
 for offset in (0,8,16):
@@ -176,7 +199,7 @@ dg=bpy.context.evaluated_depsgraph_get();out=bytearray();tri=0
 for obj in list(bpy.context.scene.objects):
  if obj.type!='MESH':continue
  eo=obj.evaluated_get(dg);me=eo.to_mesh();me.calc_loop_triangles();M=eo.matrix_world;N=M.to_3x3().inverted().transposed()
- mi=24 if obj.data.materials[0]==burgundy else mats.index(obj.data.materials[0])
+ mi=24 if obj.data.materials[0]==burgundy else 30 if obj.data.materials[0]==wall else 31 if obj.data.materials[0]==walltrim else mats.index(obj.data.materials[0])
  for t in me.loop_triangles:
   tri+=1
   for li in t.loops:

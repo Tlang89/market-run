@@ -47,8 +47,9 @@ for yaw,elev,name in [(42,28,'standing'),(90,28,'standing-side'),(-138,28,'stand
  y,e=map(math.radians,(yaw,elev));co,si,ce,se=math.cos(y),math.sin(y),math.cos(e),math.sin(e)
  R=np.array([co,-si,0]);UP=np.array([-si*se,-co*se,ce]);FW=np.array([-si*ce,-co*ce,-se]);play=name=='play';eye=np.array([180,360,0 if play else -72])-FW*max(650 if play else 810,min(1240,382/max(.01,se)))
  coords=[]
- for x in (-42,402):
-  for y in (-42,762):
+ margin=42 if play else 60
+ for x in (-margin,360+margin):
+  for y in (-margin,720+margin):
    for z in (-12 if play else -220,14):
     rel=np.array([x,y,z])-eye;coords.append([rel@R/(rel@FW),-rel@UP/(rel@FW)])
  lo=np.min(coords,axis=0);hi=np.max(coords,axis=0);focal=min((w-24)/(hi[0]-lo[0]),(h-20)/(hi[1]-lo[1]));cx=w/2-(lo[0]+hi[0])*focal/2;cy=h/2-(lo[1]+hi[1])*focal/2

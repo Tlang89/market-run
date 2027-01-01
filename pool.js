@@ -247,7 +247,8 @@ function setupOrbit(w,h){
  const play=camera.name==='play',distance=clamp(382/Math.max(.01,se),play?650:810,1240),target=[W/2,H/2,play?0:-72],eye=target.map((x,i)=>x-forward[i]*distance);
  let loX=Infinity,hiX=-Infinity,loY=Infinity,hiY=-Infinity;
  const rel=(x,y,z)=>[x-eye[0],y-eye[1],z-eye[2]];
- for(const x of [-42,W+42])for(const y of [-42,H+42])for(const z of [play?-12:-220,14]){
+ const margin=play?42:60;
+ for(const x of [-margin,W+margin])for(const y of [-margin,H+margin])for(const z of [play?-12:-220,14]){
   const p=rel(x,y,z),d=vdot(p,forward),u=vdot(p,right)/d,v=-vdot(p,up)/d;
   loX=Math.min(loX,u);hiX=Math.max(hiX,u);loY=Math.min(loY,v);hiY=Math.max(hiY,v);
  }
