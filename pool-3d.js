@@ -155,7 +155,14 @@ function meshForScene(scene){
   for(let j=0;j<4;j++){const lateral=side*(7+j*6),baseZ=Math.max(4.7,height(bridge)-6);const start=at(bridge-1,lateral,baseZ),joint=at(bridge-11,side*(6+j*7),bridge<rear-7?3.5:14.5),end=at(bridge-23+(j===3?6:0),side*(5+j*8),bridge<rear-7?2.6:14);ellipsoid(start,[4,3.1,2.6],dx,dy,skin);tube(start,joint,3.0,2.65,skin);ellipsoid(joint,[2.9,2.65,2.5],dx,dy,skin);tube(joint,end,2.55,1.9,skin);ellipsoid(end,[3,2.05,1.9],dx,dy,skin);ellipsoid([end[0]+dx,end[1]+dy,end[2]+1.3],[2.1,1.38,.65],dx,dy,41);}
   // Thumb reaches toward the index without covering the cue path or target.
   const t0=at(bridge+8,side*8,Math.max(5,height(bridge)-4)),tMid=at(bridge+1,side*4.6,Math.max(6,height(bridge)-1)),t1=at(bridge-7,side*3.6,height(bridge)+.1);ellipsoid(t0,[5,4,3.4],dx,dy,skin);tube(t0,tMid,3.3,2.9,skin);ellipsoid(tMid,[3,2.8,2.5],dx,dy,skin);tube(tMid,t1,2.8,2.4,skin);ellipsoid(t1,[2.9,2.4,2.0],dx,dy,skin);
-  const wrist=at(bridge+25,side*17,Math.max(7,height(bridge)-1));ellipsoid(wrist,[9,7,4.8],dx,dy,skin);tube(palm,wrist,7,6,skin);const cuff=at(bridge+39,side*17,Math.max(13,height(bridge)+8));tube(wrist,cuff,6,8,shirt);const sleeve=at(bridge+80,side*23,Math.max(20,height(bridge)+18));tube(cuff,sleeve,8,11,suit);
+  const wrist=at(bridge+25,side*17,Math.max(7,height(bridge)-1));ellipsoid(wrist,[9,7,4.8],dx,dy,skin);tube(palm,wrist,7,6,skin);const cuff=at(bridge+39,side*17,Math.max(13,height(bridge)+8));tube(wrist,cuff,6,8,shirt);
+  // Take the visible forearm to an actual rail, so the sleeve never ends on the felt.
+  // Prefer the bridge-hand side/behind the shot; the rest of the arm stays outside play.
+  const edges=[[-45,cuff[1]],[405,cuff[1]],[cuff[0],-45],[cuff[0],765]];
+  const score=e=>{const x=e[0]-cuff[0],y=e[1]-cuff[1],ahead=x*dx+y*dy,lateral=side*(-dy*x+dx*y);return Math.hypot(x,y)+(ahead>8?ahead*4:0)+(lateral<0?-lateral*3:0)};
+  const edge=edges.reduce((a,b)=>score(a)<score(b)?a:b),length=Math.hypot(edge[0]-cuff[0],edge[1]-cuff[1]);
+  const elbow=[edge[0],edge[1],Math.max(24,cuff[2]+length*.1)],mid=[cuff[0]+(elbow[0]-cuff[0])*.48,cuff[1]+(elbow[1]-cuff[1])*.48,cuff[2]+(elbow[2]-cuff[2])*.42];
+  tube(cuff,mid,8,10,suit);ellipsoid(mid,[10,10,9],dx,dy,suit);tube(mid,elbow,10,12,suit);const out=length>1?[(edge[0]-cuff[0])/length,(edge[1]-cuff[1])/length]:[0,1];const sleeve=[elbow[0]+out[0]*44,elbow[1]+out[1]*44,elbow[2]+10];tube(elbow,sleeve,12,14,suit);
   // Grip palm follows the moving cue precisely. Fingers curl below the shaft.
   const gd=q.pull+13+286,gz=height(gd),grip=at(gd,7,gz+3);ellipsoid(grip,[15,8,6],dx,dy,skin);
   for(let j=0;j<4;j++){const d=gd-10+j*6,top=at(d,5,gz+7),bottom=at(d,-2,gz-5);tube(top,bottom,2.7,2.4,skin);ellipsoid(bottom,[3,2.4,2.3],dx,dy,skin);}
