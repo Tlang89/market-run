@@ -12,7 +12,7 @@ try{
  d.getElementById('start').click();w.eval('resize()');
  const baseline=w.eval('JSON.stringify(balls)'),aim=w.eval('angle'),contact=w.eval('aimContact().distance');
  function checkProjection(x,y,z=0){const p=w.eval('pt('+x+','+y+','+z+')'),v=w.eval('[viewZoom,viewX,viewY]');const a=w.eval('world({clientX:'+ (12+v[1]+p[0]*v[0])+',clientY:'+(50+v[2]+p[1]*v[0])+'},'+z+')');assert(Math.abs(a[0]-x)<.001&&Math.abs(a[1]-y)<.001,'camera inverse mismatch '+a);}
- for(const view of ['photo','wide-photo','classic','top','near','far','left','right','corner','cue']){
+ for(const view of ['walk','photo','wide-photo','classic','top','near','far','left','right','corner','cue']){
   d.getElementById('camera-open').click();assert(d.getElementById('camera-picker').hasAttribute('open'));d.querySelector('[data-camera="'+view+'"]').click();assert.equal(w.eval('camera.name'),view);assert.equal(w.eval('JSON.stringify(balls)'),baseline);assert.equal(w.eval('angle'),aim);assert.equal(w.eval('aimContact().distance'),contact);
   checkProjection(185,460,0);checkProjection(210,260,8.1);w.eval('draw()');
   if(view==='cue')assert.equal(w.eval('viewZoom'),3);
@@ -24,5 +24,10 @@ try{
  // Same exact shot trajectory from every camera.
  function shootFrom(view){w.eval('rack();live=true;cameraPreset("'+view+'");launch(-Math.PI/2,950);for(let i=0;i<240;i++)if(shot)step(1/240)');return w.eval('JSON.stringify(balls)')}
  const original=shootFrom('classic');assert.equal(shootFrom('left'),original);assert.equal(shootFrom('cue'),original);
+ // Direct finger orbit, not menu clicks; the table rotates continuously and does not fire.
+ w.eval('rack();live=true;shot=null;turn=0;cameraPreset("walk");');const state=w.eval('JSON.stringify(balls)'),angle0=w.eval('angle'),yaw0=w.eval('camera.yaw');d.getElementById('walk-table').click();
+ cv.onpointerdown({pointerId:7,clientX:150,clientY:220});cv.onpointermove({pointerId:7,clientX:370,clientY:270});cv.onpointerup({pointerId:7,clientX:370,clientY:270});
+ assert.notEqual(w.eval('camera.yaw'),yaw0);assert.equal(w.eval('JSON.stringify(balls)'),state);assert.equal(w.eval('angle'),angle0);assert.equal(w.eval('shot'),null);
+ w.eval('launch(angle,500)');assert.equal(w.eval('shot'),null);w.eval('turn=1;launch(angle,500)');assert(w.eval('shot'),'opponent must still be able to shoot while player orbits');d.getElementById('walk-table').click();assert(!w.eval('walking'));
  assert(!errors.length,errors.join(';'));console.log('PASS camera presets and 100 rotation/elevation combinations, exact aim conversion, 3× close-up, fine aim, identical shot physics in classic/side/cue views.');
 }finally{dom.window.close()}

@@ -1,0 +1,182 @@
+# Generate the exact rotatable table mesh used by the phone game, with a
+# photographic-model-style render for visual review. All dimensions follow
+# pool.js's 360 x 720 playing area, six pocket centers and 8.1 ball radius.
+import bpy, math, struct, gzip, os
+from mathutils import Vector
+from math import sin,cos,pi
+bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
+W,H=360,720
+def xyz(x,y,z):return ((x-180)/100,(y-360)/100,z/100)
+mats=[]
+def mat(name,color,metal=0,rough=.5):
+ m=bpy.data.materials.new(name);m.diffuse_color=(*color,1);m.use_nodes=True;b=m.node_tree.nodes.get('Principled BSDF');b.inputs['Base Color'].default_value=(*color,1);b.inputs['Roughness'].default_value=rough;b.inputs['Metallic'].default_value=metal;mats.append(m);return m
+wood=mat('Dark hand-polished walnut',(.095,.046,.023),0,.3)
+wood2=mat('Satin walnut inset',(.155,.069,.032),0,.4)
+gold=mat('Aged brass',(.62,.38,.115),.75,.28)
+felt=mat('Deep royal emerald cloth',(.013,.105,.047),0,.88)
+leather=mat('Dark burgundy leather',(.045,.013,.009),0,.58)
+inside=mat('Pocket interior',(.006,.004,.002),0,.9)
+rug=mat('Faded brown rug',(.043,.021,.015),0,.95)
+floor=mat('Dark plank oak',(.085,.038,.017),0,.68)
+ivory=mat('Ivory diamond sights',(.80,.59,.32),.15,.35)
+trim=mat('Black lacquered molding',(.027,.012,.006),0,.35)
+# Fine procedural material grain for the model proof render; the browser
+# shader uses the same material identifiers and directional grain.
+for m in (wood,wood2,floor):
+ n=m.node_tree.nodes;l=m.node_tree.links;b=n.get('Principled BSDF')
+ tex=n.new('ShaderNodeTexNoise');tex.inputs['Scale'].default_value=8;tex.inputs['Detail'].default_value=3;tex.inputs['Roughness'].default_value=.7
+ tc=n.new('ShaderNodeTexCoord');mp=n.new('ShaderNodeVectorMath');mp.operation='MULTIPLY';mp.inputs[1].default_value=(3,35,10);l.new(tc.outputs['Generated'],mp.inputs[0]);l.new(mp.outputs[0],tex.inputs['Vector'])
+ ramp=n.new('ShaderNodeValToRGB');c=m.diffuse_color[:3];ramp.color_ramp.elements[0].color=tuple(x*.45 for x in c)+(1,);ramp.color_ramp.elements[1].color=tuple(x*1.6 for x in c)+(1,);l.new(tex.outputs['Fac'],ramp.inputs[0]);l.new(ramp.outputs[0],b.inputs['Base Color'])
+ n2=n.new('ShaderNodeBump');n2.inputs['Strength'].default_value=.11;n2.inputs['Distance'].default_value=.018;l.new(tex.outputs['Fac'],n2.inputs['Height']);l.new(n2.outputs['Normal'],b.inputs['Normal'])
+def mesh(name,pts,faces,m,smooth=False):
+ me=bpy.data.meshes.new(name);me.from_pydata([xyz(*p) for p in pts],[],faces);me.update();o=bpy.data.objects.new(name,me);bpy.context.collection.objects.link(o);o.data.materials.append(m)
+ if smooth:
+  for p in me.polygons:p.use_smooth=True
+ return o
+def bevel(o,width,segments=2):
+ mod=o.modifiers.new('Rounded edges','BEVEL');mod.width=width/100;mod.segments=segments
+ mod=o.modifiers.new('Weighted surface normals','WEIGHTED_NORMAL');mod.keep_sharp=True
+ return o
+def box(name,x,y,z,dx,dy,dz,m,b=0):
+ bpy.ops.mesh.primitive_cube_add(size=2,location=xyz(x,y,z));o=bpy.context.object;o.name=name;o.scale=(dx/200,dy/200,dz/200);bpy.ops.object.transform_apply(location=False,rotation=False,scale=True);o.data.materials.append(m)
+ if b:bevel(o,b)
+ return o
+def prism(name,poly,z0,z1,m,b=0):
+ if sum(poly[i][0]*poly[(i+1)%len(poly)][1]-poly[(i+1)%len(poly)][0]*poly[i][1] for i in range(len(poly)))<0:poly=list(reversed(poly))
+ n=len(poly);p=[(*xy,z0) for xy in poly]+[(*xy,z1) for xy in poly];f=[tuple(range(n-1,-1,-1)),tuple(range(n,2*n))]+[(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]
+ o=mesh(name,p,f,m)
+ if b:bevel(o,b)
+ return o
+def lathe(name,x,y,rings,m,segments=18,closed=True):
+ pts=[];faces=[]
+ for z,r,dx,dy in rings:
+  for j in range(segments):
+   a=2*pi*j/segments;pts.append((x+dx+r*cos(a),y+dy+r*sin(a),z))
+ for i in range(len(rings)-1):
+  for j in range(segments):k=(j+1)%segments;faces.append((i*segments+j,i*segments+k,(i+1)*segments+k,(i+1)*segments+j))
+ if closed:faces.extend([tuple(range(segments-1,-1,-1)),tuple(range((len(rings)-1)*segments,len(rings)*segments))])
+ return mesh(name,pts,faces,m,True)
+def tube(name,points,r,m,segments=6):
+ # Small tubular trim and basket strands with real depth.
+ p=[];f=[]
+ for i,pos in enumerate(points):
+  v=Vector(pos);t=Vector(points[min(i+1,len(points)-1)])-Vector(points[max(0,i-1)]);t.normalize();a=t.cross(Vector((0,0,1)))
+  if a.length<.01:a=t.cross(Vector((0,1,0)))
+  a.normalize();b=t.cross(a).normalized()
+  for j in range(segments):
+   q=v+r*(cos(2*pi*j/segments)*a+sin(2*pi*j/segments)*b);p.append(tuple(q))
+ for i in range(len(points)-1):
+  for j in range(segments):k=(j+1)%segments;f.append((i*segments+j,i*segments+k,(i+1)*segments+k,(i+1)*segments+j))
+ return mesh(name,p,f,m,True)
+# Genuine curved cuts in the cloth perimeter; no painted holes.
+def arc(cx,cy,r,a0,a1,n=10):
+ return [(cx+r*cos(a0+(a1-a0)*i/n),cy+r*sin(a0+(a1-a0)*i/n)) for i in range(n+1)]
+p=arc(0,0,17,0,pi/2)+arc(0,H/2,19,-pi/2,pi/2)+arc(0,H,17,-pi/2,0)+arc(W,H,17,pi,3*pi/2)+arc(W,H/2,19,pi/2,3*pi/2)+arc(W,0,17,pi/2,pi)
+# The first quarter arc must end along the left long rail, start on top.
+# This perimeter visits the six pockets clockwise along the table.
+prism('Cloth over slate, six cut pockets',p,-3,0,felt)
+# frame perimeter built in six sections with separated pocket openings.
+def rail(a,b,side):
+ dx,dy=(b[0]-a[0],b[1]-a[1]);L=math.hypot(dx,dy);tx,ty=dx/L,dy/L
+ nx,ny={'left':(-1,0),'right':(1,0),'top':(0,-1),'bottom':(0,1)}[side]
+ def local(t,n,z):return (a[0]+t*tx+n*nx,a[1]+t*ty+n*ny,z)
+ def strip(name,n0,n1,z0,z1,m,bv=1,start=0,end=None):
+  if end is None:end=L
+  q=[local(start,n0,0)[:2],local(end,n0,0)[:2],local(end,n1,0)[:2],local(start,n1,0)[:2]]
+  return prism(name,q,z0,z1,m,bv)
+ # Deep shaped apron and raised rolled wood rails.
+ strip('Walnut apron',12,36,-57,-5,wood,2)
+ strip('Inset apron panel',33,37,-44,-18,wood2,2,5,L-5)
+ strip('Lower gilded molding',34,37,-54,-50,gold,.8,3,L-3)
+ strip('Upper dark sculpted molding',31,40,-12,-7,trim,1)
+ strip('Polished rail',12,38,-8,12,wood,3)
+ strip('Brass rail cap edge',35,39,6,10,gold,1.4)
+ strip('Inner narrow inlay',14,16,11,12.8,gold,.4)
+ # rubber nose, cloth covering and slanted cap. Cushion nose is exactly
+ # on the same world coordinate as the simulation's rail.
+ ps=[local(t,n,z) for t in [0,L] for n,z in [(0,0),(0,8),(4,11),(13,12),(14,2)]]
+ fs=[(0,1,2,3,4),(9,8,7,6,5)]+[(i,(i+1)%5,(i+1)%5+5,i+5) for i in range(5)]
+ bevel(mesh('Raised tapered cushion',ps,fs,felt),.9)
+ # Decorative dentil detail runs along each outer apron.
+ for i in range(1,max(2,int(L/15))):
+  t=i*L/max(2,int(L/15));q=local(t,37,-16)
+  if side in ('left','right'):box('Carved apron bead',*q,3,5,7,gold,.8)
+  else:box('Carved apron bead',*q,5,3,7,gold,.8)
+for x in (0,W):
+ rail((x,20),(x,338),'left' if x==0 else 'right');rail((x,382),(x,H-20),'left' if x==0 else 'right')
+for y in (0,H):rail((20,y),(W-20,y),'top' if y==0 else 'bottom')
+# Brass diamond sights at the standard 12.5 inch increments.
+for x in (-24,W+24):
+ for y in range(90,H,90):
+  if y==H/2:continue
+  prism('Brass diamond',[(x,y-3.5),(x+3,y),(x,y+3.5),(x-3,y)],12.05,12.8,ivory,.15)
+for y in (-24,H+24):
+ for x in (90,180,270):
+  prism('Brass diamond',[(x,y-3),(x+3.5,y),(x,y+3),(x-3.5,y)],12.05,12.8,ivory,.15)
+# Sculpted cabriole legs, curved knee and foot with slim proportions.
+for x,y in ((2,2),(W-2,2),(2,H-2),(W-2,H-2)):
+ sx=-1 if x<W/2 else 1;sy=-1 if y<H/2 else 1
+ cX=x+16*sx;cY=y+16*sy
+ rings=[(-217,11,-3*sx,-3*sy),(-212,13,-2*sx,-2*sy),(-203,12,-2*sx,-2*sy),(-193,10,-7*sx,-7*sy),(-181,9,-13*sx,-13*sy),(-163,10,-10*sx,-10*sy),(-145,12,-3*sx,-3*sy),(-126,16,4*sx,4*sy),(-105,23,10*sx,10*sy),(-88,24,8*sx,8*sy),(-68,18,0,0),(-52,19,0,0)]
+ lathe('Carved cabriole leg',cX,cY,rings,wood,24)
+ lathe('Brass toe band',cX,cY,[(-218,11,-3*sx,-3*sy),(-214,13,-2*sx,-2*sy),(-211,13,-2*sx,-2*sy)],gold,24)
+ lathe('Carved knee collar',cX,cY,[(-74,18,1*sx,1*sy),(-70,20,1*sx,1*sy),(-66,20,0,0),(-62,19,0,0)],wood2,24)
+ # narrow ornamental gold strand following the leg's external curve.
+ tube('Gilded knee scroll',[(cX+dx+(r+.6)*sx,cY+dy,z) for z,r,dx,dy in rings[4:-1]],1.2,gold,6)
+# Six recessed burgundy leather drop pockets with actual open top.
+for x,y in ((0,0),(W,0),(0,H/2),(W,H/2),(0,H),(W,H)):
+ r=19 if y==H/2 else 17.5
+ lathe('Pocket liner',x,y,[(-47,r*.55,0,0),(-25,r*.79,0,0),(2,r,0,0),(8,r+2,0,0),(12,r+2,0,0)],inside,24,False)
+ lathe('Leather pocket collar',x,y,[(5,r+1,0,0),(8,r+2,0,0),(12,r+2,0,0)],leather,24,False)
+ lathe('Recessed dark pocket',x,y,[(-52,r*.54,0,0),(-49,r*.54,0,0)],inside,24)
+ # curved lip and trailing basket. Outer lip is thin leather, with brass casing outside.
+ tube('Pocket brass lip',[(x+(r+3)*cos(2*pi*j/30),y+(r+3)*sin(2*pi*j/30),10) for j in range(31)],1.1,wood2,8)
+ for k in range(10):
+  a=2*pi*k/10
+  for d in (-1,1):
+   pts=[(x+(r+1-(r*.48)*i/5)*cos(a+d*.8*i/5),y+(r+1-(r*.48)*i/5)*sin(a+d*.8*i/5),-3-48*i/5) for i in range(6)]
+   tube('Woven pocket net',pts,.8,gold,5)
+# Room floor and dark rug give the table a grounded shadow; no second table.
+box('Floor',180,360,-225,4000,4000,8,floor,0)
+# Dark far wall paneling sits outside the entire walk-around camera orbit.
+for x in (-1550,1910):
+ box('Paneled room wall',x,360,135,28,3460,720,wood,0)
+ for y in range(-1100,1900,360):
+  box('Wall moulding',x+(-1 if x>0 else 1)*17,y,35,10,325,285,wood2,2)
+for y in (-1390,2110):
+ box('Paneled room wall',180,y,135,3460,28,720,wood,0)
+ for x in range(-1280,1570,360):
+  box('Wall moulding',x,y+(-1 if y>0 else 1)*17,35,325,10,285,wood2,2)
+
+box('Smoky Persian runner',180,360,-220,555,915,3,rug,1)
+for offset in (0,8,16):
+ x0=-80+offset;x1=W+80-offset;y0=-80+offset;y1=H+80-offset
+ for a,b in [((x0,y0,-217.9),(x1,y0,-217.9)),((x1,y0,-217.9),(x1,y1,-217.9)),((x1,y1,-217.9),(x0,y1,-217.9)),((x0,y1,-217.9),(x0,y0,-217.9))]:
+  tube('Rug border',[a,b],.6,wood2,4)
+# Export real triangle geometry, normals and material ID; quantized 10 bytes/vertex.
+dg=bpy.context.evaluated_depsgraph_get();out=bytearray();tri=0
+for obj in list(bpy.context.scene.objects):
+ if obj.type!='MESH':continue
+ eo=obj.evaluated_get(dg);me=eo.to_mesh();me.calc_loop_triangles();M=eo.matrix_world;N=M.to_3x3().inverted().transposed()
+ mi=mats.index(obj.data.materials[0])
+ for t in me.loop_triangles:
+  tri+=1
+  for li in t.loops:
+   v=me.vertices[me.loops[li].vertex_index];q=M@v.co
+   nor=(N@me.corner_normals[li].vector).normalized()
+   x,y,z=q.x*100+180,q.y*100+360,q.z*100
+   out.extend(struct.pack('<hhhbbbB',round(x*10),round(y*10),round(z*10),round(nor.x*127),round(nor.y*127),round(nor.z*127),mi))
+ eo.to_mesh_clear()
+with gzip.open('pool-venetian.mesh.gz','wb',compresslevel=9) as f:f.write(out)
+print('VENETIAN MESH triangles',tri,'bytes',len(out),flush=True)
+# Visual proof rendered from the exact same table geometry, not a generated photo.
+scene=bpy.context.scene;scene.render.engine='CYCLES';scene.cycles.samples=20;scene.cycles.use_denoising=False
+scene.world.color=(.035,.025,.018)
+def light(name,loc,power,size,color):
+ bpy.ops.object.light_add(type='AREA',location=loc);l=bpy.context.object;l.name=name;l.data.energy=power;l.data.shape='DISK';l.data.size=size;l.data.color=color;l.rotation_euler=(Vector((0,0,0))-l.location).to_track_quat('-Z','Y').to_euler()
+light('Warm main lamp',(0,0,5),1400,4,(1,.82,.58));light('Soft side fill',(-5,3,4),500,4,(.72,.83,1));light('Soft edge',(4,-3,3),700,3,(1,.64,.36))
+bpy.ops.object.camera_add(location=(6,10,7));cam=bpy.context.object;cam.rotation_euler=(Vector((0,0,-.6))-cam.location).to_track_quat('-Z','Y').to_euler();scene.camera=cam;cam.data.lens=42
+scene.render.resolution_x=800;scene.render.resolution_y=1000;scene.render.resolution_percentage=100;scene.render.image_settings.file_format='JPEG';scene.render.filepath='/workspace/scratch/07f78b041c53/venetian-mesh-preview.jpg'
+bpy.ops.wm.save_as_mainfile(filepath='/workspace/scratch/07f78b041c53/venetian-table-model.blend')
+
+if os.environ.get('POOL_RENDER','1')=='1':bpy.ops.render.render(write_still=True)

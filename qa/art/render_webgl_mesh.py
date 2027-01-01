@@ -1,0 +1,48 @@
+# Exercise the actual WebGL ES shaders and exported table mesh headlessly, using
+# an EGL OpenGL ES 2 pbuffer. This is a model render, not a browser screenshot.
+import ctypes as c, os, re, gzip, math
+from PIL import Image
+import numpy as np
+os.environ['EGL_PLATFORM']='surfaceless';os.environ['LIBGL_ALWAYS_SOFTWARE']='1'
+egl=c.CDLL('libEGL.so.1');gl=c.CDLL('libGLESv2.so.2')
+I=c.c_int;U=c.c_uint;P=c.c_void_p;F=c.c_float
+def bind(lib,name,ret,args):
+ fn=getattr(lib,name);fn.restype=ret;fn.argtypes=args;return fn
+get=bind(egl,'eglGetDisplay',P,[P]);init=bind(egl,'eglInitialize',U,[P,c.POINTER(I),c.POINTER(I)])
+choose=bind(egl,'eglChooseConfig',U,[P,c.POINTER(I),c.POINTER(P),I,c.POINTER(I)])
+api=bind(egl,'eglBindAPI',U,[U]);surface=bind(egl,'eglCreatePbufferSurface',P,[P,P,c.POINTER(I)])
+context=bind(egl,'eglCreateContext',P,[P,P,P,c.POINTER(I)]);current=bind(egl,'eglMakeCurrent',U,[P,P,P,P])
+d=get(None);a=I();b=I();assert init(d,c.byref(a),c.byref(b));assert api(0x30A0)
+attrs=(I*15)(0x3033,1,0x3040,4,0x3024,8,0x3023,8,0x3022,8,0x3025,24,0x3021,8,0x3038)
+cfg=P();n=I();assert choose(d,attrs,c.byref(cfg),1,c.byref(n)) and n.value
+w,h=780,1150;surf=surface(d,cfg,(I*5)(0x3057,w,0x3056,h,0x3038));ctx=context(d,cfg,None,(I*3)(0x3098,2,0x3038));assert current(d,surf,surf,ctx)
+create_shader=bind(gl,'glCreateShader',U,[U]);shader_source=bind(gl,'glShaderSource',None,[U,I,c.POINTER(c.c_char_p),c.POINTER(I)]);compile_shader=bind(gl,'glCompileShader',None,[U]);get_shader=bind(gl,'glGetShaderiv',None,[U,U,c.POINTER(I)]);log_shader=bind(gl,'glGetShaderInfoLog',None,[U,I,c.POINTER(I),P])
+code=open('pool-3d.js').read()
+def shader(kind,name):
+ source=re.search(r'const '+name+r'=`([\s\S]*?)`;',code).group(1).encode();s=create_shader(kind);src=c.c_char_p(source);shader_source(s,1,c.byref(src),None);compile_shader(s);done=I();get_shader(s,0x8B81,c.byref(done));buff=c.create_string_buffer(4096);log_shader(s,4096,None,buff);assert done.value,buff.value.decode();return s
+create_program=bind(gl,'glCreateProgram',U,[]);attach=bind(gl,'glAttachShader',None,[U,U]);link=bind(gl,'glLinkProgram',None,[U]);get_program=bind(gl,'glGetProgramiv',None,[U,U,c.POINTER(I)]);use=bind(gl,'glUseProgram',None,[U])
+p=create_program();attach(p,shader(0x8B31,'vertex'));attach(p,shader(0x8B30,'fragment'));link(p);ok=I();get_program(p,0x8B82,c.byref(ok));assert ok.value;use(p)
+gen=bind(gl,'glGenBuffers',None,[I,c.POINTER(U)]);bb=U();gen(1,c.byref(bb));bind(gl,'glBindBuffer',None,[U,U])(0x8892,bb)
+raw=gzip.open('pool-venetian.mesh.gz','rb').read();assert len(raw)%30==0
+buf=c.create_string_buffer(raw);bind(gl,'glBufferData',None,[U,c.c_ssize_t,P,U])(0x8892,len(raw),buf,0x88E4)
+attr=bind(gl,'glGetAttribLocation',I,[U,c.c_char_p]);enable=bind(gl,'glEnableVertexAttribArray',None,[U]);pointer=bind(gl,'glVertexAttribPointer',None,[U,I,U,c.c_ubyte,I,P])
+for name,size,typ,norm,offset in [('aPos',3,0x1402,0,0),('aNormal',3,0x1400,1,6),('aMaterial',1,0x1401,0,9)]:
+ ix=attr(p,name.encode());assert ix>=0;enable(ix);pointer(ix,size,typ,norm,10,P(offset))
+uniform=bind(gl,'glGetUniformLocation',I,[U,c.c_char_p]);u3=bind(gl,'glUniform3f',None,[I,F,F,F]);u2=bind(gl,'glUniform2f',None,[I,F,F]);u1=bind(gl,'glUniform1f',None,[I,F])
+vp=bind(gl,'glViewport',None,[I,I,I,I]);vp(0,0,w,h);bind(gl,'glEnable',None,[U])(0x0B71)
+bind(gl,'glDepthFunc',None,[U])(0x0203);bind(gl,'glClearColor',None,[F,F,F,F])(.028,.018,.012,1)
+clear=bind(gl,'glClear',None,[U]);draw=bind(gl,'glDrawArrays',None,[U,I,I]);read=bind(gl,'glReadPixels',None,[I,I,I,I,U,U,P]);err=bind(gl,'glGetError',U,[])
+for yaw,elev,name in [(16,48,'near'),(106,38,'side'),(-164,55,'far'),(0,90,'top')]:
+ y,e=map(math.radians,(yaw,elev));co,si,ce,se=math.cos(y),math.sin(y),math.cos(e),math.sin(e)
+ R=np.array([co,-si,0]);UP=np.array([-si*se,-co*se,ce]);FW=np.array([-si*ce,-co*ce,-se]);eye=np.array([180,360,-72])-FW*1240
+ coords=[]
+ for x in (-42,402):
+  for y in (-42,762):
+   for z in (-220,14):
+    rel=np.array([x,y,z])-eye;coords.append([rel@R/(rel@FW),-rel@UP/(rel@FW)])
+ lo=np.min(coords,axis=0);hi=np.max(coords,axis=0);focal=min((w-24)/(hi[0]-lo[0]),(h-20)/(hi[1]-lo[1]));cx=w/2-(lo[0]+hi[0])*focal/2;cy=h/2-(lo[1]+hi[1])*focal/2
+ for k,val in [('uEye',eye),('uRight',R),('uUp',UP),('uForward',FW)]:u3(uniform(p,k.encode()),*val)
+ u2(uniform(p,b'uSize'),w,h);u2(uniform(p,b'uCenter'),cx,cy);u1(uniform(p,b'uFocal'),focal)
+ clear(0x4100);draw(4,0,len(raw)//10);assert err()==0
+ img=c.create_string_buffer(w*h*4);read(0,0,w,h,0x1908,0x1401,img);Image.frombytes('RGBA',(w,h),img.raw).transpose(Image.Transpose.FLIP_TOP_BOTTOM).convert('RGB').save('/workspace/scratch/07f78b041c53/venetian-gpu-'+name+'.jpg',quality=90)
+ print('PASS real EGL OpenGL ES table render',name,flush=True)

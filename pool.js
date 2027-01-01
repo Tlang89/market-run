@@ -1,5 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
+const modelCanvas=document.getElementById('pool-3d');if(modelCanvas&&window.Pool3D)window.Pool3D.init(modelCanvas);
 const run=new URLSearchParams(location.search).has('run')&&parent!==window?parent.poolRoom:null;
 // 9-foot table: 100:50 playing surface, 2.25-inch balls. World units are 7.2 per inch.
 const W=360,H=720,R=8.1,D=2*R,holes=[[0,0],[W,0],[0,H/2],[W,H/2],[0,H],[W,H]];
@@ -30,7 +31,7 @@ function rack(){
  turn=0;groups=[0,0];round=botTurns=0;shot=null;angle=-Math.PI/2;placing=false;ended=false;spinX=spinY=0;calledPocket=-1;chalk=100;chalkingUntil=0;
 }
 function launch(a,p){
- if(!live||shot||placing||!Number.isFinite(a)||!Number.isFinite(p))return;
+ if(!live||(!turn&&walking)||shot||placing||!Number.isFinite(a)||!Number.isFinite(p))return;
  p=clamp(p,0,1180);if(p<1)return;
  if(!turn&&target(0)===8&&calledPocket<0){$('status').textContent='Call a pocket for the eight ball first.';return;}
  if(turn&&target(turn)===8){const path=traceGuide(white.x,white.y,Math.cos(a)*p,Math.sin(a)*p,[white],0,2),e=path.end;if(e?.hit?.n===8){const b=e.hit,dx=b.x-e.x,dy=b.y-e.y,d=dist(dx,dy)||1,imp=.975*(e.vx*dx/d+e.vy*dy/d);const result=traceGuide(b.x,b.y,dx/d*imp,dy/d*imp,[white,b],0,2);calledPocket=result.end?.pocket?holes.findIndex(h=>h[0]===result.end.pocket[0]&&h[1]===result.end.pocket[1]):-1;}else calledPocket=-1;}
@@ -147,11 +148,12 @@ function bot(){
 }
 let C=ctx;const pi=Math.PI;
 let scale,ox,oy,viewZoom=1,viewX=0,viewY=0,autoZoomActive=false,manualView=false;
-let camera={name:'photo',yaw:0,elevation:50};
-const cameraNames={photo:'Photo table','wide-photo':'Room view',classic:'Classic',top:'Overhead',near:'Near end',far:'Far end',left:'Left rail',right:'Right rail',corner:'Corner',cue:'Cue close-up',custom:'Custom'};
+let camera={name:'walk',yaw:16,elevation:48},walking=false,orbitCamera=null,orbitDrag=null;
+const cameraNames={walk:'3D table',photo:'Photo table','wide-photo':'Room view',classic:'Classic',top:'Overhead',near:'Near end',far:'Far end',left:'Left rail',right:'Right rail',corner:'Corner',cue:'Cue close-up',custom:'Custom'};
 const radians=d=>d*Math.PI/180;
 function cameraBasis(){const yaw=radians(camera.yaw),elev=radians(camera.elevation);return {c:Math.cos(yaw),s:Math.sin(yaw),h:Math.sin(elev),z:Math.cos(elev)}}
 function cameraLabel(){
+ const walk=$('walk-table');if(walk){walk.textContent=walking?'Aim at ball':'Walk around';walk.setAttribute('aria-pressed',String(walking));}
  $('camera-open').textContent='View: '+cameraNames[camera.name];
  $('camera-yaw').value=String(camera.yaw);$('camera-tilt').value=String(camera.elevation);
  $('yaw-read').textContent=Math.round(camera.yaw)+'°';$('tilt-read').textContent=Math.round(camera.elevation)+'°';
@@ -167,7 +169,8 @@ function changeCamera(name,yaw,elevation,close=false){
  else{centerZoom(viewZoom);}
 }
 function cameraPreset(name){
- const presets={photo:[0,33],classic:[0,45],top:[0,90],near:[4,63],far:[180,32],left:[-90,32],right:[90,32],corner:[28,48]};
+ walking=false;orbitDrag=null;
+ const presets={walk:[16,48],photo:[0,33],classic:[0,45],top:[0,90],near:[4,63],far:[180,32],left:[-90,32],right:[90,32],corner:[28,48]};
  if(name==='photo'||name==='wide-photo'){changeCamera(name,0,50);return;}
  if(name==='cue'){const yaw=Math.atan2(-Math.cos(angle),-Math.sin(angle))*180/Math.PI;changeCamera(name,yaw,31,true);}
  else if(presets[name])changeCamera(name,...presets[name]);
@@ -254,22 +257,41 @@ function photoUnproject(sx,sy,z){
  }
  return [x,y];
 }
-function visibleBallScale(x,y){return (camera.name==='photo'||camera.name==='wide-photo')?photoLocalScale(x,y):scale*(camera.name==='classic'?.82+.18*y/H:1)}
+function visibleBallScale(x,y){return isPhoto()?photoLocalScale(x,y):orbitLocalScale(x,y)}
+function isPhoto(){return camera.name==='photo'||camera.name==='wide-photo'}
+const vdot=(a,b)=>a.reduce((sum,x,i)=>sum+x*b[i],0);
+function setupOrbit(w,h){
+ const yaw=radians(camera.yaw),el=radians(camera.elevation),c=Math.cos(yaw),s=Math.sin(yaw),ce=Math.cos(el),se=Math.sin(el);
+ const right=[c,-s,0],up=[-s*se,-c*se,ce],forward=[-s*ce,-c*ce,-se];
+ const distance=1240,target=[W/2,H/2,-72],eye=target.map((x,i)=>x-forward[i]*distance);
+ let loX=Infinity,hiX=-Infinity,loY=Infinity,hiY=-Infinity;
+ const rel=(x,y,z)=>[x-eye[0],y-eye[1],z-eye[2]];
+ for(const x of [-42,W+42])for(const y of [-42,H+42])for(const z of [-220,14]){
+  const p=rel(x,y,z),d=vdot(p,forward),u=vdot(p,right)/d,v=-vdot(p,up)/d;
+  loX=Math.min(loX,u);hiX=Math.max(hiX,u);loY=Math.min(loY,v);hiY=Math.max(hiY,v);
+ }
+ const focal=Math.max(.001,Math.min((w-12)/Math.max(.001,hiX-loX),(h-10)/Math.max(.001,hiY-loY)));
+ const cx=w/2-(loX+hiX)*focal/2,cy=h/2-(loY+hiY)*focal/2;
+ orbitCamera={eye,right,up,forward,focal,cx,cy};scale=focal/distance;ox=cx;oy=cy;
+}
+function orbitPt(x,y,z=0){
+ const c=orbitCamera||{eye:[180,1600,700],right:[1,0,0],up:[0,-.5,.866],forward:[0,-.866,-.5],focal:1,cx:0,cy:0};
+ const q=[x-c.eye[0],y-c.eye[1],z-c.eye[2]],d=vdot(q,c.forward);
+ return [c.cx+c.focal*vdot(q,c.right)/d,c.cy-c.focal*vdot(q,c.up)/d];
+}
+function orbitUnproject(sx,sy,z){
+ const c=orbitCamera,u=(sx-c.cx)/c.focal,v=(c.cy-sy)/c.focal;
+ const ray=c.forward.map((x,i)=>x+u*c.right[i]+v*c.up[i]),t=(z-c.eye[2])/ray[2];
+ if(!Number.isFinite(t)||t<=0)return [NaN,NaN];
+ return [c.eye[0]+ray[0]*t,c.eye[1]+ray[1]*t];
+}
+function orbitLocalScale(x,y,z=R){const c=orbitCamera;if(!c)return scale;return c.focal/Math.max(1,vdot([x-c.eye[0],y-c.eye[1],z-c.eye[2]],c.forward));}
 function pt(x,y,z=0){
- if((camera.name==='photo'||camera.name==='wide-photo'))return photoPt(x,y,z);
- if(camera.name==='classic'){const k=.82+.18*y/H;return [ox+(x-W/2)*scale*k,oy+y*scale*k]}
- const q=cameraBasis(),dx=x-W/2,dy=y-H/2;
- return [ox+(dx*q.c-dy*q.s)*scale,oy+((dx*q.s+dy*q.c)*q.h-z*q.z)*scale]
+ return isPhoto()?photoPt(x,y,z):orbitPt(x,y,z);
 }
 function world(e,z=0){
- const box=canvas.getBoundingClientRect(),sy=(e.clientY-box.top-viewY)/viewZoom,sx=(e.clientX-box.left-viewX)/viewZoom,v=(sy-oy)/Math.max(scale,.001);
- if((camera.name==='photo'||camera.name==='wide-photo'))return photoUnproject(sx,sy,z);
- if(camera.name!=='classic'){
-  const q=cameraBasis(),u=(sx-ox)/scale,y=(v+z*q.z)/q.h;
-  return [W/2+u*q.c+y*q.s,H/2-u*q.s+y*q.c]
- }
- const y=clamp(2*v/(.82+Math.sqrt(Math.max(0,.82**2+.72*v/H))),-R,H+R);
- return [(sx-ox)/scale/(.82+.18*y/H)+W/2,y]
+ const box=canvas.getBoundingClientRect(),sy=(e.clientY-box.top-viewY)/viewZoom,sx=(e.clientX-box.left-viewX)/viewZoom;
+ return isPhoto()?photoUnproject(sx,sy,z):orbitUnproject(sx,sy,z);
 }
 function poly(points,color,width=0){
  C.beginPath();points.forEach(([x,y,z=0],i)=>C[i?'lineTo':'moveTo'](...pt(x,y,z)));
@@ -283,8 +305,7 @@ function resize(){
   // The photo fills the available width, retaining the full physical cabinet.
   const portrait=w<h&&camera.name!=='wide-photo';hallPhoto=portrait?portraitPhoto:widePhoto;photoH=portrait?portraitH:wideH;PHOTO_W=portrait?1024:1536;PHOTO_H=portrait?1536:1024;
   photoScale=Math.max(.001,Math.min(w/PHOTO_W,h/PHOTO_H));photoX=(w-PHOTO_W*photoScale)/2;photoY=(h-PHOTO_H*photoScale)/2;scale=photoLocalScale(W/2,H/2);ox=w/2;oy=h/2;
- }else if(camera.name==='classic'){scale=Math.max(.001,Math.min(w/442,h/814));ox=w/2;oy=(h-H*scale)/2}
- else{const q=cameraBasis(),cw=Math.abs(q.c)*(W+72)+Math.abs(q.s)*(H+72),ch=(Math.abs(q.s)*(W+72)+Math.abs(q.c)*(H+72))*q.h+221*q.z;scale=Math.max(.001,Math.min(w/(cw+12),h/(ch+12)));ox=w/2;oy=h/2-97*q.z*scale}
+ }else setupOrbit(w,h);
  limitView();
 }
 new ResizeObserver(resize).observe(canvas);
@@ -350,11 +371,9 @@ function predictGuide(){
  return {cue,object};
 }
 function markGuidePocket(pocket,color){
- if(!pocket)return;
- if((camera.name==='photo'||camera.name==='wide-photo')){const [x,y]=pocket,points=[];for(let i=0;i<=40;i++){const a=2*pi*i/40,r=pocketRadius(y)+5;points.push([x+Math.cos(a)*r,y+Math.sin(a)*r,0])}poly(points,color,2.3);return;}
- const [x,y]=pocket,[px,py]=pt(x,y),r=(pocketRadius(y)+3)*scale*(camera.name==='classic'?.82+.18*y/H:1);
- C.beginPath();if(camera.name==='classic')C.arc(px,py,r,0,2*pi);else C.ellipse(px,py,r,Math.max(.1,r*cameraBasis().h),0,0,2*pi);
- C.lineWidth=2.3*scale;C.strokeStyle=color;C.stroke();
+ if(!pocket)return;const [x,y]=pocket,points=[];
+ for(let i=0;i<=40;i++){const a=2*pi*i/40,r=pocketRadius(y)+5;points.push([x+Math.cos(a)*r,y+Math.sin(a)*r,0])}
+ poly(points,color,2.3);
 }
 function drawTrajectory(path,color,guideWidth){
  if(!path)return;
@@ -498,12 +517,14 @@ function drawTriangle(){
 }
 function draw(){
  C.clearRect(0,0,canvas.clientWidth,canvas.clientHeight);
+ const modelReady=!!(!isPhoto()&&modelCanvas&&window.Pool3D?.draw(modelCanvas,orbitCamera,canvas.clientWidth,canvas.clientHeight,viewX,viewY,viewZoom));
+ if(modelCanvas)modelCanvas.style.visibility=modelReady?'visible':'hidden';
  C.save();C.translate(viewX,viewY);C.scale(viewZoom,viewZoom);
  if((camera.name==='photo'||camera.name==='wide-photo')){
   if(hallPhoto.complete&&hallPhoto.naturalWidth)C.drawImage(hallPhoto,photoX,photoY,PHOTO_W*photoScale,PHOTO_H*photoScale);
   else{C.fillStyle='#150e09';C.fillRect(0,0,canvas.clientWidth,canvas.clientHeight);}
- }else paintFurniture();
- if(camera.name!=='photo'&&camera.name!=='wide-photo'&&camera.name!=='classic'&&cameraBasis().c>0&&cameraBasis().z>.05){
+ }else if(!modelReady)paintFurniture();
+ if(!modelReady&&!isPhoto()&&camera.name!=='classic'&&cameraBasis().c>0&&cameraBasis().z>.05){
   const out=balls.filter(b=>b.out&&b.n).slice(-8);
   for(let i=0;i<out.length;i++){const [x,y]=pt(W/2-54+i*15,H+35,-28),r=6*scale;
    const g=C.createRadialGradient(x-r*.3,y-r*.3,0,x,y,r);g.addColorStop(0,'#fdf4c4');g.addColorStop(.37,out[i].n>8?'#ded0a7':colors[out[i].n]);g.addColorStop(1,'#150f09');dot(x,y,r,g)}
@@ -514,6 +535,7 @@ function draw(){
   const point=d=>[white.x+d*Math.cos(angle),white.y+d*Math.sin(angle),R];
   if(!turn){
    const {cue,object}=predictGuide(),e=cue.end;
+  const read=$('geometry-read');if(read){const banks=cue.segments.filter(s=>s.kind==='rail').length+(object?.segments.filter(s=>s.kind==='rail').length||0);const rake=e?.hit?Math.abs(Math.atan2(e.vx*(e.hit.y-e.y)-e.vy*(e.hit.x-e.x),e.vx*(e.hit.x-e.x)+e.vy*(e.hit.y-e.y)))*180/pi:0;read.textContent=(e?.hit?'Cut '+Math.round(rake)+'° · ':'')+(banks?banks+' cushion'+(banks===1?'':'s'):'Direct line')+' · '+$('power').value+'% power';}
    // White dots show the cue ball including cushion banks; gold dots show
    // the projected object-ball route after the first contact.
    drawTrajectory(cue,'#ffffeacc',1.45);
@@ -531,13 +553,14 @@ function draw(){
   if(chalkingUntil>performance.now()&&!turn){const pp=point(k),[cx,cy]=pt(...pp),size=12*scale,rot=Math.sin((chalkingUntil-performance.now())*.035)*.7;C.save();C.translate(cx,cy);C.rotate(rot);C.fillStyle='#243b60';C.fillRect(-size/2,-size/2,size,size);C.strokeStyle='#aac0e4';C.lineWidth=1;C.strokeRect(-size/2,-size/2,size,size);C.fillStyle='#84a5ce';C.fillRect(-size/2,-size/2,size,2);C.restore()}
 
  }
+ if((shot||turn||ended||!live||walking)&&$('geometry-read'))$('geometry-read').textContent='';
  drawTriangle();
  for(const b of [...balls].sort((a,b)=>pt(a.x,a.y)[1]-pt(b.x,b.y)[1])){
   if(b.out)continue;
   let [x,y]=pt(b.x,b.y,R),r=R*visibleBallScale(b.x,b.y);
-  if(camera.name!=='classic'){const [sx,sy]=pt(b.x,b.y);const q=cameraBasis();C.beginPath();C.ellipse(sx+1,sy+1,r*1.03,Math.max(.1,r*.67*((camera.name==='photo'||camera.name==='wide-photo')?.42:q.h)),0,0,2*pi);C.fillStyle='#0006';C.fill();}
+  {const [sx,sy]=pt(b.x,b.y);const q=cameraBasis();C.beginPath();C.ellipse(sx+1,sy+1,r*1.03,Math.max(.1,r*.67*((camera.name==='photo'||camera.name==='wide-photo')?.42:q.h)),0,0,2*pi);C.fillStyle='#0006';C.fill();}
   C.save();C.translate(x,y);
-  if(camera.name==='classic')dot(1,r*.28,r*1.06,'#0007');
+
   dot(0,0,r,b.n>8?'#fff8dd':colors[b.n]);C.clip();
   if(b.n>8){C.fillStyle=colors[b.n-8];C.fillRect(-r,-r*.66,r*2,r*1.32)}
   if(b.n){dot(0,0,r*.57,'#fff9e6');C.fillStyle='#15100c';C.font='bold '+r*.86+'px Arial';C.textAlign='center';C.textBaseline='middle';C.fillText(b.n,0,.5)}
@@ -563,7 +586,7 @@ function update(){
  $('spin-open').textContent='Spin: '+spinLabels[spinX+','+spinY];
  document.querySelectorAll('[data-spin]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.spin===spinX+','+spinY)));
  $('shoot').textContent=(round?'Shoot':'Break')+' · '+$('power').value+'%';
- $('status').textContent=live&&!turn&&!shot&&target(0)===8&&calledPocket<0?'Tap a pocket or choose one for the black eight.':shot?'Balls moving…':turn?'The Comedian is lining up.':placing?'Ball in hand · tap an empty spot for the cue ball.':!round?'Your break · pull back from white or tap Break.':'Your shot · White dots: cue · Gold dots: possible object-ball path.';
+ $('status').textContent=walking?'Drag across the table to walk around it. Tap Aim at ball when ready.':live&&!turn&&!shot&&target(0)===8&&calledPocket<0?'Tap a pocket or choose one for the black eight.':shot?'Balls moving…':turn?'The Comedian is lining up.':placing?'Ball in hand · tap an empty spot for the cue ball.':!round?'Your break · pull back from white or tap Break.':'Your shot · White dots: cue · Gold dots: possible object-ball path.';
 }
 function finish(winner,reason){
  live=false;ended=true;update();
@@ -581,6 +604,7 @@ function aim(e){
  }else angle=Math.atan2(dy,dx)
 }
 canvas.onpointerdown=e=>{
+ if(walking){if(orbitDrag)return;const p=pointerPos(e);orbitDrag={id:e.pointerId,x:p.x,y:p.y,yaw:camera.yaw,elev:camera.elevation};canvas.setPointerCapture?.(e.pointerId);return;}
  if(!live)return;
  pointers.set(e.pointerId,pointerPos(e));canvas.setPointerCapture?.(e.pointerId);
  if(pointers.size>=2){beginPinch();return}
@@ -594,19 +618,22 @@ canvas.onpointerdown=e=>{
  if(!drag.place)aim(e);
 };
 canvas.onpointermove=e=>{
+ if(orbitDrag?.id===e.pointerId){const p=pointerPos(e),d=orbitDrag;camera.name='walk';camera.yaw=(((d.yaw-(p.x-d.x)*.85+180)%360+360)%360)-180;camera.elevation=clamp(d.elev+(p.y-d.y)*.24,25,88);viewZoom=1;viewX=viewY=0;setupOrbit(canvas.clientWidth,canvas.clientHeight);cameraLabel();return;}
  if(pointers.has(e.pointerId))pointers.set(e.pointerId,pointerPos(e));
  if(pinchConsumed){movePinch();return}
  if(drag?.id===e.pointerId&&!drag.place)aim(e);
 };
 canvas.onpointerup=e=>{
+ if(orbitDrag?.id===e.pointerId){orbitDrag=null;return;}
  pointers.delete(e.pointerId);
  if(pinchConsumed){if(pointers.size===0){pinchConsumed=false;pinch=null;}else if(pointers.size<2)pinch=null;return}
  if(drag?.id!==e.pointerId)return;
  if(drag.place){const [x,y]=world(e);drag=null;if(free(x,y,white)){spot(white,x,y);placing=false;angle=bestShot().a;update()}return}
  aim(e);const fire=drag.back&&pull>12;drag=null;if(fire)launch(angle,130+pull*10);else focusTightShot();pull=0
 };
-canvas.onpointercancel=e=>{pointers.delete(e.pointerId);drag=null;pull=0;if(!pointers.size){pinch=null;pinchConsumed=false}};
+canvas.onpointercancel=e=>{if(orbitDrag?.id===e.pointerId)orbitDrag=null;pointers.delete(e.pointerId);drag=null;pull=0;if(!pointers.size){pinch=null;pinchConsumed=false}};
 $('zoom-pool').onclick=()=>{autoZoomActive=false;manualView=true;centerZoom(viewZoom<1.2?1.5:viewZoom<1.8?2:1)};
+$('walk-table').onclick=()=>{walking=!walking;manualView=true;autoZoomActive=false;orbitDrag=null;if(walking&&isPhoto())changeCamera('walk',16,48);cameraLabel();update();};
 $('camera-open').onclick=()=>{$('camera-picker').showModal();cameraLabel()};
 $('camera-close').onclick=()=>$('camera-picker').close();
 document.querySelectorAll('[data-camera]').forEach(b=>b.onclick=()=>{autoZoomActive=false;manualView=true;cameraPreset(b.dataset.camera);$('camera-picker').close()});
@@ -629,7 +656,7 @@ function info(title,content,leave){
  $('ok').textContent=leave?'Forfeit':'Got it';$('cancel').hidden=!leave;
  $('ok').onclick=()=>{d.close();if(leave)run.close()};$('cancel').onclick=()=>d.close();d.showModal()
 }
-$('rules').onclick=()=>info('House rules','<p>Tap to aim. Fine tune with arrows. Set power and shoot, or drag back from white and release. Choose View for overhead, side, end, or cue close-up. Rotate and change elevation without moving any balls. Tight or crowded shots automatically focus on the cue and target, then return to the full table for ball motion. Manual zoom is for inspecting the shot. Pinch to zoom and move the table with two fingers, or tap Zoom for 1×, 1.5× and 2× views. Tap Spin to choose where your cue hits the white ball: top follows, bottom draws back, left or right changes the cushion rebound. Spin resets after each shot. Chalk the cue when the chalk level is low to restore full control of off-center shots. White dots estimate the cue ball path; gold dots estimate the struck ball’s route, including banks. A glowing gold pocket is a possible pot, not a guarantee.</p><p>The break leaves the table open. An eight on the break is spotted again unless you scratch. Your first legal pot after the break sets solids or stripes. Keep shooting when you sink your own.</p><p>Hit your group first, then pocket a ball or reach a rail. A foul gives ball in hand. Clear your group before sinking the eight. Call the pocket only for the final black eight. An early eight, wrong called pocket, or scratch while pocketing it loses. Banks and trick shots are legal.</p>');
+$('rules').onclick=()=>info('House rules','<p>Tap to aim. Fine tune with arrows. Set power and shoot, or drag back from white and release. Tap Walk around and drag to orbit the same 3D table, or choose View for overhead, side, end or cue close-up. Tap Aim at ball when you are ready. Rotate and change elevation without moving any balls. Tight or crowded shots automatically focus on the cue and target, then return to the full table for ball motion. Manual zoom is for inspecting the shot. Pinch to zoom and move the table with two fingers, or tap Zoom for 1×, 1.5× and 2× views. Tap Spin to choose where your cue hits the white ball: top follows, bottom draws back, left or right changes the cushion rebound. Spin resets after each shot. Chalk the cue when the chalk level is low to restore full control of off-center shots. White dots estimate the cue ball path; gold dots estimate the struck ball’s route, including banks. A glowing gold pocket is a possible pot, not a guarantee.</p><p>The break leaves the table open. An eight on the break is spotted again unless you scratch. Your first legal pot after the break sets solids or stripes. Keep shooting when you sink your own.</p><p>Hit your group first, then pocket a ball or reach a rail. A foul gives ball in hand. Clear your group before sinking the eight. Call the pocket only for the final black eight. An early eight, wrong called pocket, or scratch while pocketing it loses. Banks and trick shots are legal.</p>');
 $('exit').hidden=!run;$('exit').onclick=()=>live?info('Leave the rack?','<p>You lose your game cash stake.</p>',true):run.close();
 const levels=run?run.levels:[0,1,2];
 levels.forEach((n,i)=>$('level').add(new Option(run?'$'+n+' stake':['Low stakes','Mid stakes','High stakes'][i],i)));
@@ -642,6 +669,6 @@ $('start').onclick=()=>{
  tier=Number($('level').value);stake=run?levels[tier]:0;
  if(run&&!run.start(stake)){$('status').textContent='Could not start. Check cash and save availability.';return}
  try{audio??=new AudioContext();audio.resume()}catch{}
- rack();autoZoomActive=false;manualView=false;rackLift=performance.now()+700;viewZoom=1;viewX=viewY=0;zoomLabel();cameraLabel();live=true;$('stakes').textContent=stake?'Pot $'+stake*2:'Practice';say('I’ve got a good feeling about your chances.');update()
+ rack();walking=false;orbitDrag=null;autoZoomActive=false;manualView=false;rackLift=performance.now()+700;viewZoom=1;viewX=viewY=0;zoomLabel();cameraLabel();live=true;$('stakes').textContent=stake?'Pot $'+stake*2:'Practice';say('I’ve got a good feeling about your chances.');update()
 };
 rack();resize();cameraLabel();requestAnimationFrame(loop);
