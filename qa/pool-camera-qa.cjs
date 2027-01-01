@@ -30,5 +30,18 @@ try{
  cv.onpointerdown({pointerId:7,clientX:150,clientY:220});cv.onpointermove({pointerId:7,clientX:370,clientY:270});cv.onpointerup({pointerId:7,clientX:370,clientY:270});
  assert.notEqual(w.eval('camera.yaw'),yaw0);assert.equal(w.eval('JSON.stringify(balls)'),state);assert.equal(w.eval('angle'),angle0);assert.equal(w.eval('shot'),null);
  w.eval('launch(angle,500)');assert.equal(w.eval('shot'),null);w.eval('turn=1;launch(angle,500)');assert(w.eval('shot'),'opponent must still be able to shoot while player orbits');d.getElementById('walk-table').click();assert(!w.eval('walking'));
+ // Walk-around must support zoom/pan before and after rack-up, all six corners,
+ // with the same preserved ball geometry and no accidental shot.
+ w.eval('rack();live=false;shot=null;turn=0;cameraPreset("walk")');const originalState=w.eval('JSON.stringify(balls)'),a0=w.eval('angle');
+ for(let i=0;i<6;i++){
+  d.getElementById('full-table').click();d.getElementById('walk-table').click();
+  const [x,y]=w.eval('pt(...holes['+i+'])');cv.onpointerdown({pointerId:1,clientX:x+12,clientY:y+50});cv.onpointerup({pointerId:1,clientX:x+12,clientY:y+50});
+  const z=w.eval('viewZoom');assert(z>=2.2,'tap pocket zoom '+i);
+  cv.onpointerdown({pointerId:2,clientX:160,clientY:220});cv.onpointermove({pointerId:2,clientX:260,clientY:240});cv.onpointerup({pointerId:2,clientX:260,clientY:240});
+  assert.equal(w.eval('viewZoom'),z);const q=w.eval('pt(...holes['+i+'])'),v=w.eval('[viewZoom,viewX,viewY]');assert(q[0]*v[0]+v[1]>=-1&&q[0]*v[0]+v[1]<=391&&q[1]*v[0]+v[2]>=-1&&q[1]*v[0]+v[2]<=576,'focused pocket leaves view '+i);
+ }
+ d.getElementById('full-table').click();d.getElementById('walk-table').click();
+ cv.onpointerdown({pointerId:4,clientX:145,clientY:240});cv.onpointerdown({pointerId:5,clientX:245,clientY:240});cv.onpointermove({pointerId:5,clientX:320,clientY:240});assert(w.eval('viewZoom')>1.5);cv.onpointerup({pointerId:5,clientX:320,clientY:240});cv.onpointerup({pointerId:4,clientX:145,clientY:240});
+ assert.equal(w.eval('JSON.stringify(balls)'),originalState);assert.equal(w.eval('angle'),a0);assert.equal(w.eval('shot'),null);
  assert(!errors.length,errors.join(';'));console.log('PASS camera presets and 100 rotation/elevation combinations, exact aim conversion, 3× close-up, fine aim, identical shot physics in classic/side/cue views.');
 }finally{dom.window.close()}

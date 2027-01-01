@@ -23,12 +23,20 @@ def shader(kind,name):
 create_program=bind(gl,'glCreateProgram',U,[]);attach=bind(gl,'glAttachShader',None,[U,U]);link=bind(gl,'glLinkProgram',None,[U]);get_program=bind(gl,'glGetProgramiv',None,[U,U,c.POINTER(I)]);use=bind(gl,'glUseProgram',None,[U])
 p=create_program();attach(p,shader(0x8B31,'vertex'));attach(p,shader(0x8B30,'fragment'));link(p);ok=I();get_program(p,0x8B82,c.byref(ok));assert ok.value;use(p)
 gen=bind(gl,'glGenBuffers',None,[I,c.POINTER(U)]);bb=U();gen(1,c.byref(bb));bind(gl,'glBindBuffer',None,[U,U])(0x8892,bb)
-raw=gzip.open('pool-venetian.mesh.gz','rb').read();assert len(raw)%30==0
+raw=gzip.open('pool-venetian.mesh.gz','rb').read();dynamic=os.environ.get('POOL_DYNAMIC_MESH');
+if dynamic:raw+=open(dynamic,'rb').read()
+assert len(raw)%30==0
 buf=c.create_string_buffer(raw);bind(gl,'glBufferData',None,[U,c.c_ssize_t,P,U])(0x8892,len(raw),buf,0x88E4)
 attr=bind(gl,'glGetAttribLocation',I,[U,c.c_char_p]);enable=bind(gl,'glEnableVertexAttribArray',None,[U]);pointer=bind(gl,'glVertexAttribPointer',None,[U,I,U,c.c_ubyte,I,P])
 for name,size,typ,norm,offset in [('aPos',3,0x1402,0,0),('aNormal',3,0x1400,1,6),('aMaterial',1,0x1401,0,9)]:
  ix=attr(p,name.encode());assert ix>=0;enable(ix);pointer(ix,size,typ,norm,10,P(offset))
 uniform=bind(gl,'glGetUniformLocation',I,[U,c.c_char_p]);u3=bind(gl,'glUniform3f',None,[I,F,F,F]);u2=bind(gl,'glUniform2f',None,[I,F,F]);u1=bind(gl,'glUniform1f',None,[I,F])
+# Load the same real image crops and field sampling used by the WebGL renderer.
+gen_tex=bind(gl,'glGenTextures',None,[I,c.POINTER(U)]);active_tex=bind(gl,'glActiveTexture',None,[U]);bind_tex=bind(gl,'glBindTexture',None,[U,U])
+tex_img=bind(gl,'glTexImage2D',None,[U,I,I,I,I,I,U,U,P]);tex_param=bind(gl,'glTexParameteri',None,[U,U,I]);mips=bind(gl,'glGenerateMipmap',None,[U]);u_i=bind(gl,'glUniform1i',None,[I,I])
+for i,(file,rect,name) in enumerate([('pool-material-reference.webp',(520,501,670,531),'uWoodTexture'),('pool-photo-portrait.webp',(320,350,540,520),'uFeltTexture')]):
+ img=Image.open(file).convert('RGBA').crop(rect).resize((256,256),Image.Resampling.BILINEAR);data=c.create_string_buffer(img.tobytes());tex=U();gen_tex(1,c.byref(tex));active_tex(0x84C0+i);bind_tex(0x0DE1,tex);tex_img(0x0DE1,0,0x1908,256,256,0,0x1908,0x1401,data);tex_param(0x0DE1,0x2801,0x2703);tex_param(0x0DE1,0x2800,0x2601);tex_param(0x0DE1,0x2802,0x2901);tex_param(0x0DE1,0x2803,0x2901);mips(0x0DE1);u_i(uniform(p,name.encode()),i)
+u1(uniform(p,b'uHasTextures'),1.0)
 vp=bind(gl,'glViewport',None,[I,I,I,I]);vp(0,0,w,h);bind(gl,'glEnable',None,[U])(0x0B71)
 bind(gl,'glDepthFunc',None,[U])(0x0203);bind(gl,'glClearColor',None,[F,F,F,F])(.028,.018,.012,1)
 clear=bind(gl,'glClear',None,[U]);draw=bind(gl,'glDrawArrays',None,[U,I,I]);read=bind(gl,'glReadPixels',None,[I,I,I,I,U,U,P]);err=bind(gl,'glGetError',U,[])

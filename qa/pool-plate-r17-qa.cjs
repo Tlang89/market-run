@@ -28,7 +28,7 @@ const w=dom.window,d=w.document,click=sel=>{const b=d.querySelector(sel);assert(
  assert.equal(w.openPusherWorld(),false);assert.equal(w.openPoolRoom(),false);assert.equal(w.marketLegacy.grantRestaurant(),false);
  w.eval('bank=110000;cash=5000;heat=0');w.renderAll();
  w.openPusherWorld();click('[data-club-character="comedian"]');const b=[...d.querySelectorAll('.comic button')].find(b=>b.textContent.includes('Play Eight Ball'));if(!b)console.log(errors,read()?.empireWinSeen,read()?.streetStory,d.querySelector('.comic')?.innerText,d.querySelector('.comic')?.textContent.slice(0,1000));assert(b);b.click();
- assert.equal(w.poolRoom.levels.length,3);let before=read().cash;
+ assert.deepEqual(Array.from(w.poolRoom.levels),[1,25,100,500,1000]);assert.equal(w.poolRoom.maxStake,5000);assert(!w.poolRoom.start(5001));assert(!w.poolRoom.start(.5));assert(!w.poolRoom.start(-1));let before=read().cash;
  assert(w.poolRoom.start(100));assert.equal(read().cash,before-100);assert(!w.poolRoom.start(100));assert(w.poolRoom.settle(true));assert(w.poolRoom.settle(true));assert.equal(read().cash,before+100);assert(w.poolRoom.close());assert.equal(w.poolRoom,null);assert(!w.marketStreetStory.clubComedianAvailable());
  w.closePanel();w.marketLegacy.openFirstPlate();click('#first-plate-shift');const host=w.firstPlateHost;assert(host);
  let r=host.read(),t=host.serve({order:16,book:8},r.day);assert(t);let after=host.read();assert.equal(after.day,r.day+1);assert.equal(after.cash,r.cash+t.net);assert.equal(after.r.services,r.r.services+1);assert.equal(host.serve({order:16,book:8},r.day),null);

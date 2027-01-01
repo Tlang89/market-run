@@ -5,11 +5,12 @@ function openPoolRoom(club=false){
  const frame=document.createElement('iframe');frame.title='The Comedian • Eight Ball';
  frame.style.cssText='display:block;width:100%;height:100%;border:none';
  let paid=0,settled=false,result=null;
- const levels=[25,100,500].filter((n,i)=>cash>=n&&(!i||blocksOwned>=(i===1?1:3)||cash+bank>=100000));
+ const maxStake=Math.max(0,Math.min(1000000,Math.floor(cash)));
+ const levels=[1,25,100,500,1000,10000,100000,1000000].filter(n=>n<=maxStake);
  window.poolRoom={
-  levels,
+  levels,maxStake,
   start(stake){
-   if(paid||!levels.includes(stake)||cash<stake||!d.open||gameEnded||!empireWinSeen)return false;
+   if(paid||!Number.isSafeInteger(stake)||stake<1||stake>maxStake||cash<stake||!d.open||gameEnded||!empireWinSeen)return false;
    cash-=stake;
    if(!window.marketStreetStory.claimClubComedian()){cash+=stake;return false}
    paid=stake;return true
@@ -33,5 +34,5 @@ function openPoolRoom(club=false){
   }
  };
  d.oncancel=e=>{e.preventDefault();frame.contentDocument?.getElementById('exit')?.click()};
- frame.src='pool.html?run&v=release-17-precision';d.append(frame);document.body.append(d);d.showModal();return true
+ frame.src='pool.html?run&v=release-17-walk-zoom';d.append(frame);document.body.append(d);d.showModal();return true
 }

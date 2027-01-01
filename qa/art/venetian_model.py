@@ -20,6 +20,7 @@ rug=mat('Faded brown rug',(.043,.021,.015),0,.95)
 floor=mat('Dark plank oak',(.085,.038,.017),0,.68)
 ivory=mat('Ivory diamond sights',(.80,.59,.32),.15,.35)
 trim=mat('Black lacquered molding',(.027,.012,.006),0,.35)
+burgundy=mat('Burgundy cushion cap cloth',(.23,.022,.025),0,.82)
 # Fine procedural material grain for the model proof render; the browser
 # shader uses the same material identifiers and directional grain.
 for m in (wood,wood2,floor):
@@ -97,6 +98,7 @@ def rail(a,b,side):
  ps=[local(t,n,z) for t in [0,L] for n,z in [(0,0),(0,8),(4,11),(13,12),(14,2)]]
  fs=[(0,1,2,3,4),(9,8,7,6,5)]+[(i,(i+1)%5,(i+1)%5+5,i+5) for i in range(5)]
  bevel(mesh('Raised tapered cushion',ps,fs,felt),.9)
+ strip('Burgundy rail cloth accent',7.8,12.5,11.5,12.65,burgundy,.25,2,L-2)
  # Decorative dentil detail runs along each outer apron.
  for i in range(1,max(2,int(L/15))):
   t=i*L/max(2,int(L/15));q=local(t,37,-16)
@@ -126,6 +128,18 @@ for x,y in ((2,2),(W-2,2),(2,H-2),(W-2,H-2)):
 # Six recessed burgundy leather drop pockets with actual open top.
 for x,y in ((0,0),(W,0),(0,H/2),(W,H/2),(0,H),(W,H)):
  r=19 if y==H/2 else 17.5
+ # Moulded outer pocket casing joins the rails to the cabinet without
+ # obstructing the open throat. The inner radius is always outside the lip.
+ if y==H/2:lo,hi=(pi/2,3*pi/2) if x==0 else (-pi/2,pi/2)
+ else:
+  if x==0 and y==0:lo,hi=pi/2,2*pi
+  elif x==W and y==0:lo,hi=pi,5*pi/2
+  elif x==0 and y==H:lo,hi=0,3*pi/2
+  else:lo,hi=-pi/2,pi
+ outer=r+19;inner=r+3
+ ring=arc(x,y,outer,lo,hi,18)+arc(x,y,inner,hi,lo,18)
+ prism('Continuous curved walnut pocket casing',ring,-42,8,wood,1.8)
+ tube('Pocket casing brass edge',[(x+outer*cos(lo+(hi-lo)*j/24),y+outer*sin(lo+(hi-lo)*j/24),7) for j in range(25)],1.2,gold,8)
  lathe('Pocket liner',x,y,[(-47,r*.55,0,0),(-25,r*.79,0,0),(2,r,0,0),(8,r+2,0,0),(12,r+2,0,0)],inside,24,False)
  lathe('Leather pocket collar',x,y,[(5,r+1,0,0),(8,r+2,0,0),(12,r+2,0,0)],leather,24,False)
  lathe('Recessed dark pocket',x,y,[(-52,r*.54,0,0),(-49,r*.54,0,0)],inside,24)
@@ -158,7 +172,7 @@ dg=bpy.context.evaluated_depsgraph_get();out=bytearray();tri=0
 for obj in list(bpy.context.scene.objects):
  if obj.type!='MESH':continue
  eo=obj.evaluated_get(dg);me=eo.to_mesh();me.calc_loop_triangles();M=eo.matrix_world;N=M.to_3x3().inverted().transposed()
- mi=mats.index(obj.data.materials[0])
+ mi=24 if obj.data.materials[0]==burgundy else mats.index(obj.data.materials[0])
  for t in me.loop_triangles:
   tri+=1
   for li in t.loops:
