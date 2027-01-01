@@ -12,7 +12,7 @@ try{
  d.getElementById('start').click();w.eval('resize()');
  const baseline=w.eval('JSON.stringify(balls)'),aim=w.eval('angle'),contact=w.eval('aimContact().distance');
  function checkProjection(x,y,z=0){const p=w.eval('pt('+x+','+y+','+z+')'),v=w.eval('[viewZoom,viewX,viewY]');const a=w.eval('world({clientX:'+ (12+v[1]+p[0]*v[0])+',clientY:'+(50+v[2]+p[1]*v[0])+'},'+z+')');assert(Math.abs(a[0]-x)<.001&&Math.abs(a[1]-y)<.001,'camera inverse mismatch '+a);}
- for(const view of ['classic','top','near','far','left','right','corner','cue']){
+ for(const view of ['photo','wide-photo','classic','top','near','far','left','right','corner','cue']){
   d.getElementById('camera-open').click();assert(d.getElementById('camera-picker').hasAttribute('open'));d.querySelector('[data-camera="'+view+'"]').click();assert.equal(w.eval('camera.name'),view);assert.equal(w.eval('JSON.stringify(balls)'),baseline);assert.equal(w.eval('angle'),aim);assert.equal(w.eval('aimContact().distance'),contact);
   checkProjection(185,460,0);checkProjection(210,260,8.1);w.eval('draw()');
   if(view==='cue')assert.equal(w.eval('viewZoom'),3);

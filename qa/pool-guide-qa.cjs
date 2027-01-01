@@ -12,7 +12,7 @@ try{
  d.getElementById('start').click();d.getElementById('power').value=100;
  w.eval('white.x=180;white.y=360;balls=[white,{n:1,x:100,y:200,vx:0,vy:0,out:false}];angle=Math.atan2(-160,-80)');
  let g=w.eval('predictGuide()');assert.equal(g.cue.end.kind,'ball');assert.equal(g.cue.end.hit.n,1);assert.equal(g.object.end.kind,'pocket');assert.deepEqual(Array.from(g.object.end.pocket),[0,0]);assert(g.object.segments[0].d>100);
- const before=JSON.stringify(g);for(const view of ['classic','top','near','far','left','right','corner','cue']){w.eval('cameraPreset("'+view+'");draw()');assert.equal(JSON.stringify(w.eval('predictGuide()')),before)}
+ const before=JSON.stringify(g);for(const view of ['photo','wide-photo','classic','top','near','far','left','right','corner','cue']){w.eval('cameraPreset("'+view+'");draw()');assert.equal(JSON.stringify(w.eval('predictGuide()')),before)}
  d.getElementById('power').value=8;g=w.eval('predictGuide()');assert.equal(g.cue.end.kind,'stop');assert.equal(g.object,null);
  d.getElementById('power').value=100;
  // Cue ball aimed at side cushion, then contacts a ball after reflecting.

@@ -12,10 +12,11 @@ try{
  const cv=d.querySelector('canvas');
  for(const [width,height] of [[390,575],[350,390],[430,630]]){
   Object.defineProperty(cv,'clientWidth',{value:width,configurable:true});Object.defineProperty(cv,'clientHeight',{value:height,configurable:true});
-  w.eval('resize();draw()');assert.equal(w.eval('camera.name'),'near');
-  for(const x of [-35,395])for(const y of [-35,755])for(const z of [12,-201]){
-   const [px,py]=w.eval('pt('+x+','+y+','+z+')');assert(px>=0&&px<=width&&py>=0&&py<=height,'cabinet clipped '+[width,height,px,py]);
-  }
+  w.eval('resize();draw()');assert.equal(w.eval('camera.name'),'photo');
+  for(const [x,y] of [[0,0],[360,0],[0,720],[360,720],[0,360],[360,360]]){
+ const [px,py]=w.eval('pt('+x+','+y+',0)');assert(px>=0&&px<=width&&py>=0&&py<=height,'pocket clipped '+[width,height,px,py]);
+ }
+ assert(w.eval('photoX>=0&&photoY>=0&&photoX+PHOTO_W*photoScale<=canvas.clientWidth+.001&&photoY+PHOTO_H*photoScale<=canvas.clientHeight+.001'));
  }
  d.getElementById('start').click();
  const prepare=()=>w.eval('rack();live=true;round=1;groups=[1,2];white.x=180;white.y=360;balls=[white,{n:8,x:100,y:200,vx:0,vy:0,out:false}];angle=Math.atan2(-160,-80);update()');

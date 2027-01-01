@@ -147,8 +147,8 @@ function bot(){
 }
 let C=ctx;const pi=Math.PI;
 let scale,ox,oy,viewZoom=1,viewX=0,viewY=0;
-let camera={name:'near',yaw:4,elevation:63};
-const cameraNames={classic:'Classic',top:'Overhead',near:'Near end',far:'Far end',left:'Left rail',right:'Right rail',corner:'Corner',cue:'Cue close-up',custom:'Custom'};
+let camera={name:'photo',yaw:0,elevation:50};
+const cameraNames={photo:'Photo table','wide-photo':'Room view',classic:'Classic',top:'Overhead',near:'Near end',far:'Far end',left:'Left rail',right:'Right rail',corner:'Corner',cue:'Cue close-up',custom:'Custom'};
 const radians=d=>d*Math.PI/180;
 function cameraBasis(){const yaw=radians(camera.yaw),elev=radians(camera.elevation);return {c:Math.cos(yaw),s:Math.sin(yaw),h:Math.sin(elev),z:Math.cos(elev)}}
 function cameraLabel(){
@@ -163,11 +163,12 @@ function changeCamera(name,yaw,elevation,close=false){
  if(close){
   const d=Math.min(aimContact().distance,125),p=pt(white.x+Math.cos(angle)*d*.4,white.y+Math.sin(angle)*d*.4,R);
   zoomTo(3,canvas.clientWidth/2,canvas.clientHeight*.55,p[0],p[1]);
- }else if(name==='classic'||name==='top'){centerZoom(1);}
+ }else if((name==='photo'||name==='wide-photo')||name==='classic'||name==='top'){centerZoom(1);}
  else{centerZoom(viewZoom);}
 }
 function cameraPreset(name){
- const presets={classic:[0,45],top:[0,90],near:[4,63],far:[180,32],left:[-90,32],right:[90,32],corner:[28,48]};
+ const presets={photo:[0,33],classic:[0,45],top:[0,90],near:[4,63],far:[180,32],left:[-90,32],right:[90,32],corner:[28,48]};
+ if(name==='photo'||name==='wide-photo'){changeCamera(name,0,50);return;}
  if(name==='cue'){const yaw=Math.atan2(-Math.cos(angle),-Math.sin(angle))*180/Math.PI;changeCamera(name,yaw,31,true);}
  else if(presets[name])changeCamera(name,...presets[name]);
 }
@@ -192,13 +193,58 @@ function beginPinch(){
 }
 function movePinch(){const [a,b]=[...pointers.values()];if(!pinch||!a||!b)return;zoomTo(pinch.baseZoom*dist(a.x-b.x,a.y-b.y)/pinch.d,(a.x+b.x)/2,(a.y+b.y)/2,pinch.bx,pinch.by)}
 
+// Photo projection: a projective mapping from the regulation cloth rectangle
+// to the four measured cushion-nose corners in the actual background image.
+// World geometry, ball velocities, shot guides, scoring and all rules are unchanged.
+let PHOTO_W=1024,PHOTO_H=1536;
+// x across the short end; y down the long run. Corners: far-left, far-right,
+// camera-side right, camera-side left. (Physical cushion intersections.)
+const WIDE_CORNERS=[[175,297],[592,263],[1378,351],[933,440]],PORTRAIT_CORNERS=[[80,198],[522,177],[954,749],[252,841]];
+let photoScale=1,photoX=0,photoY=0;
+const widePhoto=new Image(),portraitPhoto=new Image();
+widePhoto.src='pool-photo-empty.webp';portraitPhoto.src='pool-photo-portrait.webp';let hallPhoto=portraitPhoto;
+function makePhotoProjection(corners){
+ const [[x0,y0],[x1,y1],[x2,y2],[x3,y3]]=corners;
+ const dx1=x1-x2,dx2=x3-x2,dx3=x0-x1+x2-x3,dy1=y1-y2,dy2=y3-y2,dy3=y0-y1+y2-y3;
+ const det=dx1*dy2-dx2*dy1,g=(dx3*dy2-dx2*dy3)/det,h=(dx1*dy3-dx3*dy1)/det;
+ const a=x1-x0+g*x1,b=x3-x0+h*x3,c=x0,d=y1-y0+g*y1,e=y3-y0+h*y3,f=y0;
+ return {a,b,c,d,e,f,g,h};
+}
+const wideH=makePhotoProjection(WIDE_CORNERS),portraitH=makePhotoProjection(PORTRAIT_CORNERS);let photoH=portraitH;
+function photoGround(x,y){
+ const u=x/W,v=y/H,{a,b,c,d,e,f,g,h}=photoH,k=1+g*u+h*v;
+ return [(a*u+b*v+c)/k,(d*u+e*v+f)/k];
+}
+function photoLocalScale(x,y){
+ const [a,b]=photoGround(x,y),[u,v]=photoGround(x+1,y),[r,t]=photoGround(x,y+1);
+ // Perspective sphere scale: horizontal image derivatives of both table axes.
+ return Math.max(.025,Math.hypot(u-a,r-a))*photoScale;
+}
+function photoPt(x,y,z=0){
+ const [u,v]=photoGround(x,y);return [photoX+u*photoScale,photoY+v*photoScale-z*photoLocalScale(x,y)*.91];
+}
+function photoUnproject(sx,sy,z){
+ // Invert the plane homography, then compensate ball-height perspective.
+ let u=(sx-photoX)/photoScale,v=(sy-photoY)/photoScale,x=0,y=0;
+ const {a,b,c,d,e,f,g,h}=photoH;
+ for(let i=0;i<7;i++){
+  const A=a-u*g,B=b-u*h,D=d-v*g,E=e-v*h,den=A*E-B*D;
+  if(Math.abs(den)<1e-7)return [NaN,NaN];
+  x=W*((u-c)*E-B*(v-f))/den;y=H*(A*(v-f)-(u-c)*D)/den;
+  v=(sy-photoY+z*photoLocalScale(x,y)*.91)/photoScale;
+ }
+ return [x,y];
+}
+function visibleBallScale(x,y){return (camera.name==='photo'||camera.name==='wide-photo')?photoLocalScale(x,y):scale*(camera.name==='classic'?.82+.18*y/H:1)}
 function pt(x,y,z=0){
+ if((camera.name==='photo'||camera.name==='wide-photo'))return photoPt(x,y,z);
  if(camera.name==='classic'){const k=.82+.18*y/H;return [ox+(x-W/2)*scale*k,oy+y*scale*k]}
  const q=cameraBasis(),dx=x-W/2,dy=y-H/2;
  return [ox+(dx*q.c-dy*q.s)*scale,oy+((dx*q.s+dy*q.c)*q.h-z*q.z)*scale]
 }
 function world(e,z=0){
  const box=canvas.getBoundingClientRect(),sy=(e.clientY-box.top-viewY)/viewZoom,sx=(e.clientX-box.left-viewX)/viewZoom,v=(sy-oy)/Math.max(scale,.001);
+ if((camera.name==='photo'||camera.name==='wide-photo'))return photoUnproject(sx,sy,z);
  if(camera.name!=='classic'){
   const q=cameraBasis(),u=(sx-ox)/scale,y=(v+z*q.z)/q.h;
   return [W/2+u*q.c+y*q.s,H/2-u*q.s+y*q.c]
@@ -214,7 +260,11 @@ function dot(x,y,r,color){C.beginPath();C.arc(x,y,r,0,2*pi);C.fillStyle=color;C.
 function resize(){
  let w=canvas.clientWidth,h=canvas.clientHeight,d=Math.min(2,devicePixelRatio);
  canvas.width=w*d;canvas.height=h*d;C.setTransform(d,0,0,d,0,0);
- if(camera.name==='classic'){scale=Math.max(.001,Math.min(w/442,h/814));ox=w/2;oy=(h-H*scale)/2}
+ if((camera.name==='photo'||camera.name==='wide-photo')){
+  // The photo fills the available width, retaining the full physical cabinet.
+  const portrait=w<h&&camera.name!=='wide-photo';hallPhoto=portrait?portraitPhoto:widePhoto;photoH=portrait?portraitH:wideH;PHOTO_W=portrait?1024:1536;PHOTO_H=portrait?1536:1024;
+  photoScale=Math.max(.001,Math.min(w/PHOTO_W,h/PHOTO_H));photoX=(w-PHOTO_W*photoScale)/2;photoY=(h-PHOTO_H*photoScale)/2;scale=photoLocalScale(W/2,H/2);ox=w/2;oy=h/2;
+ }else if(camera.name==='classic'){scale=Math.max(.001,Math.min(w/442,h/814));ox=w/2;oy=(h-H*scale)/2}
  else{const q=cameraBasis(),cw=Math.abs(q.c)*(W+72)+Math.abs(q.s)*(H+72),ch=(Math.abs(q.s)*(W+72)+Math.abs(q.c)*(H+72))*q.h+221*q.z;scale=Math.max(.001,Math.min(w/(cw+12),h/(ch+12)));ox=w/2;oy=h/2-97*q.z*scale}
  limitView();
 }
@@ -282,6 +332,7 @@ function predictGuide(){
 }
 function markGuidePocket(pocket,color){
  if(!pocket)return;
+ if((camera.name==='photo'||camera.name==='wide-photo')){const [x,y]=pocket,points=[];for(let i=0;i<=40;i++){const a=2*pi*i/40,r=pocketRadius(y)+5;points.push([x+Math.cos(a)*r,y+Math.sin(a)*r,0])}poly(points,color,2.3);return;}
  const [x,y]=pocket,[px,py]=pt(x,y),r=(pocketRadius(y)+3)*scale*(camera.name==='classic'?.82+.18*y/H:1);
  C.beginPath();if(camera.name==='classic')C.arc(px,py,r,0,2*pi);else C.ellipse(px,py,r,Math.max(.1,r*cameraBasis().h),0,0,2*pi);
  C.lineWidth=2.3*scale;C.strokeStyle=color;C.stroke();
@@ -429,14 +480,17 @@ function drawTriangle(){
 function draw(){
  C.clearRect(0,0,canvas.clientWidth,canvas.clientHeight);
  C.save();C.translate(viewX,viewY);C.scale(viewZoom,viewZoom);
- paintFurniture();
- if(camera.name!=='classic'&&cameraBasis().c>0&&cameraBasis().z>.05){
+ if((camera.name==='photo'||camera.name==='wide-photo')){
+  if(hallPhoto.complete&&hallPhoto.naturalWidth)C.drawImage(hallPhoto,photoX,photoY,PHOTO_W*photoScale,PHOTO_H*photoScale);
+  else{C.fillStyle='#150e09';C.fillRect(0,0,canvas.clientWidth,canvas.clientHeight);}
+ }else paintFurniture();
+ if(camera.name!=='photo'&&camera.name!=='wide-photo'&&camera.name!=='classic'&&cameraBasis().c>0&&cameraBasis().z>.05){
   const out=balls.filter(b=>b.out&&b.n).slice(-8);
   for(let i=0;i<out.length;i++){const [x,y]=pt(W/2-54+i*15,H+35,-28),r=6*scale;
    const g=C.createRadialGradient(x-r*.3,y-r*.3,0,x,y,r);g.addColorStop(0,'#fdf4c4');g.addColorStop(.37,out[i].n>8?'#ded0a7':colors[out[i].n]);g.addColorStop(1,'#150f09');dot(x,y,r,g)}
  }
  if(!turn&&target(0)===8&&calledPocket>=0)markGuidePocket(holes[calledPocket],'#48e9bb');
- poly([[0,H*3/4],[W,H*3/4]],'#ffffff24',1);dot(...pt(W/2,H/4),2*scale,'#ffffff55');
+ poly([[0,H*3/4],[W,H*3/4]],'#ffffff35',1);dot(...pt(W/2,H/4),2*scale,'#ffffff55');
  if(live&&!shot&&!ended&&!placing){
   const point=d=>[white.x+d*Math.cos(angle),white.y+d*Math.sin(angle),R];
   if(!turn){
@@ -444,7 +498,7 @@ function draw(){
    // White dots show the cue ball including cushion banks; gold dots show
    // the projected object-ball route after the first contact.
    drawTrajectory(cue,'#ffffeacc',1.45);
-   if(e){const hit=e.hit,r=R*scale*(camera.name==='classic'?.82+.18*e.y/H:1);dot(...pt(e.x,e.y,R),r,hit&&!legal(hit.n,target(0))?'#fd534790':'#fff8cf55')}
+   if(e){const hit=e.hit,r=R*visibleBallScale(e.x,e.y);dot(...pt(e.x,e.y,R),r,hit&&!legal(hit.n,target(0))?'#fd534790':'#fff8cf55')}
    drawTrajectory(object,'#ffe18a',1.9);
    if(e?.kind==='pocket')markGuidePocket(e.pocket,'#ff7c73');
    if(object?.end?.kind==='pocket')markGuidePocket(object.end.pocket,'#ffe18a');
@@ -461,8 +515,8 @@ function draw(){
  drawTriangle();
  for(const b of [...balls].sort((a,b)=>pt(a.x,a.y)[1]-pt(b.x,b.y)[1])){
   if(b.out)continue;
-  let [x,y]=pt(b.x,b.y,R),r=R*scale*(camera.name==='classic'?.82+.18*b.y/H:1);
-  if(camera.name!=='classic'){const [sx,sy]=pt(b.x,b.y);const q=cameraBasis();C.beginPath();C.ellipse(sx+1,sy+1,r*1.03,Math.max(.1,r*.67*q.h),0,0,2*pi);C.fillStyle='#0006';C.fill();}
+  let [x,y]=pt(b.x,b.y,R),r=R*visibleBallScale(b.x,b.y);
+  if(camera.name!=='classic'){const [sx,sy]=pt(b.x,b.y);const q=cameraBasis();C.beginPath();C.ellipse(sx+1,sy+1,r*1.03,Math.max(.1,r*.67*((camera.name==='photo'||camera.name==='wide-photo')?.42:q.h)),0,0,2*pi);C.fillStyle='#0006';C.fill();}
   C.save();C.translate(x,y);
   if(camera.name==='classic')dot(1,r*.28,r*1.06,'#0007');
   dot(0,0,r,b.n>8?'#fff8dd':colors[b.n]);C.clip();
