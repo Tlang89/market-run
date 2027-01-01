@@ -114,7 +114,8 @@ function bot(){
 }
 let C=ctx;const pi=Math.PI;
 let scale,ox,oy,viewZoom=1,viewX=0,viewY=0,autoZoomActive=false,manualView=false;
-let camera={name:'walk',yaw:16,elevation:48},walking=false,orbitCamera=null,orbitDrag=null;
+const STANDING_YAW=42,STANDING_ELEV=28;
+let camera={name:'walk',yaw:STANDING_YAW,elevation:STANDING_ELEV},walking=false,orbitCamera=null,orbitDrag=null;
 const cameraNames={walk:'3D table',photo:'Photo table','wide-photo':'Room view',classic:'Classic',top:'Overhead',near:'Near end',far:'Far end',left:'Left rail',right:'Right rail',corner:'Corner',cue:'Cue close-up',custom:'Custom'};
 const radians=d=>d*Math.PI/180;
 function cameraBasis(){const yaw=radians(camera.yaw),elev=radians(camera.elevation);return {c:Math.cos(yaw),s:Math.sin(yaw),h:Math.sin(elev),z:Math.cos(elev)}}
@@ -138,7 +139,7 @@ function changeCamera(name,yaw,elevation,close=false){
 }
 function cameraPreset(name){
  walking=false;orbitDrag=null;
- const presets={walk:[16,48],photo:[0,33],classic:[0,45],top:[0,90],near:[4,63],far:[180,32],left:[-90,32],right:[90,32],corner:[28,48]};
+ const presets={walk:[STANDING_YAW,STANDING_ELEV],photo:[0,33],classic:[0,45],top:[0,90],near:[4,28],far:[180,28],left:[-90,28],right:[90,28],corner:[42,28]};
  if(name==='photo'||name==='wide-photo'){changeCamera(name,0,50);return;}
  if(name==='cue'){const yaw=Math.atan2(-Math.cos(angle),-Math.sin(angle))*180/Math.PI;changeCamera(name,yaw,31,true);}
  else if(presets[name])changeCamera(name,...presets[name]);
@@ -232,7 +233,7 @@ const vdot=(a,b)=>a.reduce((sum,x,i)=>sum+x*b[i],0);
 function setupOrbit(w,h){
  const yaw=radians(camera.yaw),el=radians(camera.elevation),c=Math.cos(yaw),s=Math.sin(yaw),ce=Math.cos(el),se=Math.sin(el);
  const right=[c,-s,0],up=[-s*se,-c*se,ce],forward=[-s*ce,-c*ce,-se];
- const distance=1240,target=[W/2,H/2,-72],eye=target.map((x,i)=>x-forward[i]*distance);
+ const distance=clamp(382/Math.max(.01,se),810,1240),target=[W/2,H/2,-72],eye=target.map((x,i)=>x-forward[i]*distance);
  let loX=Infinity,hiX=-Infinity,loY=Infinity,hiY=-Infinity;
  const rel=(x,y,z)=>[x-eye[0],y-eye[1],z-eye[2]];
  for(const x of [-42,W+42])for(const y of [-42,H+42])for(const z of [-220,14]){
@@ -298,6 +299,23 @@ function markGuidePocket(pocket,color){
  if(!pocket)return;const [x,y]=pocket,points=[];
  for(let i=0;i<=40;i++){const a=2*pi*i/40,r=pocketRadius(y)+5;points.push([x+Math.cos(a)*r,y+Math.sin(a)*r,0])}
  poly(points,color,2.3);
+}
+// The rail marks use standard one-eighth long-rail / one-quarter short-rail spacing.
+// Report measured contact positions from the same physics solver, not idealized reflections.
+function bankDiamond(seg){
+ const x=seg.X,y=seg.Y;
+ const distances=[Math.abs(x-R),Math.abs(x-(W-R)),Math.abs(y-R),Math.abs(y-(H-R))];
+ const i=distances.indexOf(Math.min(...distances));
+ const u=clamp(i<2?y/90:x/90,0,i<2?8:4);
+ const axis=i<2?Math.abs(seg.X-seg.x):Math.abs(seg.Y-seg.y),along=i<2?Math.abs(seg.Y-seg.y):Math.abs(seg.X-seg.x);
+ return {rail:['Left','Right','Far','Near'][i],diamond:Math.round(u*10)/10,angle:Math.round(Math.atan2(along,axis)*180/pi),point:[x,y]};
+}
+function drawBankMarkers(path,color){
+ if(!path)return;
+ for(const [i,seg] of path.segments.filter(s=>s.kind==='rail').entries()){
+  const [x,y]=pt(seg.X,seg.Y,R);const r=Math.max(3.5,Math.min(6,scale*8));
+  C.save();C.strokeStyle=color;C.lineWidth=1.7;C.beginPath();C.arc(x,y,r,0,2*pi);C.stroke();C.restore();
+ }
 }
 function drawTrajectory(path,color,guideWidth){
  if(!path)return;
@@ -366,7 +384,7 @@ function drawCabinet(ebony,brass,wood){
   }
  }
  const legs=[[0,0],[W,0],[0,H],[W,H]].map(([x,y])=>({x:x?W-19:19,y:y?H-19:19})).sort((a,b)=>pt(a.x,a.y)[1]-pt(b.x,b.y)[1]);
- for(const {x,y} of legs){box(x,y,27,20,-46,-178);box(x,y,22,22,-178,-187);box(x,y,20,20,-187,-195,true);box(x,y,23,23,-195,-201);}
+ for(const {x,y} of legs){box(x,y,29,29,-50,-196);box(x,y,30,30,-196,-218,true);}
  const rim=[[-35,-35],[W+35,-35],[W+35,H+35],[-35,H+35]];
  const sides=rim.map((a,i)=>{const b=rim[(i+1)%4];return {a,b,depth:(pt(...a)[1]+pt(...b)[1])/2}}).sort((a,b)=>a.depth-b.depth);
  for(const {a,b} of sides){
@@ -463,12 +481,12 @@ function draw(){
   const point=d=>[white.x+d*Math.cos(angle),white.y+d*Math.sin(angle),R];
   if(!turn){
    const {cue,object}=predictGuide(),e=cue.end;
-  const read=$('geometry-read');if(read){const banks=cue.segments.filter(s=>s.kind==='rail').length+(object?.segments.filter(s=>s.kind==='rail').length||0);const rake=e?.hit?Math.abs(Math.atan2(e.vx*(e.hit.y-e.y)-e.vy*(e.hit.x-e.x),e.vx*(e.hit.x-e.x)+e.vy*(e.hit.y-e.y)))*180/pi:0;read.textContent=(e?.hit?'Cut '+Math.round(rake)+'° · ':'')+(banks?banks+' cushion'+(banks===1?'':'s'):'Direct line')+' · '+$('power').value+'% power';}
+  const read=$('geometry-read');if(read){const banks=cue.segments.filter(s=>s.kind==='rail').length+(object?.segments.filter(s=>s.kind==='rail').length||0);const rake=e?.hit?Math.abs(Math.atan2(e.vx*(e.hit.y-e.y)-e.vy*(e.hit.x-e.x),e.vx*(e.hit.x-e.x)+e.vy*(e.hit.y-e.y)))*180/pi:0;read.textContent=(e?.hit?'Cut '+Math.round(rake)+'° · ':'')+(banks?banks+' cushion'+(banks===1?'':'s'):'Direct line')+' · '+$('power').value+'% power';const firstBank=[...cue.segments,...(object?.segments||[])].find(s=>s.kind==='rail');if(firstBank){const d=bankDiamond(firstBank);read.textContent+=' · '+d.rail+' rail '+d.diamond+' diamonds · '+d.angle+'° to normal';}}
    // White dots show the cue ball including cushion banks; gold dots show
    // the projected object-ball route after the first contact.
    drawTrajectory(cue,'#ffffeacc',1.45);
    if(e){const hit=e.hit,r=R*visibleBallScale(e.x,e.y);dot(...pt(e.x,e.y,R),r,hit&&!legal(hit.n,target(0))?'#fd534790':'#fff8cf55')}
-   drawTrajectory(object,'#ffe18a',1.9);
+   drawTrajectory(object,'#ffe18a',1.9);drawBankMarkers(cue,'#fff8df');drawBankMarkers(object,'#ffe18a');
    if(e?.kind==='pocket')markGuidePocket(e.pocket,'#ff7c73');
    if(object?.end?.kind==='pocket')markGuidePocket(object.end.pocket,'#ffe18a');
 
@@ -583,8 +601,8 @@ canvas.onpointerup=e=>{
 canvas.onpointercancel=e=>{if(orbitDrag?.id===e.pointerId)orbitDrag=null;pointers.delete(e.pointerId);drag=null;pull=0;if(!pointers.size){pinch=null;pinchConsumed=false}};
 $('zoom-pool').onclick=()=>{autoZoomActive=false;manualView=true;const z=viewZoom<1.2?1.5:viewZoom<1.8?2:1;
  if(walking){const w=canvas.clientWidth,h=canvas.clientHeight,box=canvas.getBoundingClientRect();walkFocus=z>1?world({clientX:box.left+w/2,clientY:box.top+h/2},0):null;zoomTo(z,w/2,h/2,(w/2-viewX)/viewZoom,(h/2-viewY)/viewZoom);}else centerZoom(z);};
-$('walk-table').onclick=()=>{walking=!walking;manualView=true;autoZoomActive=false;orbitDrag=null;pointers.clear();pinch=null;pinchConsumed=false;if(walking&&isPhoto())changeCamera('walk',16,48);else if(walking){camera.name='walk';setupOrbit(canvas.clientWidth,canvas.clientHeight);zoomLabel()}cameraLabel();update();};
-$('full-table').onclick=()=>{walking=false;walkFocus=null;orbitDrag=null;autoZoomActive=false;manualView=true;changeCamera('walk',isPhoto()?16:camera.yaw,isPhoto()?48:Math.max(40,camera.elevation));update()};
+$('walk-table').onclick=()=>{walking=!walking;manualView=true;autoZoomActive=false;orbitDrag=null;pointers.clear();pinch=null;pinchConsumed=false;if(walking&&isPhoto())changeCamera('walk',STANDING_YAW,STANDING_ELEV);else if(walking){camera.name='walk';setupOrbit(canvas.clientWidth,canvas.clientHeight);zoomLabel()}cameraLabel();update();};
+$('full-table').onclick=()=>{walking=false;walkFocus=null;orbitDrag=null;autoZoomActive=false;manualView=true;changeCamera('walk',STANDING_YAW,STANDING_ELEV);update()};
 $('close-shot').onclick=()=>{walking=false;orbitDrag=null;autoZoomActive=false;manualView=true;cameraPreset('cue');update()};
 $('camera-open').onclick=()=>{$('camera-picker').showModal();cameraLabel()};
 $('camera-close').onclick=()=>$('camera-picker').close();
@@ -608,7 +626,7 @@ function info(title,content,leave){
  $('ok').textContent=leave?'Forfeit':'Got it';$('cancel').hidden=!leave;
  $('ok').onclick=()=>{d.close();if(leave)run.close()};$('cancel').onclick=()=>d.close();d.showModal()
 }
-$('rules').onclick=()=>info('House rules','<p>Tap to aim. Fine tune with arrows. Set power and shoot, or drag back from white and release. Tap Full table for all six pockets. Close shot brings the cue and target into view. Tap Walk around and drag to orbit; pinch and pan while walking or tap a pocket to zoom. Choose Angles for overhead or side perspectives. Tap Aim at ball when you are ready. Rotate and change elevation without moving any balls. Tight or crowded shots automatically focus on the cue and target, then return to the full table for ball motion. Manual zoom is for inspecting the shot. Pinch to zoom and move the table with two fingers, or tap Zoom for 1×, 1.5× and 2× views. Tap Spin to choose where your cue hits the white ball: top follows, bottom draws back, left or right changes the cushion rebound. Spin resets after each shot. Chalk the cue when the chalk level is low to restore full control of off-center shots. White dots estimate the cue ball path; gold dots estimate the struck ball’s route, including banks. A glowing gold pocket is a possible pot, not a guarantee.</p><p>The break leaves the table open. An eight on the break is spotted again unless you scratch. Your first legal pot after the break sets solids or stripes. Keep shooting when you sink your own.</p><p>Hit your group first, then pocket a ball or reach a rail. A foul gives ball in hand. Clear your group before sinking the eight. Call the pocket only for the final black eight. An early eight, wrong called pocket, or scratch while pocketing it loses. Banks and trick shots are legal.</p>');
+$('rules').onclick=()=>info('House rules','<p>Tap to aim. Fine tune with arrows. Set power and shoot, or drag back from white and release. Tap Full table for all six pockets. Close shot brings the cue and target into view. Tap Walk around and drag to orbit; pinch and pan while walking or tap a pocket to zoom. Choose Angles for overhead or side perspectives. Tap Aim at ball when you are ready. Rotate and change elevation without moving any balls. Tight or crowded shots automatically focus on the cue and target, then return to the full table for ball motion. Manual zoom is for inspecting the shot. Pinch to zoom and move the table with two fingers, or tap Zoom for 1×, 1.5× and 2× views. Tap Spin to choose where your cue hits the white ball: top follows, bottom draws back, left or right changes the cushion rebound. Spin resets after each shot. Chalk the cue when the chalk level is low to restore full control of off-center shots. White dots estimate the cue ball path; gold dots estimate the struck ball’s route. The circle on a rail marks the predicted cushion contact. Diamond distances are counted from the far end on the long rails, or from the left on the short rails. The angle is measured from a line square to the cushion; spin and speed can change the rebound. A glowing gold pocket is a possible pot, not a guarantee.</p><p>The break leaves the table open. An eight on the break is spotted again unless you scratch. Your first legal pot after the break sets solids or stripes. Keep shooting when you sink your own.</p><p>Hit your group first, then pocket a ball or reach a rail. A foul gives ball in hand. Clear your group before sinking the eight. Call the pocket only for the final black eight. An early eight, wrong called pocket, or scratch while pocketing it loses. Banks and trick shots are legal.</p>');
 $('exit').hidden=!run;$('exit').onclick=()=>live?info('Leave the rack?','<p>You lose your game cash stake.</p>',true):run.close();
 const levels=run?run.levels:[0,1,2];
 levels.forEach((n,i)=>$('level').add(new Option(run?'$'+n.toLocaleString()+' stake':['Low stakes','Mid stakes','High stakes'][i],i)));

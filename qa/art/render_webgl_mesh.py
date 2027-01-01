@@ -40,9 +40,9 @@ u1(uniform(p,b'uHasTextures'),1.0)
 vp=bind(gl,'glViewport',None,[I,I,I,I]);vp(0,0,w,h);bind(gl,'glEnable',None,[U])(0x0B71)
 bind(gl,'glDepthFunc',None,[U])(0x0203);bind(gl,'glClearColor',None,[F,F,F,F])(.028,.018,.012,1)
 clear=bind(gl,'glClear',None,[U]);draw=bind(gl,'glDrawArrays',None,[U,I,I]);read=bind(gl,'glReadPixels',None,[I,I,I,I,U,U,P]);err=bind(gl,'glGetError',U,[])
-for yaw,elev,name in [(16,48,'near'),(106,38,'side'),(-164,55,'far'),(0,90,'top')]:
+for yaw,elev,name in [(42,28,'standing'),(90,28,'standing-side'),(-138,28,'standing-far'),(0,90,'top')]:
  y,e=map(math.radians,(yaw,elev));co,si,ce,se=math.cos(y),math.sin(y),math.cos(e),math.sin(e)
- R=np.array([co,-si,0]);UP=np.array([-si*se,-co*se,ce]);FW=np.array([-si*ce,-co*ce,-se]);eye=np.array([180,360,-72])-FW*1240
+ R=np.array([co,-si,0]);UP=np.array([-si*se,-co*se,ce]);FW=np.array([-si*ce,-co*ce,-se]);eye=np.array([180,360,-72])-FW*max(810,min(1240,382/max(.01,se)))
  coords=[]
  for x in (-42,402):
   for y in (-42,762):

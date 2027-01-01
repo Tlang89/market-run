@@ -95,7 +95,7 @@ async function init(canvas){
   if(!gl)throw Error('WebGL unavailable');
   program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vertex));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fragment));gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
-  const res=await fetch('pool-venetian.mesh.gz');if(!res.ok)throw Error('table mesh '+res.status);
+  const res=await fetch('pool-venetian.mesh.gz?v=release-17-standing-diamonds');if(!res.ok)throw Error('table mesh '+res.status);
   let bytes=await res.arrayBuffer();
   const head=new Uint8Array(bytes,0,2);
   if(head[0]===31&&head[1]===139){

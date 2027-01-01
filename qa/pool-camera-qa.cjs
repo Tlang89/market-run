@@ -11,6 +11,10 @@ try{
  const cv=d.querySelector('canvas');Object.defineProperty(cv,'clientWidth',{value:390});Object.defineProperty(cv,'clientHeight',{value:575});cv.getBoundingClientRect=()=>({left:12,top:50,width:390,height:575});cv.setPointerCapture=()=>{};
  d.getElementById('start').click();w.eval('resize()');
  const baseline=w.eval('JSON.stringify(balls)'),aim=w.eval('angle'),contact=w.eval('aimContact().distance');
+ assert(Math.abs(w.eval('orbitCamera.eye[2]')-310)<5,'standing view must match approximate human eye level above the cloth');
+ const bank=w.eval('bankDiamond({x:180,y:270,X:8.1,Y:360,kind:"rail"})');assert.equal(bank.rail,'Left');assert.equal(bank.diamond,4);assert(bank.angle>=27&&bank.angle<=29);
+ const end=w.eval('bankDiamond({x:100,y:600,X:180,Y:711.9,kind:"rail"})');assert.equal(end.rail,'Near');assert.equal(end.diamond,2);
+
  function checkProjection(x,y,z=0){const p=w.eval('pt('+x+','+y+','+z+')'),v=w.eval('[viewZoom,viewX,viewY]');const a=w.eval('world({clientX:'+ (12+v[1]+p[0]*v[0])+',clientY:'+(50+v[2]+p[1]*v[0])+'},'+z+')');assert(Math.abs(a[0]-x)<.001&&Math.abs(a[1]-y)<.001,'camera inverse mismatch '+a);}
  for(const view of ['walk','photo','wide-photo','classic','top','near','far','left','right','corner','cue']){
   d.getElementById('camera-open').click();assert(d.getElementById('camera-picker').hasAttribute('open'));d.querySelector('[data-camera="'+view+'"]').click();assert.equal(w.eval('camera.name'),view);assert.equal(w.eval('JSON.stringify(balls)'),baseline);assert.equal(w.eval('angle'),aim);assert.equal(w.eval('aimContact().distance'),contact);
