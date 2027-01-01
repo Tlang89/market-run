@@ -16,6 +16,14 @@ try{
  function event(id,x,y){return {pointerId:id,clientX:x+12,clientY:y+50}}
  function checkAim(x,y){const p=w.eval('pt('+x+','+y+')'),v=w.eval('[viewZoom,viewX,viewY]');const a=w.eval('world({clientX:'+ (12+v[1]+p[0]*v[0])+',clientY:'+(50+v[2]+p[1]*v[0])+'})');assert(Math.abs(a[0]-x)<.001&&Math.abs(a[1]-y)<.001,'aim transform mismatch '+a);}
  assert(w.eval('autoZoomActive'));assert(w.eval('viewZoom')>1);for(const xy of [[180,540],[180,180]]){const [x,y]=w.eval('pt('+xy.join(',')+',R)'),[z,dx,dy]=w.eval('[viewZoom,viewX,viewY]');assert(x*z+dx>=0&&x*z+dx<=390&&y*z+dy>=0&&y*z+dy<=575,'auto framing crops cue or rack')};d.getElementById('full-table').click();checkAim(150,250);d.getElementById('zoom-pool').click();assert.equal(w.eval('viewZoom'),1.5);checkAim(180,540);checkAim(220,350);d.getElementById('zoom-pool').click();assert.equal(w.eval('viewZoom'),2);checkAim(220,350);d.getElementById('zoom-pool').click();assert.equal(w.eval('viewZoom'),1);
+ // Zoom is available from every angle, before a rack and during a game.
+ for(const live of [false,true])for(const view of ['walk','near','far','left','right','corner','near-left','far-left','far-right','top','classic']){
+  w.eval('live='+live+';shot=null;turn=0;cameraPreset("'+view+'")');const snapshot=w.eval('JSON.stringify([balls,angle,camera])');
+  for(const z of [1.5,2,3,4,1]){d.getElementById('zoom-quick').click();assert.equal(w.eval('viewZoom'),z);checkAim(180,310);assert.equal(w.eval('JSON.stringify([balls,angle,camera])'),snapshot)}
+  cv.onpointerdown(event(31,150,150));cv.onpointerdown(event(32,250,150));cv.onpointermove(event(31,110,130));cv.onpointermove(event(32,290,170));assert(w.eval('viewZoom')>1.5);checkAim(180,310);
+  cv.onpointerup(event(32,290,170));cv.onpointerup(event(31,110,130));assert.equal(w.eval('JSON.stringify([balls,angle,camera])'),snapshot);assert.equal(w.eval('shot'),null);
+ }
+ w.eval('live=true;cameraPreset("walk")');
  const before=w.eval('angle');cv.onpointerdown(event(1,140,200));cv.onpointerdown(event(2,240,200));cv.onpointermove(event(1,100,170));cv.onpointermove(event(2,280,220));assert(w.eval('viewZoom')>1.5);checkAim(190,310);cv.onpointerup(event(2,280,220));cv.onpointerup(event(1,100,170));assert.equal(w.eval('shot'),null);assert.equal(w.eval('angle'),before);
  // World-to-screen-to-world aiming stays correct even after pinch and pan.
  const goal=w.eval('pt(180,180,R)'),v=w.eval('[viewZoom,viewX,viewY]');const e=event(3,goal[0]*v[0]+v[1],goal[1]*v[0]+v[2]);cv.onpointerdown(e);cv.onpointerup(e);assert(Math.abs(w.eval('angle')+Math.PI/2)<.001);assert.equal(w.eval('shot'),null);assert(w.eval('autoZoomActive'),'aim after pinch should resume automatic shot framing');w.eval('launch(angle,950);for(let i=0;i<160&&shot&&!shot.zoomReleased;i++)step(1/240)');assert.equal(w.eval('viewZoom'),1);

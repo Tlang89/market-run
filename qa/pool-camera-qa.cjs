@@ -45,6 +45,11 @@ try{
   cv.onpointerdown({pointerId:2,clientX:160,clientY:220});cv.onpointermove({pointerId:2,clientX:260,clientY:240});cv.onpointerup({pointerId:2,clientX:260,clientY:240});
   assert.equal(w.eval('viewZoom'),z);const q=w.eval('pt(...holes['+i+'])'),v=w.eval('[viewZoom,viewX,viewY]');assert(q[0]*v[0]+v[1]>=-1&&q[0]*v[0]+v[1]<=391&&q[1]*v[0]+v[2]>=-1&&q[1]*v[0]+v[2]<=576,'focused pocket leaves view '+i);
  }
+ // A point of interest on the cloth is just as useful as a pocket.
+ d.getElementById('full-table').click();d.getElementById('walk-table').click();
+ const fp=w.eval('pt(130,290,0)');cv.onpointerdown({pointerId:17,clientX:fp[0]+12,clientY:fp[1]+50});cv.onpointerup({pointerId:17,clientX:fp[0]+12,clientY:fp[1]+50});assert(w.eval('viewZoom')>=2.2);const f=w.eval('walkFocus');assert(Math.abs(f[0]-130)<.001&&Math.abs(f[1]-290)<.001);
+ cv.onpointerdown({pointerId:18,clientX:160,clientY:220});cv.onpointermove({pointerId:18,clientX:260,clientY:240});cv.onpointerup({pointerId:18,clientX:260,clientY:240});assert(w.eval('viewZoom')>=2.2);assert.equal(w.eval('shot'),null);
+ d.getElementById('camera-open').click();d.querySelector('[data-camera="right"]').click();assert(w.eval('walking'));assert.equal(w.eval('camera.name'),'right');
  d.getElementById('full-table').click();d.getElementById('walk-table').click();
  cv.onpointerdown({pointerId:4,clientX:145,clientY:240});cv.onpointerdown({pointerId:5,clientX:245,clientY:240});cv.onpointermove({pointerId:5,clientX:320,clientY:240});assert(w.eval('viewZoom')>1.5);cv.onpointerup({pointerId:5,clientX:320,clientY:240});cv.onpointerup({pointerId:4,clientX:145,clientY:240});
  assert.equal(w.eval('JSON.stringify(balls)'),originalState);assert.equal(w.eval('angle'),a0);assert.equal(w.eval('shot'),null);
