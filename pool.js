@@ -518,7 +518,9 @@ function draw(){
   let [x,y]=pt(b.x,b.y,R),r=R*visibleBallScale(b.x,b.y);
   if(!modelReady){const [sx,sy]=pt(b.x,b.y);const q=cameraBasis();C.beginPath();C.ellipse(sx+1,sy+1,r*1.03,Math.max(.1,r*.67*((camera.name==='photo'||camera.name==='wide-photo')?.42:q.h)),0,0,2*pi);C.fillStyle='#0006';C.fill();}
   C.save();C.translate(x,y);
-
+  // Use the depth-buffered, lit sphere itself when WebGL is available.
+  // Only the small numeral decal is painted on top, not an opaque 2D ball.
+  if(modelReady){if(b.n){const badge=Math.max(1.1,r*.39);dot(0,0,badge,'#fff7df');C.fillStyle='#15100c';C.font='bold '+Math.max(2.5,r*.66)+'px Arial';C.textAlign='center';C.textBaseline='middle';C.fillText(b.n,0,0.25);}C.restore();continue;}
   dot(0,0,r,b.n>8?'#fff8dd':colors[b.n]);C.clip();
   if(b.n>8){C.fillStyle=colors[b.n-8];C.fillRect(-r,-r*.66,r*2,r*1.32)}
   if(b.n){dot(0,0,r*.57,'#fff9e6');C.fillStyle='#15100c';C.font='bold '+r*.86+'px Arial';C.textAlign='center';C.textBaseline='middle';C.fillText(b.n,0,.5)}

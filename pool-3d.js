@@ -30,6 +30,7 @@ uniform vec3 uEye;
 uniform vec2 uSize;
 uniform sampler2D uWoodTexture,uFeltTexture;
 uniform float uHasTextures;
+uniform vec3 uBallShadows[16];
 float hash(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
 float noise(vec3 p){
  vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
@@ -64,7 +65,7 @@ void main(){
   else if(mat<16.5)base=vec3(.035,.54,.25);
   else if(mat<17.5)base=vec3(.47,.055,.10);
   else base=vec3(.025,.023,.027);
-  rough=.14;
+  rough=.085;
  }else if(mat<20.5){base=vec3(.75,.49,.26);rough=.24;}
  else if(mat<21.5){base=vec3(.15,.055,.025);rough=.24;}
  else if(mat<22.5){base=vec3(.95,.91,.73);rough=.37;}
@@ -75,15 +76,17 @@ void main(){
  else if(mat<28.5){base=vec3(.18,.42,.24);rough=.78;}
  else{base=vec3(.48,.13,.09);rough=.78;}
 
- vec3 lamp=vec3(180,360,570),l=normalize(lamp-p),halfv=normalize(l+v);
+ vec3 lamp=vec3(55,250,460),l=normalize(lamp-p),halfv=normalize(l+v);
  float diffuse=max(0.0,dot(n,l));
  float bounce=max(0.0,dot(n,normalize(vec3(-.6,.45,.7))));
- float spec=pow(max(0.0,dot(n,halfv)),mix(90.0,7.0,rough))*(.10+metal*.52+(mat>=9.5&&mat<18.5?.42:0.0));
+ float spec=pow(max(0.0,dot(n,halfv)),mix(90.0,7.0,rough))*(.12+metal*.55+(mat>=9.5&&mat<18.5?.85:0.0));
  float edge=pow(1.0-max(0.0,dot(n,v)),3.0)*(.035+metal*.12);
  float att=1.0/(1.0+dot((lamp-p)/720.0,(lamp-p)/720.0)*.48);
  vec3 lightColor=vec3(1.0,.83,.61);
  float occlusion=(mat>5.5&&mat<7.5)?1.0-.45*exp(-pow((p.x-180.0)/210.0,4.0)-pow((p.y-360.0)/390.0,4.0)):1.0;
- vec3 col=base*(.53+diffuse*1.25*att+bounce*.20)*occlusion*vec3(1.07,.92,.79)+lightColor*(spec*att+edge);
+ // Contact shadows on cloth make the balls sit on the bed, rather than float.
+ if(mat>2.5&&mat<3.5){for(int i=0;i<16;i++){vec3 b=uBallShadows[i];vec2 d=(p.xy-b.xy)/vec2(9.5,10.5);occlusion*=1.0-b.z*.62*exp(-dot(d,d)*1.6);}float rail=min(min(p.x,360.0-p.x),min(p.y,720.0-p.y));occlusion*=.72+.28*smoothstep(0.0,23.0,rail);}
+ vec3 col=base*(.38+diffuse*1.48*att+bounce*.30)*occlusion*vec3(1.07,.95,.85)+lightColor*(spec*att+edge);
  float fog=clamp((vDepth-1600.0)/1800.0,0.0,.86);
  col=mix(col,vec3(.038,.022,.016),fog);
  gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);
@@ -144,7 +147,7 @@ function draw(canvas,c,w,h,panX,panY,zoom,scene){
  layout();
  const u=n=>gl.getUniformLocation(program,n);
  gl.uniform3fv(u('uEye'),c.eye);gl.uniform3fv(u('uRight'),c.right);gl.uniform3fv(u('uUp'),c.up);gl.uniform3fv(u('uForward'),c.forward);
- gl.uniform2f(u('uSize'),w,h);gl.uniform2f(u('uCenter'),c.cx*zoom+panX,c.cy*zoom+panY);gl.uniform1f(u('uFocal'),c.focal*zoom);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,woodTexture);gl.uniform1i(u('uWoodTexture'),0);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,feltTexture);gl.uniform1i(u('uFeltTexture'),1);gl.uniform1f(u('uHasTextures'),hasTextures);
+ gl.uniform2f(u('uSize'),w,h);gl.uniform2f(u('uCenter'),c.cx*zoom+panX,c.cy*zoom+panY);gl.uniform1f(u('uFocal'),c.focal*zoom);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,woodTexture);gl.uniform1i(u('uWoodTexture'),0);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,feltTexture);gl.uniform1i(u('uFeltTexture'),1);gl.uniform1f(u('uHasTextures'),hasTextures);const shadow=new Float32Array(48);for(const b of scene?.balls||[])if(!b.out&&b.n>=0&&b.n<16){shadow[b.n*3]=b.x;shadow[b.n*3+1]=b.y;shadow[b.n*3+2]=1;}gl.uniform3fv(u('uBallShadows[0]'),shadow);
  gl.drawArrays(gl.TRIANGLES,0,count);if(dynamicCount){gl.bindBuffer(gl.ARRAY_BUFFER,dynamicBuffer);layout();gl.drawArrays(gl.TRIANGLES,0,dynamicCount);}return true;
 }
 window.Pool3D={init,draw,meshForScene,isReady:()=>ready,hasFailed:()=>failed};

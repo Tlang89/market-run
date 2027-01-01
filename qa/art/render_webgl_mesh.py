@@ -1,6 +1,6 @@
 # Exercise the actual WebGL ES shaders and exported table mesh headlessly, using
 # an EGL OpenGL ES 2 pbuffer. This is a model render, not a browser screenshot.
-import ctypes as c, os, re, gzip, math
+import ctypes as c, os, re, gzip, math, json
 from PIL import Image
 import numpy as np
 os.environ['EGL_PLATFORM']='surfaceless';os.environ['LIBGL_ALWAYS_SOFTWARE']='1'
@@ -37,16 +37,19 @@ tex_img=bind(gl,'glTexImage2D',None,[U,I,I,I,I,I,U,U,P]);tex_param=bind(gl,'glTe
 for i,(file,rect,name) in enumerate([('pool-material-reference.webp',(520,501,670,531),'uWoodTexture'),('pool-photo-portrait.webp',(320,350,540,520),'uFeltTexture')]):
  img=Image.open(file).convert('RGBA').crop(rect).resize((256,256),Image.Resampling.BILINEAR);data=c.create_string_buffer(img.tobytes());tex=U();gen_tex(1,c.byref(tex));active_tex(0x84C0+i);bind_tex(0x0DE1,tex);tex_img(0x0DE1,0,0x1908,256,256,0,0x1908,0x1401,data);tex_param(0x0DE1,0x2801,0x2703);tex_param(0x0DE1,0x2800,0x2601);tex_param(0x0DE1,0x2802,0x2901);tex_param(0x0DE1,0x2803,0x2901);mips(0x0DE1);u_i(uniform(p,name.encode()),i)
 u1(uniform(p,b'uHasTextures'),1.0)
+shadows=json.loads(os.environ.get('POOL_SHADOW_POSITIONS','[]'));v=[0.0]*48
+for b in shadows:v[b['n']*3:b['n']*3+3]=[b['x'],b['y'],1.0]
+bind(gl,'glUniform3fv',None,[I,I,c.POINTER(F)])(uniform(p,b'uBallShadows[0]'),16,(F*48)(*v))
 vp=bind(gl,'glViewport',None,[I,I,I,I]);vp(0,0,w,h);bind(gl,'glEnable',None,[U])(0x0B71)
 bind(gl,'glDepthFunc',None,[U])(0x0203);bind(gl,'glClearColor',None,[F,F,F,F])(.028,.018,.012,1)
 clear=bind(gl,'glClear',None,[U]);draw=bind(gl,'glDrawArrays',None,[U,I,I]);read=bind(gl,'glReadPixels',None,[I,I,I,I,U,U,P]);err=bind(gl,'glGetError',U,[])
-for yaw,elev,name in [(42,28,'standing'),(90,28,'standing-side'),(-138,28,'standing-far'),(0,90,'top')]:
+for yaw,elev,name in [(42,28,'standing'),(90,28,'standing-side'),(-138,28,'standing-far'),(0,90,'top'),(0,48,'play')]:
  y,e=map(math.radians,(yaw,elev));co,si,ce,se=math.cos(y),math.sin(y),math.cos(e),math.sin(e)
- R=np.array([co,-si,0]);UP=np.array([-si*se,-co*se,ce]);FW=np.array([-si*ce,-co*ce,-se]);eye=np.array([180,360,-72])-FW*max(810,min(1240,382/max(.01,se)))
+ R=np.array([co,-si,0]);UP=np.array([-si*se,-co*se,ce]);FW=np.array([-si*ce,-co*ce,-se]);play=name=='play';eye=np.array([180,360,0 if play else -72])-FW*max(650 if play else 810,min(1240,382/max(.01,se)))
  coords=[]
  for x in (-42,402):
   for y in (-42,762):
-   for z in (-220,14):
+   for z in (-12 if play else -220,14):
     rel=np.array([x,y,z])-eye;coords.append([rel@R/(rel@FW),-rel@UP/(rel@FW)])
  lo=np.min(coords,axis=0);hi=np.max(coords,axis=0);focal=min((w-24)/(hi[0]-lo[0]),(h-20)/(hi[1]-lo[1]));cx=w/2-(lo[0]+hi[0])*focal/2;cy=h/2-(lo[1]+hi[1])*focal/2
  for k,val in [('uEye',eye),('uRight',R),('uUp',UP),('uForward',FW)]:u3(uniform(p,k.encode()),*val)
