@@ -34,69 +34,35 @@ function launch(a,p){
  if(!live||(!turn&&walking)||shot||placing||!Number.isFinite(a)||!Number.isFinite(p))return;
  p=clamp(p,0,1180);if(p<1)return;
  if(!turn&&target(0)===8&&calledPocket<0){$('status').textContent='Call a pocket for the eight ball first.';return;}
- if(turn&&target(turn)===8){const path=traceGuide(white.x,white.y,Math.cos(a)*p,Math.sin(a)*p,[white],0,2),e=path.end;if(e?.hit?.n===8){const b=e.hit,dx=b.x-e.x,dy=b.y-e.y,d=dist(dx,dy)||1,imp=.975*(e.vx*dx/d+e.vy*dy/d);const result=traceGuide(b.x,b.y,dx/d*imp,dy/d*imp,[white,b],0,2);calledPocket=result.end?.pocket?holes.findIndex(h=>h[0]===result.end.pocket[0]&&h[1]===result.end.pocket[1]):-1;}else calledPocket=-1;}
-
+ if(turn&&target(turn)===8){
+  const result=PoolPhysics.predict(balls,a,p,0,0)?.object?.end;
+  calledPocket=result?.kind==='pocket'?holes.findIndex(h=>h[0]===result.pocket[0]&&h[1]===result.pocket[1]):-1;
+ }
  const magnitude=Math.max(1,Math.hypot(spinX,spinY)),grip=turn?1:chalkGrip();
  shot={first:0,rail:false,sunk:[],called:calledPocket,eightPocket:-1,target:target(turn),break:round++===0,side:turn?0:spinX/magnitude*grip,draw:turn?0:spinY/magnitude*grip,aimX:Math.cos(a),aimY:Math.sin(a)};
  if(!turn)chalk=Math.max(0,chalk-(7+Math.hypot(spinX,spinY)*8));
- white.vx=Math.cos(a)*p;white.vy=Math.sin(a)*p;pull=0;resetAutoView();fx(370,.18,.06);update();
+ PoolPhysics.strike(white,a,p,shot.side,shot.draw);pull=0;resetAutoView();fx(370,.18,.06);update();
 }
 function step(dt){
- let moving=false;
- // Spin dissipates on the felt; only the cue ball receives an English effect.
- // No added motion in an ordinary center-ball shot.
- shot.side*=Math.exp(-.52*dt);shot.draw*=Math.exp(-.68*dt);
- for(const b of balls){
-  if(b.out)continue;
-  b.x+=b.vx*dt;b.y+=b.vy*dt;
-  const pocketIndex=holes.findIndex(([x,y])=>dist(b.x-x,b.y-y)<pocketRadius(y));
-  if(pocketIndex>=0){
-   if(b.n===8)shot.eightPocket=pocketIndex;
-   b.out=true;b.vx=b.vy=0;shot.sunk.push(b.n);fx(115,.22,.19);continue
+ const result=PoolPhysics.tick(balls,dt);
+ for(const e of result.events){
+  if(e.type==='pocket'){
+   if(e.ball===8)shot.eightPocket=e.pocket;shot.sunk.push(e.ball);fx(115,.22,.19);
+  }else if(e.type==='rail'){
+   if(shot.first)shot.rail=true;if(e.impact>60)fx(185,.065,.08);
+  }else if(e.type==='ball'){
+   if(!shot.first&&(e.a===0||e.b===0))shot.first=e.a===0?e.b:e.a;
+   if(e.impact>25)fx(840,Math.min(.13,e.impact/2700),.045);
   }
-  for(const [key,v,max] of [['x','vx',W],['y','vy',H]]){
-   if(b[key]<R||b[key]>max-R){
-    b[key]=clamp(b[key],R,max-R);
-    if((b[key]===R)===(b[v]<0)&&b[v]){
-      const impact=Math.abs(b[v]),normal=b[key]===R?1:-1;
-      b[v]*=-.8;
-      if(b===white&&shot.side){
-        // Side spin changes the rebound angle on a cushion, not the aim line.
-        const other=key==='x'?'vy':'vx',direction=key==='x'?normal:-normal;
-        b[other]+=direction*shot.side*impact*.23;shot.side*=.62;
-      }
-      if(shot.first)shot.rail=true;if(Math.abs(b[v])>60)fx(185,.065,.08)
-    }
-   }
-  }
-  let s=dist(b.vx,b.vy),f=s>0?Math.max(0,1-170*dt/s):0;b.vx*=f;b.vy*=f;
-  if(f)moving=true;
  }
- for(let i=0;i<balls.length;i++)for(let j=i+1;j<balls.length;j++){
-  let a=balls[i],b=balls[j];if(a.out||b.out)continue;
-  let x=b.x-a.x,y=b.y-a.y,d=dist(x,y);if(d>=2*R||!d)continue;
-  x/=d;y/=d;let overlap=(2*R-d)/2;
-  a.x-=x*overlap;a.y-=y*overlap;b.x+=x*overlap;b.y+=y*overlap;
-  let impulse=.975*((a.vx-b.vx)*x+(a.vy-b.vy)*y);if(impulse<=0)continue;
-  const firstCue=!i&&!shot.first;
-  if(firstCue)shot.first=b.n;
-  a.vx-=x*impulse;a.vy-=y*impulse;b.vx+=x*impulse;b.vy+=y*impulse;
-  if(firstCue&&shot.draw){
-    // A top strike follows through; a below-center strike draws the cue
-    // ball back after impact. Contact spends the remaining follow/draw spin.
-    const thrust=impulse*.45*shot.draw;
-    a.vx+=shot.aimX*thrust;a.vy+=shot.aimY*thrust;shot.draw=0;
-  }
-  if(impulse>25)fx(840+Math.random()*160,Math.min(.13,impulse/2700),.045);
- }
- if(!moving)resolveShot();
+ if(!result.moving)resolveShot();
 }
 function free(x,y,skip){
  return x>=R&&x<=W-R&&y>=R&&y<=H-R&&holes.every(([a,b])=>dist(x-a,y-b)>pocketRadius(b)+R*.55)&&balls.every(b=>b===skip||b.out||dist(b.x-x,b.y-y)>D+.1)
 }
 function spot(b,x,y){
  if(!free(x,y,b))outer:for(let j=40;j<700;j+=23)for(let i=42;i<340;i+=23)if(free(i,j,b)){x=i;y=j;break outer}
- Object.assign(b,{x,y,out:false,vx:0,vy:0})
+ Object.assign(b,{x,y,out:false,vx:0,vy:0,rx:0,ry:0,side:0})
 }
 function resolveShot(){
  const s=shot;shot=null;spinX=spinY=0;calledPocket=-1;
@@ -160,12 +126,14 @@ function cameraLabel(){
  document.querySelectorAll('[data-camera]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.camera===camera.name)));
 }
 function changeCamera(name,yaw,elevation,close=false){
+ if(!close&&name!=='custom'){viewZoom=1;viewX=viewY=0;autoZoomActive=false;}
  camera={name,yaw:clamp(yaw,-180,180),elevation:clamp(elevation,25,90)};
  resize();cameraLabel();
  if(close){
-  const d=Math.min(aimContact().distance,125),p=pt(white.x+Math.cos(angle)*d*.4,white.y+Math.sin(angle)*d*.4,R);
-  zoomTo(3,canvas.clientWidth/2,canvas.clientHeight*.55,p[0],p[1]);
- }else if((name==='photo'||name==='wide-photo')||name==='classic'||name==='top'){centerZoom(1);}
+  const contact=aimContact(),d=Math.min(contact.distance,245),a=pt(white.x,white.y,R),b=pt(white.x+Math.cos(angle)*d,white.y+Math.sin(angle)*d,R);
+  const w=canvas.clientWidth,h=canvas.clientHeight,z=Math.min(3,Math.max(1.25,Math.min(w*.76/Math.max(1,Math.abs(a[0]-b[0])),h*.58/Math.max(1,Math.abs(a[1]-b[1])))));
+  zoomTo(z,w/2,h*.57,(a[0]+b[0])/2,(a[1]+b[1])/2);
+ }else if(name==='walk'||name==='photo'||name==='wide-photo'||name==='classic'||name==='top'||name==='near'||name==='far'||name==='left'||name==='right'||name==='corner'){centerZoom(1);}
  else{centerZoom(viewZoom);}
 }
 function cameraPreset(name){
@@ -309,66 +277,21 @@ function resize(){
  limitView();
 }
 new ResizeObserver(resize).observe(canvas);
-function railDistance(x,y,dx,dy){
- const a=dx>1e-9?(W-R-x)/dx:dx<-1e-9?(R-x)/dx:Infinity;
- const b=dy>1e-9?(H-R-y)/dy:dy<-1e-9?(R-y)/dy:Infinity;
- return Math.max(0,Math.min(a,b));
+function chalkGrip(){return .55+.45*Math.min(1,chalk/35)}
+let guideCache=null,guideKey='';
+function predictGuide(){
+ const magnitude=Math.max(1,Math.hypot(spinX,spinY)),grip=chalkGrip();
+ const speed=clamp(130+(pull>12?pull:Number($('power').value))*10,0,1180);
+ const key=[angle,speed,spinX,spinY,chalk,...balls.flatMap(b=>[b.n,b.x,b.y,b.out])].join(',');
+ if(key!==guideKey){
+  guideKey=key;
+  guideCache=PoolPhysics.predict(balls,angle,speed,spinX/magnitude*grip,spinY/magnitude*grip)||{cue:{segments:[],end:null},object:null};
+ }
+ return guideCache;
 }
 function aimContact(){
- const dx=Math.cos(angle),dy=Math.sin(angle);
- let distance=railDistance(white.x,white.y,dx,dy),hit=null;
- for(const b of balls){
-  if(b===white||b.out)continue;
-  const x=b.x-white.x,y=b.y-white.y,along=x*dx+y*dy;
-  const off=x*x+y*y-along*along;
-  if(along<=0||off>D*D)continue;
-  const d=Math.max(0,along-Math.sqrt(Math.max(0,D*D-off)));
-  if(d<distance){distance=d;hit=b;}
- }
- return {distance,hit};
-}
-// Art Deco blackened walnut and brushed brass, inspired by the user's
-// 1930s table reference. Decorative furniture does not enter the solver.
-// Ray geometry for a non-binding guide, using the same ball size, pocket
-// capture radius, cloth friction and cushion response as the actual solver.
-function rayCircle(x,y,dx,dy,cx,cy,r){
- const a=cx-x,b=cy-y,along=a*dx+b*dy,off=a*a+b*b-along*along;
- if(along<=0||off>r*r)return Infinity;
- return Math.max(0,along-Math.sqrt(Math.max(0,r*r-off)));
-}
-function traceGuide(x,y,vx,vy,skip,side=0,bounces=2){
- const segments=[];let end=null;
- for(let k=0;k<=bounces;k++){
-  const speed=dist(vx,vy);if(speed<1)break;
-  const dx=vx/speed,dy=vy/speed,stopping=speed*speed/340;
-  const tx=dx>1e-9?(W-R-x)/dx:dx<-1e-9?(R-x)/dx:Infinity;
-  const ty=dy>1e-9?(H-R-y)/dy:dy<-1e-9?(R-y)/dy:Infinity;
-  const rail=Math.max(0,Math.min(tx,ty));
-  let d=Math.min(stopping,rail),kind=stopping<=rail?'stop':'rail',hit=null,pocket=null;
-  for(const [px,py] of holes){const t=rayCircle(x,y,dx,dy,px,py,pocketRadius(py));if(t<=d+1e-6){d=t;kind='pocket';pocket=[px,py]}}
-  for(const b of balls){if(b.out||skip.includes(b))continue;const t=rayCircle(x,y,dx,dy,b.x,b.y,D);if(t<d-.0001){d=t;kind='ball';hit=b;pocket=null}}
-  const X=x+dx*d,Y=y+dy*d,after=Math.sqrt(Math.max(0,speed*speed-340*d));
-  segments.push({x,y,X,Y,d,kind,hit,pocket});
-  end={kind,x:X,y:Y,hit,pocket,vx:dx*after,vy:dy*after};
-  if(kind!=='rail'||after<1||k===bounces)break;
-  side*=Math.exp(-.52*(speed-after)/170);
-  x=X;y=Y;vx=dx*after;vy=dy*after;
-  if(tx<=ty+1e-8){const impact=Math.abs(vx),normal=x<=R+.01?1:-1;vx*=-.8;vy+=normal*side*impact*.23;side*=.62;}
-  if(ty<=tx+1e-8){const impact=Math.abs(vy),normal=y<=R+.01?1:-1;vy*=-.8;vx-=normal*side*impact*.23;side*=.62;}
- }
- return {segments,end};
-}
-function chalkGrip(){return .55+.45*Math.min(1,chalk/35)}
-function predictGuide(){
- const speed=clamp(130+(pull>12?pull:Number($('power').value))*10,0,1180),side=spinX/Math.max(1,Math.hypot(spinX,spinY))*chalkGrip();
- const cue=traceGuide(white.x,white.y,Math.cos(angle)*speed,Math.sin(angle)*speed,[white],side,2);
- let object=null;const e=cue.end;
- if(e?.kind==='ball'&&e.hit){
-  const b=e.hit,d=dist(b.x-e.x,b.y-e.y)||1,nx=(b.x-e.x)/d,ny=(b.y-e.y)/d;
-  const impulse=Math.max(0,.975*(e.vx*nx+e.vy*ny));
-  if(impulse>0)object=traceGuide(b.x,b.y,nx*impulse,ny*impulse,[white,b],0,2);
- }
- return {cue,object};
+ const {cue}=predictGuide(),first=cue.segments[0];
+ return {distance:first?.d||0,hit:first?.kind==='ball'?first.hit:null};
 }
 function markGuidePocket(pocket,color){
  if(!pocket)return;const [x,y]=pocket,points=[];
@@ -633,7 +556,9 @@ canvas.onpointerup=e=>{
 };
 canvas.onpointercancel=e=>{if(orbitDrag?.id===e.pointerId)orbitDrag=null;pointers.delete(e.pointerId);drag=null;pull=0;if(!pointers.size){pinch=null;pinchConsumed=false}};
 $('zoom-pool').onclick=()=>{autoZoomActive=false;manualView=true;centerZoom(viewZoom<1.2?1.5:viewZoom<1.8?2:1)};
-$('walk-table').onclick=()=>{walking=!walking;manualView=true;autoZoomActive=false;orbitDrag=null;if(walking&&isPhoto())changeCamera('walk',16,48);cameraLabel();update();};
+$('walk-table').onclick=()=>{walking=!walking;manualView=true;autoZoomActive=false;orbitDrag=null;if(walking){if(isPhoto()||camera.name==='cue')changeCamera('walk',16,48);else{viewZoom=1;viewX=viewY=0;zoomLabel()}}cameraLabel();update();};
+$('full-table').onclick=()=>{walking=false;orbitDrag=null;autoZoomActive=false;manualView=true;changeCamera('walk',isPhoto()?16:camera.yaw,isPhoto()?48:Math.max(40,camera.elevation));update()};
+$('close-shot').onclick=()=>{walking=false;orbitDrag=null;autoZoomActive=false;manualView=true;cameraPreset('cue');update()};
 $('camera-open').onclick=()=>{$('camera-picker').showModal();cameraLabel()};
 $('camera-close').onclick=()=>$('camera-picker').close();
 document.querySelectorAll('[data-camera]').forEach(b=>b.onclick=()=>{autoZoomActive=false;manualView=true;cameraPreset(b.dataset.camera);$('camera-picker').close()});
@@ -656,7 +581,7 @@ function info(title,content,leave){
  $('ok').textContent=leave?'Forfeit':'Got it';$('cancel').hidden=!leave;
  $('ok').onclick=()=>{d.close();if(leave)run.close()};$('cancel').onclick=()=>d.close();d.showModal()
 }
-$('rules').onclick=()=>info('House rules','<p>Tap to aim. Fine tune with arrows. Set power and shoot, or drag back from white and release. Tap Walk around and drag to orbit the same 3D table, or choose View for overhead, side, end or cue close-up. Tap Aim at ball when you are ready. Rotate and change elevation without moving any balls. Tight or crowded shots automatically focus on the cue and target, then return to the full table for ball motion. Manual zoom is for inspecting the shot. Pinch to zoom and move the table with two fingers, or tap Zoom for 1×, 1.5× and 2× views. Tap Spin to choose where your cue hits the white ball: top follows, bottom draws back, left or right changes the cushion rebound. Spin resets after each shot. Chalk the cue when the chalk level is low to restore full control of off-center shots. White dots estimate the cue ball path; gold dots estimate the struck ball’s route, including banks. A glowing gold pocket is a possible pot, not a guarantee.</p><p>The break leaves the table open. An eight on the break is spotted again unless you scratch. Your first legal pot after the break sets solids or stripes. Keep shooting when you sink your own.</p><p>Hit your group first, then pocket a ball or reach a rail. A foul gives ball in hand. Clear your group before sinking the eight. Call the pocket only for the final black eight. An early eight, wrong called pocket, or scratch while pocketing it loses. Banks and trick shots are legal.</p>');
+$('rules').onclick=()=>info('House rules','<p>Tap to aim. Fine tune with arrows. Set power and shoot, or drag back from white and release. Tap Full table for all six pockets. Close shot brings the cue and target into view. Tap Walk around and drag to orbit; choose View for overhead, side or end perspectives. Tap Aim at ball when you are ready. Rotate and change elevation without moving any balls. Tight or crowded shots automatically focus on the cue and target, then return to the full table for ball motion. Manual zoom is for inspecting the shot. Pinch to zoom and move the table with two fingers, or tap Zoom for 1×, 1.5× and 2× views. Tap Spin to choose where your cue hits the white ball: top follows, bottom draws back, left or right changes the cushion rebound. Spin resets after each shot. Chalk the cue when the chalk level is low to restore full control of off-center shots. White dots estimate the cue ball path; gold dots estimate the struck ball’s route, including banks. A glowing gold pocket is a possible pot, not a guarantee.</p><p>The break leaves the table open. An eight on the break is spotted again unless you scratch. Your first legal pot after the break sets solids or stripes. Keep shooting when you sink your own.</p><p>Hit your group first, then pocket a ball or reach a rail. A foul gives ball in hand. Clear your group before sinking the eight. Call the pocket only for the final black eight. An early eight, wrong called pocket, or scratch while pocketing it loses. Banks and trick shots are legal.</p>');
 $('exit').hidden=!run;$('exit').onclick=()=>live?info('Leave the rack?','<p>You lose your game cash stake.</p>',true):run.close();
 const levels=run?run.levels:[0,1,2];
 levels.forEach((n,i)=>$('level').add(new Option(run?'$'+n+' stake':['Low stakes','Mid stakes','High stakes'][i],i)));

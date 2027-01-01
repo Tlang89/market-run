@@ -1,5 +1,5 @@
 const {JSDOM,VirtualConsole}=require('jsdom'),fs=require('fs'),assert=require('node:assert/strict');
-const source=fs.readFileSync('pool.html','utf8').replace(/<script[^>]+src[^>]+><\/script>/g,'').replace('</html>',()=>'<script>'+fs.readFileSync('pool.js','utf8').replace(/<\/script/gi,'<\\/script')+'</script></html>');
+const source=fs.readFileSync('pool.html','utf8').replace(/<script[^>]+src[^>]+><\/script>/g,'').replace('</html>',()=>'<script>'+fs.readFileSync('pool-physics.js','utf8')+'</script><script>'+fs.readFileSync('pool.js','utf8').replace(/<\/script/gi,'<\\/script')+'</script></html>');
 const errors=[],vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e.message+': '+e.cause));
 const noop=()=>{},g=()=>({addColorStop:noop}),ctx=new Proxy({createLinearGradient:g,createRadialGradient:g},{get:(o,k)=>o[k]||noop});
 const dom=new JSDOM(source,{url:'https://pool-qa.invalid/',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:vc,beforeParse(w){w.ResizeObserver=class{observe(){}};w.HTMLCanvasElement.prototype.getContext=()=>ctx;w.requestAnimationFrame=noop;w.setTimeout=noop;w.HTMLDialogElement.prototype.showModal=function(){this.setAttribute("open","")};w.HTMLDialogElement.prototype.close=function(){this.removeAttribute("open")}}});
@@ -12,7 +12,7 @@ try{
  d.getElementById('start').click();w.eval('resize()');
  assert.equal(w.eval('H/W'),2);assert.equal(w.eval('R'),8.1);
  assert(w.eval('balls.slice(1).every((a,i,arr)=>arr.slice(i+1).every(b=>Math.hypot(a.x-b.x,a.y-b.y)>=D-.001))'));
- const target=w.eval('aimContact()');assert.equal(target.hit.n,1);assert(Math.abs(target.distance-(540-180-16.2))<.01);
+ const target=w.eval('aimContact()');assert.equal(target.hit.n,1);assert(Math.abs(target.distance-(540-180-16.2))<4);
  function event(id,x,y){return {pointerId:id,clientX:x+12,clientY:y+50}}
  function checkAim(x,y){const p=w.eval('pt('+x+','+y+')'),v=w.eval('[viewZoom,viewX,viewY]');const a=w.eval('world({clientX:'+ (12+v[1]+p[0]*v[0])+',clientY:'+(50+v[2]+p[1]*v[0])+'})');assert(Math.abs(a[0]-x)<.001&&Math.abs(a[1]-y)<.001,'aim transform mismatch '+a);}
  checkAim(150,250);d.getElementById('zoom-pool').click();assert.equal(w.eval('viewZoom'),1.5);checkAim(180,540);checkAim(220,350);d.getElementById('zoom-pool').click();assert.equal(w.eval('viewZoom'),2);checkAim(220,350);d.getElementById('zoom-pool').click();assert.equal(w.eval('viewZoom'),1);

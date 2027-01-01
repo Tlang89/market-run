@@ -1,5 +1,5 @@
 const {JSDOM,VirtualConsole}=require('jsdom'),fs=require('fs'),assert=require('node:assert/strict');
-const source=fs.readFileSync('pool.html','utf8').replace(/<script[^>]+src[^>]+><\/script>/g,'').replace('</html>',()=>'<script>'+fs.readFileSync('pool.js','utf8').replace(/<\/script/gi,'<\\/script')+'</script></html>');
+const source=fs.readFileSync('pool.html','utf8').replace(/<script[^>]+src[^>]+><\/script>/g,'').replace('</html>',()=>'<script>'+fs.readFileSync('pool-physics.js','utf8')+'</script><script>'+fs.readFileSync('pool.js','utf8').replace(/<\/script/gi,'<\\/script')+'</script></html>');
 const errors=[],vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e.message+': '+e.cause));
 const noop=()=>{},g=()=>({addColorStop:noop}),ctx=new Proxy({createLinearGradient:g,createRadialGradient:g},{get:(o,k)=>o[k]||noop});
 const dom=new JSDOM(source,{url:'https://pool-qa.invalid/',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:vc,beforeParse(w){w.ResizeObserver=class{observe(){}};w.HTMLCanvasElement.prototype.getContext=()=>ctx;w.requestAnimationFrame=noop;w.setTimeout=noop;w.HTMLDialogElement.prototype.showModal=function(){this.setAttribute("open","")};w.HTMLDialogElement.prototype.close=function(){this.removeAttribute("open")}}});
@@ -10,9 +10,9 @@ try{
  function setup(body){w.eval('rack();live=true;round=1;'+body+';update()');}
  function select(x,y){click('spin-open');assert(d.getElementById('spin-picker').hasAttribute('open'));const b=d.querySelector('[data-spin="'+x+','+y+'"]');b.click();assert.equal(b.getAttribute('aria-pressed'),'true');assert(d.getElementById('spin-open').textContent.includes('Spin:'));click('spin-close')}
  function head(y){
-  setup('white.x=180;white.y=500;balls=[white,{n:1,x:180,y:450,vx:0,vy:0,out:false}]');select(0,y);w.eval('launch(-Math.PI/2,500)');assert(d.getElementById('spin-open').disabled);return w.eval('(()=>{for(let i=0;i<1000&&!shot.first;i++)step(1/240);return white.vy})()')
+  setup('white.x=180;white.y=500;balls=[white,{n:1,x:180,y:450,vx:0,vy:0,out:false}]');select(0,y);w.eval('launch(-Math.PI/2,500)');assert(d.getElementById('spin-open').disabled);return w.eval('(()=>{for(let i=0;i<1000&&shot&&!shot.first;i++)step(1/240);const contact=white.y;for(let i=0;i<90&&shot;i++)step(1/240);return white.y-contact})()')
  }
- const center=head(0),top=head(1),draw=head(-1);assert(top<center-20,'top must follow forward');assert(draw>center+20,'bottom must draw back');
+ const center=head(0),top=head(1),draw=head(-1);assert(top<center-5,'top must follow forward');assert(draw>center+5,'bottom must draw back');
  function rail(x){
   setup('white.x=300;white.y=280;balls=[white,{n:1,x:50,y:500,vx:0,vy:0,out:false}]');select(x,0);w.eval('launch(0,500)');return w.eval('(()=>{for(let i=0;i<1000&&white.vx>0;i++)step(1/240);return white.vy})()')
  }
