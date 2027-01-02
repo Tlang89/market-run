@@ -9,6 +9,7 @@
   };
   const cast={donnie:['Donnie','donnie-favor.webp'],perrkey:['Perrkey Two Bricks','perrkey_two_bricks.PNG'],cake:['Cake Jaw Jesse','cake_jaw_jesse.PNG'],comedian:['The Comedian','The Comedian.png'],connor:['Connor Market Man','market_man.png'],tommy:['Tommy Two Toe','tonie.png'],rico:['Rico the Bat','Rico.png'],eddy:['Eddy Silent','eddy_silent.png']};
   const completedKey='pusher_last_completed_comic_v1';
+  const toastArt='extra-scenes/year99-toast.png';
   const caskets=Object.freeze({
     mahogany:{title:'POLISHED MAHOGANY',art:'extra-scenes/casket-mahogany.webp',detail:'Hand-finished wood · antique brass'},
     'black-gold':{title:'BLACK & GOLD',art:'extra-scenes/casket-black-gold.webp',detail:'Black lacquer · gold hardware'},
@@ -46,7 +47,7 @@
       const events=Array.isArray(a.events)?a.events.filter(e=>e&&kinds.has(e.kind)&&PLACES.includes(e.city)&&Number.isSafeInteger(e.day)&&yr(e.day)===y).slice(-MAX_EVENTS).map(e=>({kind:e.kind,day:num(e.day,1,MAX_DAY),city:e.city,text:clean(e.text),count:num(e.count,1,100000),id:cast[e.id]?e.id:null})):[]; 
       result.years[y]={first,last,events,seen:num(a.seen,0,1e7),cities:(Array.isArray(a.cities)?a.cities:[]).filter(p=>PLACES.includes(p)).slice(0,PLACES.length)};
     }
-    if(v?.ending&&result.years[MAX_YEAR]&&(v.ending.selected===null||Object.hasOwn(caskets,v.ending.selected)))result.ending={selected:v.ending.selected,donation:normalizeDonation(v.ending.donation,estateOf(result))};
+    if(v?.ending&&result.years[MAX_YEAR]&&(v.ending.selected===null||Object.hasOwn(caskets,v.ending.selected)))result.ending={selected:v.ending.selected,donation:normalizeDonation(v.ending.donation,estateOf(result)),toastSeen:v.ending.selected!==null||v.ending.toastSeen===true};
     return result;
   }
   function yearRecord(){
@@ -173,17 +174,17 @@
     const box=document.querySelector('.overlay .comic');box.classList.add('lifetime-comic-reader');
     const sel=document.querySelector('#lifetime-year'),prev=document.querySelector('#lifetime-prev'),next=document.querySelector('#lifetime-next'),img=document.querySelector('#lifetime-art');let y=ys.at(-1),i=0,pages=[];
     for(const value of ys){const opt=document.createElement('option');opt.value=value;opt.textContent='Year '+value;sel.append(opt)}
-    function build(){const a=data.years[y];pages=[{art:art[a.first.city],title:'YEAR '+y+' · '+a.first.city.toUpperCase(),body:'The story recorded from Day '+a.first.day+'. '+season(a.first.day)+' in '+a.first.city+'.'},...a.events.map(e=>({art:scene(e),title:'DAY '+e.day+' · '+e.city.toUpperCase(),body:e.text+(e.count>1?' ('+e.count+' recorded moments.)':'')})),{art:art[a.last.city],title:'YOUR LEGACY · YEAR '+y,body:'Last recorded Day '+a.last.day+'. Cities: '+a.cities.join(', ')+'. Blocks '+a.last.blocks+' · Bank '+money(a.last.bank)+' · Restaurant services '+a.last.restaurantServices+'. '+(y===99?'Your lifetime story reaches its final chapter.':'New scenes will appear as your run continues.')}];if(y===MAX_YEAR&&data.ending?.selected&&caskets[data.ending.selected]){const c=caskets[data.ending.selected];pages.push({art:c.art,title:'THE FINAL CHAPTER · '+c.title,body:legacyLine(data)+' A lifetime of choices. The story closes here.'});}i=0;frame()}
+    function build(){const a=data.years[y];pages=[{art:art[a.first.city],title:'YEAR '+y+' · '+a.first.city.toUpperCase(),body:'The story recorded from Day '+a.first.day+'. '+season(a.first.day)+' in '+a.first.city+'.'},...a.events.map(e=>({art:scene(e),title:'DAY '+e.day+' · '+e.city.toUpperCase(),body:e.text+(e.count>1?' ('+e.count+' recorded moments.)':'')})),{art:art[a.last.city],title:'YOUR LEGACY · YEAR '+y,body:'Last recorded Day '+a.last.day+'. Cities: '+a.cities.join(', ')+'. Blocks '+a.last.blocks+' · Bank '+money(a.last.bank)+' · Restaurant services '+a.last.restaurantServices+'. '+(y===99?'Your lifetime story reaches its final chapter.':'New scenes will appear as your run continues.')}];if(y===MAX_YEAR&&data.ending){pages.push({art:toastArt,title:'YEAR 99 · A TOAST TO YOUR LEGACY',body:'To the roads you traveled, the risks you took, and the life you built. Tonight, the table is yours.'});}if(y===MAX_YEAR&&data.ending?.selected&&caskets[data.ending.selected]){const c=caskets[data.ending.selected];pages.push({art:c.art,title:'THE FINAL CHAPTER · '+c.title,body:legacyLine(data)+' A lifetime of choices. The story closes here.'});}i=0;frame()}
     function frame(){const p=pages[i];sel.value=y;img.src=p.art||'New York Street.png';img.alt=p.title;document.querySelector('#lifetime-title').textContent=p.title;document.querySelector('#lifetime-story').textContent=p.body;document.querySelector('#lifetime-page').textContent='Page '+(i+1)+' / '+pages.length;prev.disabled=i===0;next.disabled=i===pages.length-1;const door=document.querySelector('#lifetime-close-door');if(door){door.hidden=!(y===MAX_YEAR&&i===pages.length-1&&data.ending?.selected);door.onclick=()=>finishDoor()}}
     const turn=delta=>{i=Math.max(0,Math.min(pages.length-1,i+delta));frame()};
     prev.onclick=()=>turn(-1);next.onclick=()=>turn(1);sel.onchange=()=>{y=Number(sel.value);build()};let x=null;img.addEventListener('touchstart',e=>{x=e.changedTouches[0].clientX},{passive:true});img.addEventListener('touchend',e=>{if(x!==null&&Math.abs(e.changedTouches[0].clientX-x)>45)turn(e.changedTouches[0].clientX<x?1:-1);x=null},{passive:true});build();
   }
   function finalize(){
-    yearRecord();const archive=clone(life);archive.ending={selected:null,donation:null};
+    yearRecord();const archive=clone(life);archive.ending={selected:null,donation:null,toastSeen:false};
     try{localStorage.setItem(completedKey,JSON.stringify(archive));completed=archive;return true}catch{return false}
   }
   function selectCasket(id){
-    const c=readCompleted();if(!pendingEnding()||!Object.hasOwn(caskets,id))return false;
+    const c=readCompleted();if(!pendingEnding()||!c.ending.toastSeen||!Object.hasOwn(caskets,id))return false;
     const done=clone(c);done.ending.selected=id;
     try{localStorage.setItem(completedKey,JSON.stringify(done));completed=done}catch{const status=document.querySelector('#casket-status');if(status)status.textContent='Unable to save the choice. Please try again.';return false;}
     window.marketPreloadCasket?.(caskets[id].art);backFromFinalComic();return true;
@@ -205,9 +206,24 @@
     document.querySelector('#legacy-donation-save').onclick=()=>{if(setDonation(cause.value,Number(amount.value)))openCaskets();else status.textContent='Unable to save this choice. Try again.'};
     document.querySelector('#legacy-donation-back').onclick=()=>openCaskets();return true;
   }
+  function openYear99Toast(){
+    if(!pendingEnding())return false;
+    const c=readCompleted();
+    showPanel('YEAR 99 · A TOAST',toastArt,'<p>To the roads you traveled, the risks you took, and the life you built.</p><p><strong>Tonight, the table is yours.</strong></p>','<button class="btnGold" id="year99-toast-continue">CONTINUE TO YOUR LEGACY</button><p id="year99-toast-status" role="status"></p>','A lifetime worth raising a glass to');
+    const box=document.querySelector('.overlay .comic');
+    if(box){box.classList.add('year99-toast');const img=box.querySelector('img');if(img)img.alt='A candlelit mahogany balcony table set for two, with plated food and glasses';}
+    document.querySelector('#year99-toast-continue').onclick=()=>{
+      const done=clone(c);done.ending.toastSeen=true;
+      try{localStorage.setItem(completedKey,JSON.stringify(done));completed=done}
+      catch{document.querySelector('#year99-toast-status').textContent='Unable to save. Please try again.';return}
+      openCaskets();
+    };
+    return true;
+  }
   function openCaskets(page=0){
     if(!pendingEnding())return false;
-    const c=readCompleted(),entries=Object.entries(caskets),pages=Math.ceil(entries.length/3);page=Math.max(0,Math.min(pages-1,page));
+    const c=readCompleted();if(!c.ending.toastSeen)return openYear99Toast();
+    const entries=Object.entries(caskets),pages=Math.ceil(entries.length/3);page=Math.max(0,Math.min(pages-1,page));
     showPanel('YEAR 99 · THE FINAL CHAPTER','','<p class="casket-intro">Ninety-nine years. Every choice became part of your story. Choose the casket for your final comic page.</p><div class="legacy-estate"><strong>Estate: '+money(estateOf(c))+'</strong><small>'+legacyLine(c)+'</small><button id="legacy-donate">'+(c.ending.donation?'Change donation':'Leave a donation')+'</button></div><div class="casket-choices">'+entries.slice(page*3,page*3+3).map(([key,c])=>'<button type="button" data-casket="'+key+'"><img src="'+c.art+'" alt="'+c.title+'"><strong>'+c.title+'</strong><small>'+c.detail+'</small></button>').join('')+'</div><div class="legacy-presets"><button id="caskets-prev" '+(page===0?'disabled':'')+'>Previous</button><span>'+(page+1)+' / '+pages+'</span><button id="caskets-next" '+(page===pages-1?'disabled':'')+'>More caskets</button></div><div id="casket-status" role="status"></div>','','The final page · all caskets included');
     const box=document.querySelector('.overlay .comic');if(box)box.classList.add('casket-chooser');
     document.querySelectorAll('[data-casket]').forEach(b=>b.onclick=()=>selectCasket(b.dataset.casket));
